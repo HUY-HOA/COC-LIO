@@ -1707,8 +1707,6 @@ private fun GoogleLoginStartScreen(
     readError: String?,
     onGoogleSignIn: () -> Unit
 ) {
-    val uriHandler = LocalUriHandler.current
-
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1747,22 +1745,6 @@ private fun GoogleLoginStartScreen(
                     lineHeight = 15.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = {
-                        runCatching { uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/terms") }
-                    }) {
-                        Text("ĐIỀU KHOẢN", fontSize = 9.sp)
-                    }
-                    TextButton(onClick = {
-                        runCatching { uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/privacy") }
-                    }) {
-                        Text("CHÍNH SÁCH RIÊNG TƯ", fontSize = 9.sp)
-                    }
-                }
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 NeonButton(
                     text = if (isBusy) "ĐANG MỞ GOOGLE..." else "ĐĂNG NHẬP GOOGLE",
