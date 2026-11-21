@@ -11,8 +11,6 @@ COC-LIO is configured to run without Firebase Blaze billing.
 
 ## Data collection in the current app
 
-The login screen contains one required confirmation for the Terms of Use and Privacy Policy. It does not offer optional data-collection switches.
-
 The Firestore account profile contains the Google UID, email, display name and profile photo, email-verification status, provider ID, preferred display name, sign-in count and account timestamps such as created, updated and last sign-in.
 
 Firebase Analytics, Crashlytics and Performance Monitoring are disabled. The app does not start its device/activity tracker and does not write IP addresses or device identifiers to account profiles. The manifest does not request location, contacts, call logs, SMS or phone-state permissions.
