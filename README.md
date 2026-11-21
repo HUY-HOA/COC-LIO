@@ -71,9 +71,8 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 
 Google Sign-In được dùng để xác thực tài khoản. Hồ sơ Google cơ bản được lưu trong Firestore để duy trì tài khoản và quản lý quyền truy cập. Analytics, Crashlytics, Performance Monitoring, ghi nhận hoạt động/thiết bị và đồng bộ JSON đám mây không được bật trong phiên bản hiện tại. JSON và lịch sử làng chỉ lưu cục bộ. Chủ tài khoản có màn hình quản lý hồ sơ; người dùng thường chỉ xem hồ sơ của chính mình. FCM gửi thông báo từ máy chủ, cấp phép trực tuyến và xuất BigQuery chưa hoàn thiện. Xem [hướng dẫn cấu hình](docs/GOOGLE_SIGN_IN_SETUP.md).
 
-## Dữ liệu tài khoản và quyền riêng tư
+## Dữ liệu tài khoản
 
-- Trước khi đăng nhập, người dùng xác nhận một lần rằng đã đọc và đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư.
 - Hồ sơ cần thiết gồm UID, email, tên/ảnh hồ sơ Google, trạng thái xác minh email, nhà cung cấp đăng nhập và metadata tài khoản (số lần đăng nhập, thời điểm tạo/cập nhật/đăng nhập gần nhất) được lưu trong Firestore.
 - JSON làng, Player Tag, tên làng và tiến trình được xử lý, lưu cục bộ; phiên bản hiện tại không tải JSON lên Cloud Firestore.
 - Analytics, Crashlytics, Performance Monitoring và ghi nhận hoạt động/thiết bị không được bật. Ứng dụng không đọc hoặc lưu IP, IMEI, số sê-ri, MAC, Android ID, vị trí GPS, SMS, danh bạ hoặc lịch sử cuộc gọi trong hồ sơ tài khoản.
