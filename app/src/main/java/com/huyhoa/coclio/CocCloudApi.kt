@@ -36,6 +36,7 @@ internal data class CocGoogleChallenge(
 internal object CocCloudSessionStore {
     private const val PREFS = "coc_lio_cloud_session"
     private const val KEY_ALIAS = "coc_lio_api_session_key"
+    private const val PROFILE_AAD = "COC-LIO|cloud-profile|v1"
     @Volatile private var roleCache: String? = null
 
     private fun prefs(context: Context) =
@@ -51,6 +52,7 @@ internal object CocCloudSessionStore {
             KEY_ALIAS,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
+            .setKeySize(256)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setRandomizedEncryptionRequired(true)
@@ -66,14 +68,73 @@ internal object CocCloudSessionStore {
         prefs(context).edit()
             .putString("token_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .putString("token_value", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .putString("user_id", user.id)
-            .putString("email", user.email)
-            .putString("display_name", user.displayName)
-            .putString("preferred_name", user.preferredName)
-            .putString("role", user.role)
-            .putLong("consent_version", user.requiredConsentVersion)
             .apply()
+        writeEncryptedProfile(
+            context,
+            JSONObject()
+                .put("user_id", user.id)
+                .put("email", user.email)
+                .put("display_name", user.displayName)
+                .put("preferred_name", user.preferredName)
+                .put("role", user.role)
+                .put("consent_version", user.requiredConsentVersion)
+        )
         roleCache = user.role
+    }
+
+    private fun writeEncryptedProfile(context: Context, profile: JSONObject) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        cipher.updateAAD(PROFILE_AAD.toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.doFinal(profile.toString().toByteArray(Charsets.UTF_8))
+        prefs(context).edit()
+            .putString("profile_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("profile_value", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .remove("user_id")
+            .remove("email")
+            .remove("display_name")
+            .remove("preferred_name")
+            .remove("role")
+            .remove("consent_version")
+            .apply()
+    }
+
+    private fun cachedProfile(context: Context): JSONObject? {
+        val stored = prefs(context)
+        val ivText = stored.getString("profile_iv", null)
+        val valueText = stored.getString("profile_value", null)
+        if (ivText != null || valueText != null) {
+            if (ivText.isNullOrBlank() || valueText.isNullOrBlank()) {
+                clear(context)
+                return null
+            }
+            return runCatching {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    secretKey(),
+                    GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP))
+                )
+                cipher.updateAAD(PROFILE_AAD.toByteArray(Charsets.UTF_8))
+                JSONObject(cipher.doFinal(Base64.decode(valueText, Base64.NO_WRAP)).toString(Charsets.UTF_8))
+            }.getOrElse {
+                clear(context)
+                null
+            }
+        }
+
+        val legacyEmail = stored.getString("email", null)
+        val legacyId = stored.getString("user_id", null)
+        if (legacyEmail.isNullOrBlank() && legacyId.isNullOrBlank()) return null
+        val profile = JSONObject()
+            .put("user_id", legacyId.orEmpty())
+            .put("email", legacyEmail.orEmpty())
+            .put("display_name", stored.getString("display_name", "").orEmpty())
+            .put("preferred_name", stored.getString("preferred_name", "").orEmpty())
+            .put("role", stored.getString("role", "").orEmpty())
+            .put("consent_version", stored.getLong("consent_version", 0L))
+        writeEncryptedProfile(context, profile)
+        return profile
     }
 
     fun accessToken(context: Context): String? {
@@ -93,13 +154,13 @@ internal object CocCloudSessionStore {
     }
 
     fun cachedEmail(context: Context): String? =
-        prefs(context).getString("email", null)?.takeIf { it.isNotBlank() }
+        cachedProfile(context)?.optString("email")?.takeIf { it.isNotBlank() }
 
     fun cachedUserId(context: Context): String? =
-        prefs(context).getString("user_id", null)?.takeIf { it.isNotBlank() }
+        cachedProfile(context)?.optString("user_id")?.takeIf { it.isNotBlank() }
 
     fun cachedRole(context: Context): String? =
-        prefs(context).getString("role", null)?.also { roleCache = it }
+        cachedProfile(context)?.optString("role")?.takeIf { it.isNotBlank() }?.also { roleCache = it }
 
     fun isCurrentOwner(): Boolean = roleCache == "OWNER"
 
