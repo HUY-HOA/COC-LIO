@@ -24,7 +24,7 @@ Trong repository COC-LIO → Settings → Secrets and variables → Actions, c�
 | `ANDROID_KEYSTORE_PASSWORD` | Mật khẩu keystore |
 | `ANDROID_KEY_ALIAS` | Alias của khóa ký |
 | `ANDROID_KEY_PASSWORD` | Mật khẩu khóa ký |
-| `CLOUDFLARE_API_TOKEN` | Token Cloudflare có quyền Workers Scripts: Edit trên account COC-LIO để workflow triển khai Worker và website |
+| `CLOUDFLARE_API_TOKEN` | Token Cloudflare có quyền Workers Scripts: Edit và D1: Edit trên account COC-LIO để workflow cấu hình Worker, chạy migration D1 và triển khai website |
 
 Bốn secret ký APK phải tiếp tục giữ nguyên giữa các bản cập nhật để APK mới có thể cài đè bản cũ. Không commit file keystore vào repository.
 
