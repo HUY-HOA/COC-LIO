@@ -2632,7 +2632,7 @@ private fun CategoryScreen(
                             }
                             val confirmedMissing = confirmedRows.size - confirmedOwned
                             val unknown = rows.size - confirmedRows.size
-                            "\${rows.size} ĐỘI HÌNH • ĐÃ CÓ $confirmedOwned • CHƯA CÓ $confirmedMissing • CHƯA XÁC NHẬN $unknown"
+                            "${rows.size} ĐỘI HÌNH • ĐÃ CÓ $confirmedOwned • CHƯA CÓ $confirmedMissing • CHƯA XÁC NHẬN $unknown"
                         }
                         else -> {
                             val ownedCount = if (key == "equipment") {
@@ -2649,11 +2649,11 @@ private fun CategoryScreen(
                                 rows.count { it.properties["catalogOnly"] == "true" }
                             }
                             val countText = if (key == "equipment") {
-                                "$ownedCount/\${rows.size} ĐÃ XÁC NHẬN • $unknownCount CHƯA XÁC NHẬN"
+                                "$ownedCount/${rows.size} ĐÃ XÁC NHẬN • $unknownCount CHƯA XÁC NHẬN"
                             } else if (unknownCount > 0) {
-                                "$ownedCount/\${rows.size} • $unknownCount CHƯA XÁC NHẬN"
+                                "$ownedCount/${rows.size} • $unknownCount CHƯA XÁC NHẬN"
                             } else {
-                                "$ownedCount/\${rows.size}"
+                                "$ownedCount/${rows.size}"
                             }
                             if (key == "equipment" && showAnnouncedBlizzardAxe) {
                                 "$countText • +1 SẮP RA MẮT"
@@ -2683,7 +2683,7 @@ private fun CategoryScreen(
                     val runningItems = ordered.filter { it.timerSeconds != null }
                     gridItems(
                         runningItems,
-                        key = { "upgrade_\${key}_\${it.identity}_\${it.timerSeconds}" },
+                        key = { "upgrade_${key}_${it.identity}_${it.timerSeconds}" },
                         span = { GridItemSpan(maxLineSpan) }
                     ) { item ->
                         UpgradeCard(item, snapshot.timestamp)
@@ -2692,7 +2692,7 @@ private fun CategoryScreen(
                     val catalogueItems = ordered.filter { it.timerSeconds == null }
                     gridItems(
                         catalogueItems,
-                        key = { "catalog_\${key}_\${it.identity}_\${it.dataId}" }
+                        key = { "catalog_${key}_${it.identity}_${it.dataId}" }
                     ) { item ->
                         VillageGridItemCard(
                             item = item,
