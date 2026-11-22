@@ -1760,7 +1760,10 @@ private fun formatAdminAccountTime(timestamp: Long): String =
     if (timestamp <= 0L) {
         "Chưa ghi nhận"
     } else {
-        java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+        java.time.format.DateTimeFormatter.ofPattern(
+            "dd/MM/yyyy HH:mm",
+            java.util.Locale.forLanguageTag("vi-VN")
+        )
             .withZone(java.time.ZoneId.systemDefault())
             .format(java.time.Instant.ofEpochMilli(timestamp))
     }
