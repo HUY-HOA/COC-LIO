@@ -20,6 +20,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 
 object AppText {
+    /**
+     * COC-LIO uses Vietnamese as its default and only in-app language.
+     * Keep every user-visible source string in Vietnamese. Do not pass
+     * English fallbacks here because this helper intentionally does not
+     * switch locale based on the phone's system language.
+     */
     @Suppress("UNUSED_PARAMETER")
     fun translate(context: Context, source: String): String = source
 }
