@@ -724,7 +724,7 @@ object AccountActivityTracker {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     @Volatile private var activeUid: String? = null
-    private var generation: Long = 0L
+    @Volatile private var generation: Long = 0L
     private var heartbeatJob: Job? = null
 
     fun start(context: Context) {
