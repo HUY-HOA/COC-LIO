@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "coc-lio-auth-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-22",
+  "workers_dev": true,
+  "account_id": "15f0ff55def4b599f498beba371333b4",
+  "assets": {
+    "directory": "../website",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": ["/api/*", "/health"]
+  },
+  "observability": {
+    "enabled": false
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "coc_lio_auth",
+      "database_id": "124bcbff-c580-4d58-8a4b-1879bfa78b24",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "RUNTIME_ENV": "production",
+    "SESSION_TTL_SECONDS": "2592000",
+    "ALLOWED_ORIGINS": ""
+  }
+}

@@ -9,78 +9,14 @@
     "https://supercell.com/en/games/clashofclans/blog/release-notes/",
     "https://supercell.com/en/games/clashofclans/blog/news/weve-revamped-the-clash-of-clans-user-interface/"
   ],
-  "note": "Danh mục nền lấy từ chiefpansancolt/clash-of-clans-data theo giấy phép MIT, snapshot 2026-11-15. Các dữ liệu TH19 và cấp mới được đối chiếu với dữ liệu tĩnh Clash of Clans trong ClashKingAssets (snapshot 2026-11-17) và ghi chú cập nhật chính thức của Supercell. Bổ sung Nhà chính cấp 19, Trại lính Tiểu đội đủ 12 cấp, Đền Hộ vệ, Tháp gai nhọn và Tháp pháo hoa, gồm chi phí, thời gian, yêu cầu mở khóa, chỉ số và ảnh nội bộ qua CDN hình ảnh. Các cấp nâng cấp cũ TH16–TH18 đã bị điều chỉnh chi phí/thời gian trong bản cập nhật TH19; snapshot nền 15/11 chưa đồng bộ đầy đủ toàn bộ các cấp cũ nên tổng chi phí cũ chỉ là tham khảo, cần đối chiếu trong game. Những cấp nào thiếu bản ghi sẽ được hiển thị rõ và không được coi là tổng đầy đủ. Heroic Spell có cấp 1–4; nếu JSON làng nhập không chứa mục này thì ứng dụng không tự đoán cấp hoặc trạng thái sở hữu. Danh mục Squad gồm 12 đội hình cố định; cấp nâng cấp riêng theo dữ liệu game. Siêu quân dùng cấp nghiên cứu của quân gốc, không có đường nâng cấp cấp riêng; JSON làng không xác nhận trạng thái kích hoạt Super Potion. Dữ liệu game cộng đồng được dùng để đối chiếu, không phải API chính thức của Supercell. Bổ sung Lều B.O.B ở Căn cứ thợ xây và hai thần chú sự kiện Santa's Surprise, Túi Rệp băng. Hai thần chú sự kiện dùng cấp theo Nhà chính, không có chi phí/thời gian nghiên cứu; chúng được đánh dấu eventOnly/notUpgradeable để không cộng nhầm vào tổng tài nguyên nâng cấp. Chi phí, thời gian, yêu cầu Nhà chính/Căn cứ thợ xây và chỉ số cấp công trình được đồng bộ theo dữ liệu công trình game snapshot 2026-11-17. Các cấp TH19 và dữ liệu nâng cấp còn thiếu của toàn bộ công trình Nhà chính/Căn cứ thợ xây đã được đồng bộ với dữ liệu tĩnh ngày 17/11/2026. Dữ liệu bẫy Nhà chính được đồng bộ đầy đủ cấp, chỉ số, chi phí, thời gian và yêu cầu Nhà chính theo snapshot game 17/11/2026. Chi phí nghiên cứu, thời gian, cấp Nhà chính/Phòng thí nghiệm và chỉ số máu/sát thương của các quân thường Căn cứ thợ xây đã được đồng bộ theo dữ liệu game 17/11/2026. Power P.E.K.K.A dùng cấp trong game 13–20; dữ liệu nguồn đánh số 1–8 đã được ánh xạ sang cấp đích 13–20, trong đó chi phí/thời gian nghiên cứu của cấp nguồn N được gắn vào cấp đích N+1. Validator kiểm tra đủ cấp và chi phí/thời gian của cả 8 cấp. Chi phí nghiên cứu, thời gian, yêu cầu Nhà chính/Phòng thí nghiệm, HP và DPS của quân thường và máy công thành Nhà chính đã đồng bộ theo dữ liệu game 17/11/2026. Quân mùa/sự kiện và Siêu quân không có đường nghiên cứu riêng được giữ ngoài tổng nâng cấp. Lưu ý ánh xạ dữ liệu quân: nguồn ClashKing ghi upgrade_cost/upgrade_time tại cấp hiện tại để nâng lên cấp kế tiếp; COC-LIO lưu chi phí ở cấp đích, nên chi phí của cấp nguồn N được gắn cho cấp đích N+1. Chỉ số và yêu cầu mở khóa vẫn ánh xạ cùng cấp.",
+  "note": "Danh mục nền lấy từ chiefpansancolt/clash-of-clans-data theo giấy phép MIT, snapshot 2026-11-15. Các dữ liệu TH19 và cấp mới được đối chiếu với dữ liệu tĩnh Clash of Clans trong ClashKingAssets (snapshot 2026-11-17) và ghi chú cập nhật chính thức của Supercell. Bổ sung Nhà chính cấp 19, Trại lính Tiểu đội đủ 12 cấp, Đền Hộ vệ, Tháp gai nhọn và Tháp pháo hoa, gồm chi phí, thời gian, yêu cầu mở khóa, chỉ số và ảnh nội bộ qua CDN hình ảnh. Các cấp nâng cấp cũ TH16–TH18 đã bị điều chỉnh chi phí/thời gian trong bản cập nhật TH19; snapshot nền 15/11 chưa đồng bộ đầy đủ toàn bộ các cấp cũ nên tổng chi phí cũ chỉ là tham khảo, cần đối chiếu trong game. Những cấp nào thiếu bản ghi sẽ được hiển thị rõ và không được coi là tổng đầy đủ. Heroic Spell có cấp 1–4; nếu JSON làng nhập không chứa mục này thì ứng dụng không tự đoán cấp hoặc trạng thái sở hữu. Danh mục Squad gồm 12 đội hình cố định; cấp nâng cấp riêng theo dữ liệu game. Siêu quân dùng cấp nghiên cứu của quân gốc, không có đường nâng cấp cấp riêng; JSON làng không xác nhận trạng thái kích hoạt Super Potion. Dữ liệu game cộng đồng được dùng để đối chiếu, không phải API chính thức của Supercell. Bổ sung Lều B.O.B ở Căn cứ thợ xây và hai thần chú sự kiện Santa's Surprise, Túi Rệp băng. Hai thần chú sự kiện dùng cấp theo Nhà chính, không có chi phí/thời gian nghiên cứu; chúng được đánh dấu eventOnly/notUpgradeable để không cộng nhầm vào tổng tài nguyên nâng cấp. Chi phí, thời gian, yêu cầu Nhà chính/Căn cứ thợ xây và chỉ số cấp công trình được đồng bộ theo dữ liệu công trình game snapshot 2026-11-17. Các cấp TH19 và dữ liệu nâng cấp còn thiếu của toàn bộ công trình Nhà chính/Căn cứ thợ xây đã được đồng bộ với dữ liệu tĩnh ngày 17/11/2026. Dữ liệu bẫy Nhà chính được đồng bộ đầy đủ cấp, chỉ số, chi phí, thời gian và yêu cầu Nhà chính theo snapshot game 17/11/2026. Chi phí nghiên cứu, thời gian, cấp Nhà chính/Phòng thí nghiệm và chỉ số máu/sát thương của các quân thường Căn cứ thợ xây đã được đồng bộ theo dữ liệu game 17/11/2026. Power P.E.K.K.A dùng cấp trong game 13–20; dữ liệu nguồn đánh số 1–8 đã được ánh xạ sang cấp đích 13–20, trong đó chi phí/thời gian nghiên cứu của cấp nguồn N được gắn vào cấp đích N+1. Validator kiểm tra đủ cấp và chi phí/thời gian của cả 8 cấp. Chi phí nghiên cứu, thời gian, yêu cầu Nhà chính/Phòng thí nghiệm, HP và DPS của quân thường và máy công thành Nhà chính đã đồng bộ theo dữ liệu game 17/11/2026. Quân mùa/sự kiện và Siêu quân không có đường nghiên cứu riêng được giữ ngoài tổng nâng cấp. Lưu ý ánh xạ dữ liệu quân: nguồn ClashKing ghi upgrade_cost/upgrade_time tại cấp hiện tại để nâng lên cấp kế tiếp; COC-LIO lưu chi phí ở cấp đích, nên chi phí của cấp nguồn N được gắn cho cấp đích N+1. Chỉ số và yêu cầu mở khóa vẫn ánh xạ cùng cấp. Danh mục dữ liệu bổ sung nhiều nguồn trước đây đã được gỡ khỏi APK trong đợt làm sạch; danh mục chính còn lại đang được rà soát nguồn độc lập.",
   "catalogIntegrity": {
     "localIdCount": 246,
     "superchargeItemCount": 18,
     "canonicalKey": "dataId",
     "superchargeField": "levels[].supercharge",
-    "validationScript": ".github/scripts/validate_coc_catalog.py",
-    "localSupplementalIdCount": 134
+    "validationScript": ".github/scripts/validate_coc_catalog.py"
   },
-  "supplementalSnapshotDate": "2026-11-18",
-  "supplementalSources": [
-    {
-      "name": "Supercell Support — Squads",
-      "url": "https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611583748379-Squads",
-      "scope": "Danh sách 12 Squad, Nhà chính mở khóa, thành phần quân và cơ chế cấp Squad"
-    },
-    {
-      "name": "ClashVault — Town Hall 19 Squads",
-      "url": "https://www.clashvault.app/town-hall/19",
-      "scope": "Chi phí/timer nâng Squad Barracks, nghiên cứu Squad cấp 2–3 và mô tả kỹ năng; nguồn cộng đồng, cần đối chiếu trong game"
-    },
-    {
-      "name": "GiBiArena — ClashKing game data snapshot 2026-11-16",
-      "url": "https://gibiarena.com/en/clash-of-clans/tools/upgrade-cost",
-      "scope": "Chi phí, thời gian, cấp tối đa TH19; dữ liệu game qua ClashKing, nguồn độc lập"
-    },
-    {
-      "name": "GiBiArena — Heroic Spell",
-      "url": "https://gibiarena.com/en/clash-of-clans/upgrades/heroic-spell",
-      "scope": "Cấp 1–4, chi phí Elixir và thời gian Heroic Spell"
-    },
-    {
-      "name": "Supercell Support — What's New / Heroic Spell",
-      "url": "https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New",
-      "scope": "Đặc tính Heroic Spell, mở khóa TH17 và giới hạn 4 cấp; nguồn chính thức"
-    },
-    {
-      "name": "ClashPerk — Super Troops",
-      "url": "https://wiki.clashperk.com/troops?group=Super",
-      "scope": "Danh sách 17 Siêu quân và liên kết cấp độ với quân gốc; nguồn dữ liệu cộng đồng"
-    },
-    {
-      "name": "GiBiArena — Heroic Spell",
-      "url": "https://gibiarena.com/en/clash-of-clans/upgrades/heroic-spell",
-      "scope": "Chi phí và thời gian từng cấp Heroic Spell theo dữ liệu game 16/11/2026 qua ClashKing"
-    },
-    {
-      "name": "Supercell — The Clash of Titans Update Is Rolling Out",
-      "url": "https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/",
-      "scope": "Nguồn chính thức cho các giới hạn cấp TH19, cấp Anh hùng, quân lính, thần chú, phòng thủ, bẫy và công trình mới"
-    },
-    {
-      "name": "THCheck — Town Hall 19 max levels",
-      "url": "https://clashthcheck.com/en/th19/",
-      "scope": "Đối chiếu danh sách ID/tên và cấp tối đa TH19; nguồn cộng đồng, giá và thời gian cấp mới chỉ dùng khi có dữ liệu game xác thực"
-    },
-    {
-      "name": "ClashKingAssets — current game data",
-      "url": "https://github.com/ClashKingInc/ClashKingAssets",
-      "scope": "Dữ liệu tĩnh Clash of Clans cập nhật đến 2026-11-17; đối chiếu ID, cấp tối đa, yêu cầu mở khóa, chi phí/thời gian, chỉ số và công trình TH19. Nguồn cộng đồng độc lập, không phải API chính thức của Supercell."
-    },
-    {
-      "name": "ClashRecord — Town Hall 19 new levels and upgrade costs",
-      "url": "https://www.clashrecord.com/blog/town-hall-19-max-levels",
-      "scope": "Đối chiếu chi phí và thời gian của các cấp TH19 mới theo dữ liệu game; nguồn cộng đồng độc lập"
-    },
-    {
-      "name": "Supercell — An all-new Equipment rarity is coming to Clash of Clans",
-      "url": "https://supercell.com/en/games/clashofclans/blog/news/an-all-new-equipment-rarity-is-coming-to-clash-of-clans-2/",
-      "scope": "Nguồn chính thức cho Legendary Equipment và Blizzard Axe chưa phát hành: giới hạn cấp 33, mốc TH16/TH18, tổng chi phí quặng và lưu ý chi phí Epic cũ sẽ giảm dần nhưng chưa có lịch."
-    }
-  ],
   "currentMaxLevelSnapshotDate": "2026-11-17",
   "currentMaxLevelSource": "Clash of Clans game static data in ClashKingAssets, cross-checked against Supercell release notes; community-maintained data, not a Supercell API",
   "currentLevelDataSnapshotDate": "2026-11-17",

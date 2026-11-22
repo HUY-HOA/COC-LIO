@@ -1,16 +1,16 @@
 # Quy tắc ngôn ngữ mặc định của COC-LIO
 
-## Quy định bắt buộc
+## Quy định giao diện
 
-- Tiếng Việt là ngôn ngữ mặc định của toàn bộ giao diện COC-LIO, không phụ thuộc ngôn ngữ hệ thống của điện thoại.
-- Mọi nội dung do ứng dụng tự hiển thị phải dùng tiếng Việt: đăng nhập, hồ sơ, trang làng, dữ liệu JSON, lịch sử, tìm kiếm, tiện ích, cài đặt, cửa sổ nhập JSON nổi, bong bóng và thông báo nền, hộp thoại, trạng thái rỗng, lỗi và hướng dẫn.
-- Không hiển thị song ngữ Việt–Anh trong giao diện thông thường. Các chuỗi đầu vào của `AppText.translate` phải là tiếng Việt; hàm này không tự dịch và không đổi ngôn ngữ theo hệ thống.
-- Không đưa nguyên văn lỗi tiếng Anh từ Firebase, Google, Android hoặc thư viện vào giao diện. Hãy ánh xạ sang tiếng Việt hoặc dùng thông báo dự phòng tiếng Việt.
-- Khi bổ sung tính năng mới, phải viết chuỗi giao diện bằng tiếng Việt ngay từ đầu.
+- Tiếng Việt là ngôn ngữ mặc định của toàn bộ giao diện COC-LIO.
+- Mọi nội dung do ứng dụng tự hiển thị phải dùng tiếng Việt: đăng nhập, hồ sơ, trang làng, dữ liệu JSON, lịch sử, cài đặt, tiện ích, cửa sổ nhập JSON nổi, bong bóng, thông báo, hộp thoại, trạng thái rỗng, lỗi và hướng dẫn.
+- Không hiển thị song ngữ Việt–Anh trong giao diện thông thường.
+- Không đưa nguyên văn lỗi tiếng Anh từ Google, Android hoặc thư viện vào giao diện. Hãy ánh xạ sang tiếng Việt hoặc dùng thông báo dự phòng tiếng Việt.
+- Khi bổ sung tính năng mới, viết chuỗi giao diện bằng tiếng Việt ngay từ đầu.
 
 ## Nội dung được giữ nguyên
 
-Giữ nguyên COC-LIO, Clash of Clans, Supercell, Google, Firebase, tên công trình/quân/đơn vị theo thuật ngữ game đã chuẩn hóa, JSON, Player Tag, API, mã trạng thái, ID, khóa JSON, cú pháp, định dạng tệp và tên trường dữ liệu. Ưu tiên thuật ngữ tiếng Việt đang dùng trong game; khi cần có thể giữ tên riêng tiếng Anh để không nhầm thực thể.
+Giữ nguyên COC-LIO, Clash of Clans, Supercell, Google, Cloudflare, tên riêng, thuật ngữ game đã chuẩn hóa, JSON, Player Tag, API, mã trạng thái, ID, khóa JSON, cú pháp, định dạng tệp và tên trường dữ liệu. Không tự dịch phỏng đoán ID hoặc trường dữ liệu không rõ nghĩa.
 
 ## Dữ liệu trò chơi chưa có bản dịch
 

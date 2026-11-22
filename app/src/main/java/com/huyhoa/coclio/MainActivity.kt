@@ -61,7 +61,6 @@ import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
-import com.google.firebase.auth.FirebaseAuth
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.huyhoa.coclio.data.CocAssets
 import com.huyhoa.coclio.data.CocAssetCache
@@ -678,61 +677,49 @@ private fun CocLioApp(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val initialFirebaseGoogleEmail = remember {
-        FirebaseAuth.getInstance().currentUser
-            ?.takeIf { user -> user.providerData.any { it.providerId == "google.com" } }
-            ?.email
-    }
-    val savedActiveProfile = remember { AccountProfileStore.active(context) }
-    var activeProfile by remember {
-        mutableStateOf(
-            savedActiveProfile.takeIf { saved ->
-                saved != "local" &&
-                    initialFirebaseGoogleEmail?.equals(saved, ignoreCase = true) == true
-            } ?: "local"
-        )
-    }
-    var firebaseGoogleEmail by remember { mutableStateOf(initialFirebaseGoogleEmail) }
-    var initialAuthStateHandled by remember { mutableStateOf(false) }
+    var activeProfile by remember { mutableStateOf("local") }
+    var googleAccountEmail by remember { mutableStateOf<String?>(null) }
     var interactiveGoogleSignIn by remember { mutableStateOf(false) }
     var accountProfileReadyForEmail by remember { mutableStateOf<String?>(null) }
     var accountProfileReady by remember { mutableStateOf(false) }
     var googleSignInSubmitting by remember { mutableStateOf(false) }
     var accountProfileError by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(Unit) {
-        val auth = FirebaseAuth.getInstance()
-        val listener = FirebaseAuth.AuthStateListener { state ->
-            val googleUser = state.currentUser
-                ?.takeIf { user -> user.providerData.any { it.providerId == "google.com" } }
-            val googleEmail = googleUser?.email?.takeIf { it.isNotBlank() }
-            firebaseGoogleEmail = googleEmail
 
-            if (!initialAuthStateHandled) {
-                initialAuthStateHandled = true
-                if (!interactiveGoogleSignIn && googleEmail != null) {
-                    val savedProfile = AccountProfileStore.active(context)
-                    if (savedProfile != "local" &&
-                        savedProfile.equals(googleEmail, ignoreCase = true)
-                    ) {
-                        activeProfile = savedProfile
-                    } else {
-                        activeProfile = "local"
-                    }
-                } else if (!interactiveGoogleSignIn) {
-                    activeProfile = "local"
-                }
-            } else if (googleEmail == null && !interactiveGoogleSignIn) {
+    LaunchedEffect(Unit) {
+        try {
+            val restored = CocCloudApi.restoreSession(context)
+            if (restored != null) {
+                val savedProfile = AccountProfileStore.active(context)
+                googleAccountEmail = restored.email
+                activeProfile = if (
+                    savedProfile != "local" &&
+                    savedProfile.equals(restored.email, ignoreCase = true)
+                ) savedProfile else restored.email
+                accountProfileReadyForEmail = restored.email
+                accountProfileReady =
+                    restored.requiredConsentVersion >= AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION
+            } else {
                 activeProfile = "local"
+                googleAccountEmail = null
+                accountProfileReadyForEmail = null
+                accountProfileReady = false
             }
+        } catch (error: Exception) {
+            activeProfile = "local"
+            googleAccountEmail = null
+            accountProfileReadyForEmail = null
+            accountProfileReady = false
+            accountProfileError = appErrorMessage(
+                error.message,
+                "Không thể kết nối máy chủ COC-LIO để xác minh phiên đăng nhập."
+            )
         }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
     }
     val isGoogleSignedIn = activeProfile != "local" &&
-        firebaseGoogleEmail?.equals(activeProfile, ignoreCase = true) == true &&
-        accountProfileReadyForEmail?.equals(firebaseGoogleEmail, ignoreCase = true) == true &&
+        googleAccountEmail?.equals(activeProfile, ignoreCase = true) == true &&
+        accountProfileReadyForEmail?.equals(googleAccountEmail, ignoreCase = true) == true &&
         accountProfileReady
-    val isPreparingGoogleAccount = firebaseGoogleEmail != null &&
+    val isPreparingGoogleAccount = googleAccountEmail != null &&
         accountProfileReadyForEmail == null &&
         !googleSignInSubmitting
     val initialHistory = remember(activeProfile) { VillageStore.loadAll(context, activeProfile) }
@@ -1070,8 +1057,8 @@ private fun CocLioApp(
         AppWidgetUpdater.ensureRefresh(context)
     }
 
-    LaunchedEffect(firebaseGoogleEmail, googleSignInSubmitting) {
-        val email = firebaseGoogleEmail
+    LaunchedEffect(googleAccountEmail, googleSignInSubmitting) {
+        val email = googleAccountEmail
         if (email.isNullOrBlank()) {
             accountProfileReady = false
             accountProfileReadyForEmail = ""
@@ -1087,7 +1074,7 @@ private fun CocLioApp(
         accountProfileReadyForEmail = null
         accountProfileError = null
         runCatching {
-            AccountPrivacyConsent.hasRequiredAccountDataConsent()
+            AccountPrivacyConsent.hasRequiredAccountDataConsent(context)
         }
             .onSuccess { ready ->
                 accountProfileReady = ready
@@ -1206,18 +1193,12 @@ private fun CocLioApp(
             AccountProfileStore.setPreferredName(context, googleAccount.email, profileName)
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
-        val accountProfileExists = AccountPrivacyConsent.hasAccountProfile()
-        if (accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
-        GoogleAccountAuth.shareProfile(googleAccount, context)
-        if (!accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
+        AccountPrivacyConsent.saveRequiredAccountDataConsent(context)
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         AccountActivityTracker.stopAndWait(context)
-        FirebaseAccountAdministration.savePreferredName(profileName)
+        CocAccountAdministration.savePreferredName(context, profileName)
         AccountProfileStore.setActive(context, googleAccount.email)
+        googleAccountEmail = googleAccount.email
         accountProfileReady = true
         accountProfileReadyForEmail = googleAccount.email
         googleSignInSubmitting = false
@@ -1236,6 +1217,7 @@ private fun CocLioApp(
             AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
             GoogleAccountAuth.signOut(context)
             AccountProfileStore.setActive(context, null)
+            googleAccountEmail = null
             interactiveGoogleSignIn = false
             activeProfile = "local"
             selectedTab = 2
@@ -1261,7 +1243,7 @@ private fun CocLioApp(
             accountProfileError = null
             try {
                 val selection = GoogleAccountAuth.selectAccount(context)
-                val googleAccount = GoogleAccountAuth.authenticateSelectedAccount(selection)
+                val googleAccount = GoogleAccountAuth.authenticateSelectedAccount(selection, context)
                 finishGoogleSignIn(googleAccount)
             } catch (error: Exception) {
                 googleSignInSubmitting = false
@@ -1488,7 +1470,7 @@ private fun CocLioApp(
                     }
                     4 -> SettingsScreen(
                         accountEmail = activeProfile.takeUnless { it == "local" },
-                        isAdmin = FirebaseAccountAdministration.isOwner(FirebaseAuth.getInstance().currentUser?.uid),
+                        isAdmin = CocAccountAdministration.isOwner(null),
                         accountData = AccountProfileStore.googleData(context, activeProfile),
                         preferredName = AccountProfileStore.preferredName(context, activeProfile),
                         lastUsedLabel = lastUsedAt.takeIf { it > 0L }?.let { formatTimestamp(it / 1000L) },
@@ -1781,14 +1763,14 @@ private fun GoogleLoginStartScreen(
                 ) {
                     TextButton(onClick = {
                         runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/terms")
+                            uriHandler.openUri("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")
                         }
                     }) {
                         Text("ĐIỀU KHOẢN", fontSize = 9.sp)
                     }
                     TextButton(onClick = {
                         runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/privacy")
+                            uriHandler.openUri("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")
                         }
                     }) {
                         Text("CHÍNH SÁCH RIÊNG TƯ", fontSize = 9.sp)
@@ -1823,10 +1805,9 @@ private fun GoogleLoginStartScreen(
                 },
                 text = {
                     Text(
-                        "Khi bạn đăng nhập Google, COC-LIO dùng dịch vụ xác thực của Google. Hồ sơ trực tuyến gồm UID, email, tên và ảnh hồ sơ Google, trạng thái xác minh, tên hiển thị, số lần đăng nhập và các mốc tạo/cập nhật/đăng nhập.\n\n" +
-                            "Để quản lý tài khoản, bảo mật phiên và hỗ trợ tương thích, ứng dụng cũng đồng bộ thông tin kỹ thuật cơ bản: hãng/model, thương hiệu, mã thiết bị do Android cung cấp, kiến trúc CPU, phiên bản Android và ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình/mật độ điểm ảnh và loại/trạng thái kết nối mạng tại thời điểm đồng bộ. Các quyền INTERNET và ACCESS_NETWORK_STATE được Android tự cấp khi cài đặt, không hiện hộp thoại xin quyền.\n\n" +
-                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON lên máy chủ. Firebase Analytics, Crashlytics và Performance Monitoring không được bật. Ứng dụng không thu thập IMEI, số sê-ri, MAC, Android ID, vị trí GPS, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
-                            "Thông tin kỹ thuật chỉ được dùng để duy trì tài khoản, bảo mật và hỗ trợ tương thích/kết nối; không theo dõi thao tác chi tiết trên từng màn hình. Những bản JSON từng được đồng bộ từ phiên bản cũ (nếu có) không tự động bị xóa khi cập nhật ứng dụng.",
+                        "Khi đăng nhập Google, COC-LIO xác thực tài khoản và lưu hồ sơ cần thiết trên Cloudflare: mã tài khoản Google, email đã xác minh, tên/ảnh hiển thị, vai trò, trạng thái truy cập và thời điểm tạo/cập nhật/đăng nhập.\n\n" +
+                            "Để hỗ trợ quản lý phiên, hồ sơ chỉ lưu thêm hãng/model thiết bị và phiên bản Android/ứng dụng. Thông tin phiên gồm thời điểm tạo, hết hạn và lần hoạt động API gần nhất. Hồ sơ COC-LIO không lưu IP, vị trí GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, kích thước màn hình, danh bạ, SMS hoặc lịch sử cuộc gọi. Hạ tầng Cloudflare vẫn có thể xử lý metadata kết nối cần thiết để định tuyến và bảo vệ dịch vụ; Worker COC-LIO không bật Workers Logs/observability.\n\n" +
+                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON làng lên Cloudflare. Dịch vụ phân tích, quảng cáo theo dõi và ghi nhật ký thao tác chi tiết không được bật.",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 11.sp,
                         lineHeight = 17.sp
@@ -2364,15 +2345,10 @@ private fun CategoryScreen(
     var upgradeCatalog by remember(context) {
         mutableStateOf<Map<Int, CocUpgradeEntry>>(emptyMap())
     }
-    var supplementalCatalog by remember(context) {
-        mutableStateOf<Map<Int, SupplementalCatalogEntry>>(emptyMap())
-    }
     LaunchedEffect(context) {
-        val catalogs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            CocUpgradeCatalog.all(context) to LocalSupplementalCatalog.load(context)
+        upgradeCatalog = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            CocUpgradeCatalog.all(context)
         }
-        upgradeCatalog = catalogs.first
-        supplementalCatalog = catalogs.second
     }
     var selectedFilter by remember(snapshot.tag, snapshot.timestamp, tab, selectedBase) {
         mutableStateOf("all")
@@ -2426,8 +2402,6 @@ private fun CategoryScreen(
                 else -> null
             }
         }?.takeIf { it in setOf("defense", "resources", "traps", "army", "walls", "other") }
-            ?: supplementalCatalog[item.dataId]?.category
-                ?.takeIf { it in setOf("defense", "resources", "traps", "army", "walls", "other") }
             ?: when {
                 item.sectionKey == "traps" || item.sectionKey == "traps2" -> "traps"
                 item.dataId in resourceIds -> "resources"
@@ -2444,9 +2418,7 @@ private fun CategoryScreen(
             "guardian" -> "guardians"
             "hero-equipment" -> "equipment"
             "squad" -> "squads"
-            else -> supplementalCatalog[item.dataId]?.category
-                ?.takeIf { it in setOf("troops", "heroes", "spells", "pets", "guardians", "equipment", "other") }
-                ?: when (item.sectionKey) {
+            else -> when (item.sectionKey) {
                     "units", "units2", "siege_machines" -> "troops"
                     "heroes", "heroes2" -> "heroes"
                     "spells" -> "spells"
@@ -2483,7 +2455,6 @@ private fun CategoryScreen(
 
     fun rarityFor(item: VillageItem): String? =
         upgradeCatalog[item.dataId]?.rarity?.takeIf { it.isNotBlank() }
-            ?: supplementalCatalog[item.dataId]?.rarity?.takeIf { it.isNotBlank() }
             ?: if (item.sectionKey == "equipment") equipmentRarity(item.dataId) else null
 
     val categoryFiltered = when {
@@ -2682,7 +2653,6 @@ private fun CategoryScreen(
                                         rowItems.forEach { item ->
                                             VillageGridItemCard(
                                                 item = item,
-                                                supplemental = supplementalCatalog[item.dataId],
                                                 upgrade = upgradeCatalog[item.dataId],
                                                 modifier = Modifier.weight(1f)
                                             ) {
@@ -2710,7 +2680,6 @@ private fun CategoryScreen(
         selectedItem?.let { item ->
             VillageItemDetailDialog(
                 item = item,
-                supplemental = supplementalCatalog[item.dataId],
                 blacksmithLevel = blacksmithLevel,
                 hallLevel = hallLevel,
                 upgradeCatalog = upgradeCatalog,
@@ -3030,18 +2999,15 @@ private fun SuperTroopsRoster(
 @Composable
 private fun VillageGridItemCard(
     item: VillageItem,
-    supplemental: SupplementalCatalogEntry?,
     upgrade: CocUpgradeEntry?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val itemName = item.name
     val cardMaxLevel = upgrade?.let { CocUpgradeCatalog.currentMaxLevel(it) }
-        ?: supplemental?.maxLevel
     val isEquipment = upgrade?.category == "hero-equipment" || item.sectionKey == "equipment"
     val isSquad = upgrade?.category == "squad"
     val rarity = upgrade?.rarity?.takeIf { it.isNotBlank() }
-        ?: supplemental?.rarity?.takeIf { it.isNotBlank() }
         ?: if (isEquipment) equipmentRarity(item.dataId) else null
     val heroId = if (isEquipment) {
         upgrade?.hero?.takeIf { it.isNotBlank() } ?: equipmentHeroId(item.dataId)
@@ -3079,16 +3045,7 @@ private fun VillageGridItemCard(
                 .padding(2.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (supplemental?.imageUrl?.isNotBlank() == true) {
-                AsyncImage(
-                    model = supplemental.imageUrl,
-                    contentDescription = itemName,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                CategoryImage(item, 46)
-            }
+            CategoryImage(item, 46)
         }
         Text(
             itemName,
@@ -4137,7 +4094,6 @@ private fun ItemRarityBadge(rarity: String) {
 @Composable
 private fun VillageItemDetailDialog(
     item: VillageItem,
-    supplemental: SupplementalCatalogEntry?,
     blacksmithLevel: Int?,
     hallLevel: Int?,
     upgradeCatalog: Map<Int, CocUpgradeEntry>,
@@ -4146,10 +4102,8 @@ private fun VillageItemDetailDialog(
 ) {
     val upgradeEntry = upgradeCatalog[item.dataId]
     val rarity = upgradeEntry?.rarity?.takeIf { it.isNotBlank() }
-        ?: supplemental?.rarity?.takeIf { it.isNotBlank() }
         ?: if (item.sectionKey == "equipment") equipmentRarity(item.dataId) else null
     val maxLevel = upgradeEntry?.let { CocUpgradeCatalog.currentMaxLevel(it) }
-        ?: supplemental?.maxLevel
     val hallMax = upgradeEntry?.let { CocUpgradeCatalog.maxLevelAtHall(it, hallLevel, upgradeCatalog) }
     val blacksmithMax = upgradeEntry?.let {
         CocUpgradeCatalog.maxEquipmentAtBlacksmithLevel(it, blacksmithLevel, upgradeCatalog)
@@ -4173,8 +4127,7 @@ private fun VillageItemDetailDialog(
     val itemName = item.name
     val description = EquipmentDescriptionsVi[item.dataId]
         ?: CatalogDescriptionsVi[item.dataId]
-        ?: supplemental?.description?.takeIf { it.isNotBlank() }
-    val levelDetails = supplemental?.levelDetails.orEmpty()
+    val levelDetails: Map<Int, List<String>> = emptyMap()
     val availableStatsLevels = (levelDetails.keys + upgradeEntry?.levels.orEmpty().map { it.level })
         .distinct()
         .sorted()
@@ -4207,16 +4160,7 @@ private fun VillageItemDetailDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (supplemental?.imageUrl?.isNotBlank() == true) {
-                        AsyncImage(
-                            model = supplemental.imageUrl,
-                            contentDescription = itemName,
-                            modifier = Modifier.size(70.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    } else {
-                        CategoryImage(item, 70)
-                    }
+                    CategoryImage(item, 70)
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -4625,21 +4569,6 @@ private fun VillageItemDetailDialog(
                     }
                 }
 
-                supplemental?.aliases?.takeIf { it.isNotEmpty() }?.let {
-                    VillageItemDetailField("Tên gọi khác", it.joinToString(", "))
-                }
-                supplemental?.requirements?.takeIf { it.isNotEmpty() }?.let { requirements ->
-                    VillageItemDetailField(
-                        "Yêu cầu mở khóa",
-                        requirements.joinToString("\n") { localizedCatalogText(it) }
-                    )
-                }
-                supplemental?.abilityType?.takeIf { it.isNotBlank() }?.let {
-                    VillageItemDetailField(
-                        "Loại kỹ năng",
-                        if (it == "active") "Chủ động" else "Bị động"
-                    )
-                }
                 if (availableStatsLevels.isNotEmpty()) {
                     Text(
                         "THÔNG SỐ THEO CẤP",
@@ -4688,12 +4617,6 @@ private fun VillageItemDetailDialog(
                         }
                     }
                 }
-                supplemental?.upgradeCost?.takeIf { it.isNotBlank() }?.let {
-                    VillageItemDetailField("Chi phí nâng cấp", it)
-                }
-                supplemental?.upgradeDurationSeconds?.let {
-                    VillageItemDetailField("Thời gian nâng cấp", formatDuration(it))
-                }
                 if (item.details.isNotEmpty()) {
                     Text("THÔNG TIN TỪ DỮ LIỆU LÀNG", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     item.details.forEachIndexed { index, value ->
@@ -4709,7 +4632,7 @@ private fun VillageItemDetailDialog(
                         )
                     }
                 }
-                if (supplemental == null && description == null && item.details.isEmpty() && item.properties.isEmpty() &&
+                if (description == null && item.details.isEmpty() && item.properties.isEmpty() &&
                     item.timerSeconds == null && item.helperCooldownSeconds == null
                 ) {
                     Text(
@@ -4717,16 +4640,6 @@ private fun VillageItemDetailDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp
                     )
-                }
-                if (supplemental?.details?.isNotEmpty() == true) {
-                    Text("THÔNG TIN BỔ SUNG", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    supplemental.details.forEachIndexed { index, value ->
-                        val separator = value.indexOf(':')
-                        val rawLabel = if (separator > 0) value.substring(0, separator).trim() else "Chi tiết ${index + 1}"
-                        val rawValue = if (separator > 0) value.substring(separator + 1).trim() else value
-                        val (label, displayValue) = localizedCatalogField(rawLabel, rawValue)
-                        VillageItemDetailField(label, displayValue)
-                    }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text("ĐÓNG")
@@ -5314,7 +5227,7 @@ private fun ImportDialog(
 
 internal fun formatTimestamp(timestamp: Long): String {
     return try {
-        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", java.util.Locale.forLanguageTag("vi-VN"))
             .withZone(ZoneId.systemDefault())
             .format(Instant.ofEpochSecond(timestamp))
     } catch (_: Exception) {

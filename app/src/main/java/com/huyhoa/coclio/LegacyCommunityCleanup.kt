@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.ShortcutManager
 import android.os.Build
 import androidx.work.WorkManager
-import com.google.firebase.messaging.FirebaseMessaging
 
 private const val LEGACY_COMMUNITY_NOTIFICATION_WORK = "coc_lio_background_notification_poll"
 private const val LEGACY_COMMUNITY_CHANNEL = "coc_lio_community_messages"
@@ -16,10 +15,7 @@ object LegacyCommunityCleanup {
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork(LEGACY_COMMUNITY_NOTIFICATION_WORK)
         workManager.cancelUniqueWork(LEGACY_COMMUNITY_NOTIFICATION_WORK + "_initial")
-        runCatching {
-            FirebaseMessaging.getInstance().setAutoInitEnabled(false)
-            FirebaseMessaging.getInstance().unsubscribeFromTopic("coc_lio_community")
-        }
+        // Legacy Firebase Cloud Messaging is no longer used by COC-LIO.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             runCatching {
                 context.getSystemService(NotificationManager::class.java)
