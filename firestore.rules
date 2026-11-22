@@ -59,9 +59,7 @@ service cloud.firestore {
         'screenWidthPx', 'screenHeightPx', 'densityDpi', 'networkType',
         'networkStatus', 'networkValidated', 'androidVersion', 'sdkInt',
         'appVersionName', 'appVersionCode', 'lastIp', 'lastIpCapturedAt',
-        'firstOpenedAt', 'lastOpenedAt', 'appOpenCount', 'lastActiveAt',
-        'lastBackgroundAt', 'sessionStartedAt', 'activityUpdatedAt',
-        'lastActivityEvent', 'lastSessionDurationSeconds', 'totalForegroundSeconds',
+        'sessionStartedAt', 'lastSessionDurationSeconds', 'totalForegroundSeconds',
         'requiredAccountDataConsentVersion', 'requiredAccountDataConsentAt',
         'activityDataConsentVersion', 'dataSharingConsent', 'analyticsConsent',
         'diagnosticsConsent', 'villageDataConsent', 'activityConsentAt',
@@ -85,13 +83,17 @@ service cloud.firestore {
           'signInCount',
           'lastSignInAt',
           'createdAt',
-          'updatedAt'
+          'updatedAt',
+          'firstOpenedAt',
+          'appOpenCount'
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.emailVerified == request.auth.token.email_verified
         && request.resource.data.providerId == 'google.com'
         && request.resource.data.signInCount == 1
+        && request.resource.data.firstOpenedAt == request.time
+        && request.resource.data.appOpenCount == 0
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() <= 120
         && request.resource.data.lastSignInAt == request.time
@@ -127,6 +129,44 @@ service cloud.firestore {
               request.resource.data.diff(resource.data).affectedKeys().hasAll(['signInCount', 'lastSignInAt'])
               && request.resource.data.signInCount == resource.data.get('signInCount', 0) + 1
               && request.resource.data.lastSignInAt == request.time
+            )
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['firstOpenedAt'])
+            || (
+              !resource.data.keys().hasAny(['firstOpenedAt'])
+              && request.resource.data.firstOpenedAt == resource.data.createdAt
+            )
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['appOpenCount', 'lastOpenedAt'])
+            || (
+              request.resource.data.diff(resource.data).affectedKeys().hasAll(['appOpenCount', 'lastOpenedAt'])
+              && request.resource.data.appOpenCount == resource.data.get('appOpenCount', 0) + 1
+              && request.resource.data.lastOpenedAt == request.time
+            )
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'lastActiveAt', 'lastBackgroundAt', 'activityUpdatedAt', 'lastActivityEvent'
+            ])
+            || (
+              request.resource.data.diff(resource.data).affectedKeys().hasAll([
+                'activityUpdatedAt', 'lastActivityEvent'
+              ])
+              && request.resource.data.activityUpdatedAt == request.time
+              && (
+                (
+                  request.resource.data.lastActivityEvent == 'FOREGROUND'
+                  && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastActiveAt'])
+                  && request.resource.data.lastActiveAt == request.time
+                )
+                || (
+                  request.resource.data.lastActivityEvent == 'BACKGROUND'
+                  && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastBackgroundAt'])
+                  && request.resource.data.lastBackgroundAt == request.time
+                )
+              )
             )
           )
           && (
