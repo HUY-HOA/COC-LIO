@@ -1964,7 +1964,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                account.preferredName.ifBlank { account.displayName.ifBlank { account.email } },
+                                account.preferredName.ifBlank { account.email.substringBefore("@") },
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
@@ -2045,6 +2045,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                                 account.lastActiveAt > 0L || account.lastBackgroundAt > 0L -> "NGOẠI TUYẾN"
                                 else -> "CHƯA CÓ DỮ LIỆU"
                             })
+                            ProfileDataRow("Số lần đăng nhập", account.signInCount.toString())
                             ProfileDataRow("Số lần mở ứng dụng", account.appOpenCount.toString())
                             ProfileDataRow("Mở lần đầu", formatAdminAccountTime(account.firstOpenedAt))
                             ProfileDataRow("Mở gần nhất", formatAdminAccountTime(account.lastOpenedAt))
