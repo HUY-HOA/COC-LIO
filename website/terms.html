@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Điều khoản sử dụng ứng dụng Android COC-LIO.">
   <meta name="theme-color" content="#101827">
-  <link rel="canonical" href="https://coc-lio-73de9.firebaseapp.com/terms">
+  <link rel="canonical" href="https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms">
   <title>Điều khoản sử dụng — AILIO | COC-LIO</title>
   <style>
     :root{color-scheme:dark;--bg:#0b1220;--line:#263b55;--text:#eef5ff;--muted:#b4c3d7;--cyan:#48e8e8}
@@ -39,7 +39,7 @@
     <p>COC-LIO phân tích dữ liệu từ bản JSON mà người dùng cung cấp. Dữ liệu có thể không đầy đủ, không còn mới hoặc thay đổi theo bản cập nhật của trò chơi và nguồn dữ liệu tham chiếu. Đồng hồ nâng cấp và trạng thái hiển thị là ước tính từ dữ liệu đã nhập; bạn cần nhập JSON mới để xác nhận thay đổi trong trò chơi.</p>
 
     <h2>5. Tài khoản và dịch vụ trực tuyến</h2>
-    <p>Đăng nhập Google dùng để xác thực và duy trì hồ sơ tài khoản cần thiết trên Firebase Authentication và Cloud Firestore. Trước khi đăng nhập, bạn cần tích một ô xác nhận đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư. Hồ sơ trực tuyến gồm UID, email, tên/ảnh hồ sơ Google, trạng thái xác minh, nhà cung cấp đăng nhập, metadata đăng nhập và thông tin kỹ thuật cơ bản của thiết bị/kết nối như hãng/model, phiên bản Android/ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình và trạng thái mạng. Thông tin này phục vụ quản lý tài khoản, bảo mật và hỗ trợ tương thích. JSON Clash of Clans, Player Tag, tên làng và tiến trình được xử lý, lưu trên điện thoại; phiên bản hiện tại không tải JSON lên máy chủ. Analytics, Crashlytics và Performance Monitoring không được bật; ứng dụng không theo dõi thao tác chi tiết trên từng màn hình. Chi tiết được mô tả trong <a href="/privacy">Chính sách quyền riêng tư</a>.</p>
+    <p>Đăng nhập Google được xác thực thông qua Cloudflare Worker. Hồ sơ tài khoản, vai trò, trạng thái truy cập và phiên đăng nhập cần thiết được lưu trong Cloudflare D1. Trước khi sử dụng chức năng trực tuyến, bạn phải xác nhận đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư. Hồ sơ kỹ thuật chỉ lưu hãng/model thiết bị và phiên bản Android/ứng dụng. JSON Clash of Clans, Player Tag, tên làng và tiến trình được xử lý, lưu trên điện thoại; ứng dụng không tải JSON làng lên máy chủ. Ứng dụng không bật Analytics, Crashlytics, Performance Monitoring hoặc theo dõi thao tác chi tiết trên từng màn hình. Chi tiết được mô tả trong <a href="/privacy">Chính sách quyền riêng tư</a>.</p>
 
     <h2>6. Quyền sở hữu và giới hạn sử dụng</h2>
     <p>Mã nguồn và thiết kế riêng của COC-LIO thuộc về chủ dự án hoặc các bên cấp phép tương ứng. Tài sản của trò chơi và thư viện bên thứ ba vẫn thuộc chủ sở hữu của chúng. Bạn không được giả mạo COC-LIO là ứng dụng chính thức của Supercell hoặc dùng ứng dụng để thực hiện hành vi trái pháp luật.</p>
