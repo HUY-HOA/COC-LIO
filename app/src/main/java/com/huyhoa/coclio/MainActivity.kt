@@ -1763,14 +1763,14 @@ private fun GoogleLoginStartScreen(
                 ) {
                     TextButton(onClick = {
                         runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/terms")
+                            uriHandler.openUri("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")
                         }
                     }) {
                         Text("ĐIỀU KHOẢN", fontSize = 9.sp)
                     }
                     TextButton(onClick = {
                         runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/privacy")
+                            uriHandler.openUri("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")
                         }
                     }) {
                         Text("CHÍNH SÁCH RIÊNG TƯ", fontSize = 9.sp)
@@ -1806,7 +1806,7 @@ private fun GoogleLoginStartScreen(
                 text = {
                     Text(
                         "Khi đăng nhập Google, COC-LIO xác thực tài khoản và lưu hồ sơ cần thiết trên Cloudflare: mã tài khoản Google, email đã xác minh, tên/ảnh hiển thị, vai trò, trạng thái truy cập và thời điểm tạo/cập nhật/đăng nhập.\n\n" +
-                            "Để hỗ trợ quản lý phiên, hồ sơ chỉ lưu thêm hãng/model thiết bị và phiên bản Android/ứng dụng. Thông tin phiên gồm thời điểm tạo, hết hạn và lần hoạt động API gần nhất. COC-LIO không thu IP, vị trí GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, kích thước màn hình, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
+                            "Để hỗ trợ quản lý phiên, hồ sơ chỉ lưu thêm hãng/model thiết bị và phiên bản Android/ứng dụng. Thông tin phiên gồm thời điểm tạo, hết hạn và lần hoạt động API gần nhất. Hồ sơ COC-LIO không lưu IP, vị trí GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, kích thước màn hình, danh bạ, SMS hoặc lịch sử cuộc gọi. Hạ tầng Cloudflare vẫn có thể xử lý metadata kết nối cần thiết để định tuyến và bảo vệ dịch vụ; Worker COC-LIO không bật Workers Logs/observability.\n\n" +
                             "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON làng lên Cloudflare. Dịch vụ phân tích, quảng cáo theo dõi và ghi nhật ký thao tác chi tiết không được bật.",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 11.sp,
