@@ -30,6 +30,19 @@ class JsonDataExplorerLogicTest {
     )
 
     @Test
+    fun sectionOrderShowsHomeVillageThenBuilderBaseThenArmy() {
+        assertEquals(
+            listOf(
+                "buildings", "traps", "buildings2", "traps2",
+                "units", "siege_machines", "heroes", "spells",
+                "pets", "guardians", "equipment", "squads",
+                "helpers", "units2", "heroes2"
+            ),
+            JSON_EXPLORER_SECTION_ORDER
+        )
+    }
+
+    @Test
     fun searchIgnoresVietnameseDiacriticsAndFindsDataIds() {
         val items = listOf(
             item(dataId = 1000001, sectionLabel = "Công trình"),
