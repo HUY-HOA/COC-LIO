@@ -1944,7 +1944,7 @@ private fun OverviewScreen(
                                 glow = CocCyan
                             )
                             BaseSummaryCard(
-                                title = "LÀNG ĐÊM",
+                                title = "CĂN CỨ THỢ XÂY",
                                 levelLabel = "BH",
                                 level = snapshot.builderHallLevel,
                                 itemCount = snapshot.builderItems.size,
@@ -2005,9 +2005,9 @@ private fun OverviewScreen(
         }
 
         if (hasBuilderBase) {
-            item { SectionTitle("LÀNG ĐÊM • ĐANG NÂNG", builderRunning.size.toString()) }
+            item { SectionTitle("CĂN CỨ THỢ XÂY • ĐANG NÂNG", builderRunning.size.toString()) }
             if (builderRunning.isEmpty()) {
-                item { InfoCard("Không có tiến trình", "Các mục đang nâng của Làng đêm sẽ xuất hiện ở đây.") }
+                item { InfoCard("Không có tiến trình", "Các mục đang nâng của Căn cứ thợ xây sẽ xuất hiện ở đây.") }
             } else {
                 items(builderRunning, key = { "builder_" + it.identity + "_" + it.timerSeconds }) { UpgradeCard(it, snapshot.timestamp) }
             }
@@ -2042,7 +2042,7 @@ private fun OverviewScreen(
 
         if (hasBuilderBase || builderExtras.isNotEmpty()) {
             item {
-                SectionTitle("LÀNG ĐÊM", builderExtras.sumOf { it.count }.toString())
+                SectionTitle("CĂN CỨ THỢ XÂY", builderExtras.sumOf { it.count }.toString())
             }
             item { ExtraEntriesCard(builderExtras) }
         }
@@ -2143,7 +2143,7 @@ private fun UpgradeCard(item: VillageItem, snapshotTimestamp: Long, showBase: Bo
     }
     val remaining = item.remainingSecondsAt(snapshotTimestamp, nowEpoch)
     val levelText = when {
-        item.gearUp -> item.level?.let { "CẤP $it • TẤN CÔNG NHANH" } ?: "TẤN CÔNG NHANH"
+        item.gearUp -> item.level?.let { "CẤP $it • CẢI TIẾN" } ?: "CẢI TIẾN"
         item.level != null -> "CẤP ${item.level} → ${item.level + 1}"
         else -> "ĐANG NÂNG"
     }
@@ -2172,7 +2172,7 @@ private fun UpgradeCard(item: VillageItem, snapshotTimestamp: Long, showBase: Bo
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     item.name + if (showBase) {
-                        if (item.base == "builder") " • LÀNG ĐÊM" else " • LÀNG CHÍNH"
+                        if (item.base == "builder") " • CĂN CỨ THỢ XÂY" else " • LÀNG CHÍNH"
                     } else "",
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
