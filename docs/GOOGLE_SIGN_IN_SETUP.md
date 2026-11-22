@@ -1,6 +1,6 @@
 # Cấu hình Google Sign-In và Cloudflare — COC-LIO
 
-COC-LIO dùng Google Credential Manager trên Android và Cloudflare Worker + D1 cho toàn bộ xác thực, phiên đăng nhập, hồ sơ tài khoản và quyền OWNER/CUSTOMER. Firebase không được sử dụng trong ứng dụng hoặc dịch vụ trực tuyến.
+COC-LIO dùng Google Credential Manager trên Android và Cloudflare Worker + D1 cho toàn bộ xác thực, phiên đăng nhập, hồ sơ tài khoản và quyền OWNER/CUSTOMER. Không còn Firebase SDK, Firebase Authentication, Firestore, Firebase Hosting, workflow triển khai hoặc script migration Firebase trong mã nguồn COC-LIO. Google OAuth vẫn được dùng trực tiếp để xác thực danh tính; Cloudflare là backend của ứng dụng.
 
 ## 1. Google OAuth clients
 
