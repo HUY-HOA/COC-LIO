@@ -68,6 +68,7 @@ Từ thư mục `backend/`:
 npm run check
 npx wrangler d1 migrations apply coc_lio_auth --remote
 npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler d1 migrations apply coc_lio_auth --remote
 npx wrangler deploy
 ```
 
