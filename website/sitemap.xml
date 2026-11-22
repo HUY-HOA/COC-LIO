@@ -3,4 +3,7 @@
   <url><loc>https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/</loc></url>
   <url><loc>https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy</loc></url>
   <url><loc>https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms</loc></url>
+  <url><loc>https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/gps-lio/</loc></url>
+  <url><loc>https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/gps-lio/privacy</loc></url>
+  <url><loc>https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/gps-lio/terms</loc></url>
 </urlset>
