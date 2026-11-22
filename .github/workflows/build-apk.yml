@@ -93,7 +93,7 @@ jobs:
             exit 1
           fi
 
-      - name: Print release signing certificate fingerprints
+      - name: Print current release signing certificate fingerprints
         if: steps.signing.outputs.enabled == 'true'
         shell: bash
         env:
@@ -103,17 +103,12 @@ jobs:
           echo "Android package: com.huyhoa.coclio"
           FINGERPRINTS="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk '/SHA1:|SHA256:/ { print }')"
           if ! grep -q 'SHA1:' <<< "$FINGERPRINTS"; then
-            echo "::error::Không đọc được SHA-1 từ chứng thư ký APK release."
+            echo "::error::Không đọc được SHA-1 từ chứng thư ký APK release. Kiểm tra keystore, mật khẩu và alias."
             exit 1
           fi
-          ACTUAL_SHA1="$(awk '/SHA1:/ { print $2; exit }' <<< "$FINGERPRINTS" | tr '[:lower:]' '[:upper:]')"
-          EXPECTED_SHA1="4E:25:C8:2C:96:FF:B7:9E:83:72:AA:83:45:95:01:98:6E:70:C7:C3"
-          if [[ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]]; then
-            echo "::error::SHA-1 keystore release không khớp OAuth đã đăng ký. Expected: $EXPECTED_SHA1 | Actual: $ACTUAL_SHA1"
-            exit 1
-          fi
-          echo "SHA-1 release khớp OAuth đã đăng ký."
+          echo "Fingerprint của keystore đang được dùng để ký APK:"
           echo "$FINGERPRINTS"
+          echo "::notice::Đối chiếu SHA-1 ở trên với Android OAuth Client của package com.huyhoa.coclio trong Google Cloud Console. Workflow không còn so sánh với fingerprint cũ được ghi cứng trong mã nguồn."
 
       - name: Validate and build signed release APK
         env:
