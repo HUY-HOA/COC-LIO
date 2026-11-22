@@ -1157,7 +1157,7 @@ private fun CocLioApp(
             }
     }
 
-    val lifecycleResumeGeneration = resumeGeneration
+    val lifecycleResumeGeneration = this@MainActivity.resumeGeneration
     LaunchedEffect(isGoogleSignedIn, activeProfile, lifecycleResumeGeneration) {
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         if (isGoogleSignedIn) {
