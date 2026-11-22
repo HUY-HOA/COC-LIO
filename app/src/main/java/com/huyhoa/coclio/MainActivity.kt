@@ -1061,9 +1061,14 @@ private fun CocLioApp(
     }
 
     LaunchedEffect(activeProfile, assetUrls) {
-        if (assetUrls.isNotEmpty()) {
-            CocAssetPrefetchWorker.enqueue(context, activeProfile, assetUrls.hashCode())
-        }
+        // Start warming the entire game-art catalogue as soon as COC-LIO opens,
+        // even when the user has not imported a village JSON yet.
+        val catalogueSignature = "coc-game-art-catalog-v2".hashCode()
+        CocAssetPrefetchWorker.enqueue(
+            context,
+            activeProfile,
+            assetUrls.hashCode() xor catalogueSignature
+        )
     }
 
     LaunchedEffect(isGoogleSignedIn) {
