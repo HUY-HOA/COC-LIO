@@ -61,3 +61,17 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   assert.match(await terms.text(), /Điều khoản sử dụng/);
   assert.match(await privacy.text(), /Cloudflare D1/);
 });
+
+test("Worker returns a structured OAuth configuration error when the secret is absent", async () => {
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/challenge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}"
+    }),
+    { DB: {} }
+  );
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.error, "google_auth_not_configured");
+});
