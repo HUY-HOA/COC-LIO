@@ -529,13 +529,23 @@ export default {
         const session = await requireSession(request, env);
         return jsonResponse(request, await saveConsent(request, env, session), 200, env);
       }
-      if (path === "/api/account/profile" && request.method === "PATCH") {
+      if (path === "/api/account/profile" && (request.method === "POST" || request.method === "PATCH")) {
         const session = await requireSession(request, env);
         return jsonResponse(request, await savePreferredName(request, env, session), 200, env);
       }
       if (path === "/api/admin/accounts" && request.method === "GET") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await listAdminAccounts(request, env, session), 200, env);
+      }
+      const adminStatusMatch = path.match(/^\/api\/admin\/accounts\/([^/]+)\/status$/);
+      if (adminStatusMatch && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await updateAdminAccount(request, env, session, decodeURIComponent(adminStatusMatch[1])), 200, env);
+      }
+      const adminDeleteMatch = path.match(/^\/api\/admin\/accounts\/([^/]+)\/delete$/);
+      if (adminDeleteMatch && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await deleteAdminAccount(request, env, session, decodeURIComponent(adminDeleteMatch[1])), 200, env);
       }
       const adminMatch = path.match(/^\/api\/admin\/accounts\/([^/]+)$/);
       if (adminMatch && request.method === "PATCH") {

@@ -61,7 +61,6 @@ import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
-import com.google.firebase.auth.FirebaseAuth
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.huyhoa.coclio.data.CocAssets
 import com.huyhoa.coclio.data.CocAssetCache
@@ -678,61 +677,49 @@ private fun CocLioApp(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val initialFirebaseGoogleEmail = remember {
-        FirebaseAuth.getInstance().currentUser
-            ?.takeIf { user -> user.providerData.any { it.providerId == "google.com" } }
-            ?.email
-    }
-    val savedActiveProfile = remember { AccountProfileStore.active(context) }
-    var activeProfile by remember {
-        mutableStateOf(
-            savedActiveProfile.takeIf { saved ->
-                saved != "local" &&
-                    initialFirebaseGoogleEmail?.equals(saved, ignoreCase = true) == true
-            } ?: "local"
-        )
-    }
-    var firebaseGoogleEmail by remember { mutableStateOf(initialFirebaseGoogleEmail) }
-    var initialAuthStateHandled by remember { mutableStateOf(false) }
+    var activeProfile by remember { mutableStateOf("local") }
+    var googleAccountEmail by remember { mutableStateOf<String?>(null) }
     var interactiveGoogleSignIn by remember { mutableStateOf(false) }
     var accountProfileReadyForEmail by remember { mutableStateOf<String?>(null) }
     var accountProfileReady by remember { mutableStateOf(false) }
     var googleSignInSubmitting by remember { mutableStateOf(false) }
     var accountProfileError by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(Unit) {
-        val auth = FirebaseAuth.getInstance()
-        val listener = FirebaseAuth.AuthStateListener { state ->
-            val googleUser = state.currentUser
-                ?.takeIf { user -> user.providerData.any { it.providerId == "google.com" } }
-            val googleEmail = googleUser?.email?.takeIf { it.isNotBlank() }
-            firebaseGoogleEmail = googleEmail
 
-            if (!initialAuthStateHandled) {
-                initialAuthStateHandled = true
-                if (!interactiveGoogleSignIn && googleEmail != null) {
-                    val savedProfile = AccountProfileStore.active(context)
-                    if (savedProfile != "local" &&
-                        savedProfile.equals(googleEmail, ignoreCase = true)
-                    ) {
-                        activeProfile = savedProfile
-                    } else {
-                        activeProfile = "local"
-                    }
-                } else if (!interactiveGoogleSignIn) {
-                    activeProfile = "local"
-                }
-            } else if (googleEmail == null && !interactiveGoogleSignIn) {
+    LaunchedEffect(Unit) {
+        try {
+            val restored = CocCloudApi.restoreSession(context)
+            if (restored != null) {
+                val savedProfile = AccountProfileStore.active(context)
+                googleAccountEmail = restored.email
+                activeProfile = if (
+                    savedProfile != "local" &&
+                    savedProfile.equals(restored.email, ignoreCase = true)
+                ) savedProfile else restored.email
+                accountProfileReadyForEmail = restored.email
+                accountProfileReady =
+                    restored.requiredConsentVersion >= AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION
+            } else {
                 activeProfile = "local"
+                googleAccountEmail = null
+                accountProfileReadyForEmail = null
+                accountProfileReady = false
             }
+        } catch (error: Exception) {
+            activeProfile = "local"
+            googleAccountEmail = null
+            accountProfileReadyForEmail = null
+            accountProfileReady = false
+            accountProfileError = appErrorMessage(
+                error.message,
+                "Không thể kết nối máy chủ COC-LIO để xác minh phiên đăng nhập."
+            )
         }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
     }
     val isGoogleSignedIn = activeProfile != "local" &&
-        firebaseGoogleEmail?.equals(activeProfile, ignoreCase = true) == true &&
-        accountProfileReadyForEmail?.equals(firebaseGoogleEmail, ignoreCase = true) == true &&
+        googleAccountEmail?.equals(activeProfile, ignoreCase = true) == true &&
+        accountProfileReadyForEmail?.equals(googleAccountEmail, ignoreCase = true) == true &&
         accountProfileReady
-    val isPreparingGoogleAccount = firebaseGoogleEmail != null &&
+    val isPreparingGoogleAccount = googleAccountEmail != null &&
         accountProfileReadyForEmail == null &&
         !googleSignInSubmitting
     val initialHistory = remember(activeProfile) { VillageStore.loadAll(context, activeProfile) }
@@ -1070,8 +1057,8 @@ private fun CocLioApp(
         AppWidgetUpdater.ensureRefresh(context)
     }
 
-    LaunchedEffect(firebaseGoogleEmail, googleSignInSubmitting) {
-        val email = firebaseGoogleEmail
+    LaunchedEffect(googleAccountEmail, googleSignInSubmitting) {
+        val email = googleAccountEmail
         if (email.isNullOrBlank()) {
             accountProfileReady = false
             accountProfileReadyForEmail = ""
@@ -1087,7 +1074,7 @@ private fun CocLioApp(
         accountProfileReadyForEmail = null
         accountProfileError = null
         runCatching {
-            AccountPrivacyConsent.hasRequiredAccountDataConsent()
+            AccountPrivacyConsent.hasRequiredAccountDataConsent(context)
         }
             .onSuccess { ready ->
                 accountProfileReady = ready
@@ -1206,18 +1193,12 @@ private fun CocLioApp(
             AccountProfileStore.setPreferredName(context, googleAccount.email, profileName)
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
-        val accountProfileExists = AccountPrivacyConsent.hasAccountProfile()
-        if (accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
-        GoogleAccountAuth.shareProfile(googleAccount, context)
-        if (!accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
+        AccountPrivacyConsent.saveRequiredAccountDataConsent(context)
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         AccountActivityTracker.stopAndWait(context)
-        FirebaseAccountAdministration.savePreferredName(profileName)
+        CocAccountAdministration.savePreferredName(context, profileName)
         AccountProfileStore.setActive(context, googleAccount.email)
+        googleAccountEmail = googleAccount.email
         accountProfileReady = true
         accountProfileReadyForEmail = googleAccount.email
         googleSignInSubmitting = false
@@ -1236,6 +1217,7 @@ private fun CocLioApp(
             AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
             GoogleAccountAuth.signOut(context)
             AccountProfileStore.setActive(context, null)
+            googleAccountEmail = null
             interactiveGoogleSignIn = false
             activeProfile = "local"
             selectedTab = 2
@@ -1261,7 +1243,7 @@ private fun CocLioApp(
             accountProfileError = null
             try {
                 val selection = GoogleAccountAuth.selectAccount(context)
-                val googleAccount = GoogleAccountAuth.authenticateSelectedAccount(selection)
+                val googleAccount = GoogleAccountAuth.authenticateSelectedAccount(selection, context)
                 finishGoogleSignIn(googleAccount)
             } catch (error: Exception) {
                 googleSignInSubmitting = false
@@ -1488,7 +1470,7 @@ private fun CocLioApp(
                     }
                     4 -> SettingsScreen(
                         accountEmail = activeProfile.takeUnless { it == "local" },
-                        isAdmin = FirebaseAccountAdministration.isOwner(FirebaseAuth.getInstance().currentUser?.uid),
+                        isAdmin = CocAccountAdministration.isOwner(null),
                         accountData = AccountProfileStore.googleData(context, activeProfile),
                         preferredName = AccountProfileStore.preferredName(context, activeProfile),
                         lastUsedLabel = lastUsedAt.takeIf { it > 0L }?.let { formatTimestamp(it / 1000L) },
@@ -1825,7 +1807,7 @@ private fun GoogleLoginStartScreen(
                     Text(
                         "Khi bạn đăng nhập Google, COC-LIO dùng dịch vụ xác thực của Google. Hồ sơ trực tuyến gồm UID, email, tên và ảnh hồ sơ Google, trạng thái xác minh, tên hiển thị, số lần đăng nhập và các mốc tạo/cập nhật/đăng nhập.\n\n" +
                             "Để quản lý tài khoản, bảo mật phiên và hỗ trợ tương thích, ứng dụng cũng đồng bộ thông tin kỹ thuật cơ bản: hãng/model, thương hiệu, mã thiết bị do Android cung cấp, kiến trúc CPU, phiên bản Android và ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình/mật độ điểm ảnh và loại/trạng thái kết nối mạng tại thời điểm đồng bộ. Các quyền INTERNET và ACCESS_NETWORK_STATE được Android tự cấp khi cài đặt, không hiện hộp thoại xin quyền.\n\n" +
-                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON lên máy chủ. Firebase Analytics, Crashlytics và Performance Monitoring không được bật. Ứng dụng không thu thập IMEI, số sê-ri, MAC, Android ID, vị trí GPS, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
+                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON lên máy chủ. các dịch vụ phân tích, chẩn đoán sự cố và đo hiệu năng không được bật. Ứng dụng không thu thập IMEI, số sê-ri, MAC, Android ID, vị trí GPS, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
                             "Thông tin kỹ thuật chỉ được dùng để duy trì tài khoản, bảo mật và hỗ trợ tương thích/kết nối; không theo dõi thao tác chi tiết trên từng màn hình. Những bản JSON từng được đồng bộ từ phiên bản cũ (nếu có) không tự động bị xóa khi cập nhật ứng dụng.",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 11.sp,

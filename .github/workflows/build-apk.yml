@@ -20,6 +20,7 @@ jobs:
     env:
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 1.${{ github.run_number }}.0
+      COC_API_BASE_URL: https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev
     steps:
       - name: Verify GitHub runner
         shell: bash
@@ -50,46 +51,25 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Verify Firebase and Google OAuth configuration
+      - name: Verify Google OAuth configuration
         shell: bash
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
           python3 - <<'PY'
-          import json
           import os
           import re
           import sys
 
-          with open("app/google-services.json", "r", encoding="utf-8") as file:
-              config = json.load(file)
-
-          project = config.get("project_info", {})
-          project_id = project.get("project_id", "")
-          project_number = str(project.get("project_number", ""))
-          clients = config.get("client", [])
-          package_name = "com.huyhoa.coclio"
-          has_package = any(
-              item.get("client_info", {}).get("android_client_info", {}).get("package_name") == package_name
-              for item in clients
-          )
-          raw_web_client_id = os.environ.get("GOOGLE_WEB_CLIENT_ID", "")
-          web_client_id = raw_web_client_id.strip()
-
-          if raw_web_client_id != web_client_id:
+          raw = os.environ.get("GOOGLE_WEB_CLIENT_ID", "")
+          value = raw.strip()
+          if raw != value:
               sys.exit("::error::GOOGLE_WEB_CLIENT_ID có khoảng trắng ở đầu hoặc cuối.")
-
-          if project_id != "coc-lio-73de9" or project_number != "854984158580":
-              sys.exit("::error::google-services.json không thuộc Firebase project COC-LIO.")
-          if not has_package:
-              sys.exit("::error::google-services.json không có Android package com.huyhoa.coclio.")
-          if not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", web_client_id):
-              sys.exit("::error::GOOGLE_WEB_CLIENT_ID thiếu hoặc sai định dạng Client ID.")
-          if not web_client_id.startswith(project_number + "-"):
-              sys.exit("::error::GOOGLE_WEB_CLIENT_ID không thuộc cùng project number với Firebase COC-LIO.")
-
-          print("Firebase project, Android package and OAuth Client ID project prefix are consistent.")
-          print("Lưu ý: cần xác nhận thủ công OAuth Client ID này có loại Web application trong Google Cloud Console.")
+          if not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\\.com", value):
+              sys.exit("::error::GOOGLE_WEB_CLIENT_ID thiếu hoặc sai định dạng Web OAuth Client ID.")
+          if not value.startswith("854984158580-"):
+              sys.exit("::error::GOOGLE_WEB_CLIENT_ID không thuộc dự án OAuth COC-LIO.")
+          print("Google Web OAuth Client ID đã đúng định dạng và project number.")
           PY
 
       - name: Prepare Android signing key

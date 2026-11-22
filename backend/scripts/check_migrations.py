@@ -40,5 +40,8 @@ try:
         "VALUES ('owner-sub-2', 'owner-sub-2', 'other@example.com', 'OWNER', 'ACTIVE', 1, 1)"
     )
 except sqlite3.IntegrityError:
-    raise SystemExit("Unexpected schema constraint.")
-print("D1 migrations validated: users, auth_challenges, sessions, audit_logs.")
+    pass
+else:
+    raise SystemExit("The database must enforce a single OWNER account.")
+
+print("D1 migrations validated: single owner, users, auth_challenges, sessions, audit_logs.")

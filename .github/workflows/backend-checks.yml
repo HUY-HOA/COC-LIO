@@ -1,0 +1,34 @@
+name: Validate COC-LIO Cloudflare backend
+
+on:
+  push:
+    branches:
+      - main
+      - migration/cloudflare-worker-d1
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coc-backend-checks-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84bd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Run backend checks
+        working-directory: backend
+        run: npm run check
