@@ -129,7 +129,6 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
     val orderedItemGroups = groupedItems.entries.sortedBy { sectionOrder.indexOf(it.key).let { index ->
         if (index < 0) Int.MAX_VALUE else index
     } }
-    val activeCount = activeUpgrades.size
     val prettyJson = remember(snapshot.rawJson) {
         runCatching { JSONObject(snapshot.rawJson).toString(2) }.getOrDefault(snapshot.rawJson)
     }
