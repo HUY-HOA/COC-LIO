@@ -13,7 +13,7 @@ COC-LIO is configured to run without Firebase Blaze billing.
 
 The Firestore account profile contains the Google UID, email, display name and profile photo, email-verification status, provider ID, preferred display name, sign-in count and account timestamps such as created, updated and last sign-in.
 
-Firebase Analytics, Crashlytics and Performance Monitoring are disabled. The app does not start its device/activity tracker and does not write IP addresses or device identifiers to account profiles. The manifest does not request location, contacts, call logs, SMS or phone-state permissions.
+Firebase Analytics, Crashlytics and Performance Monitoring are disabled. The app does not collect IP addresses, device identifiers, device models or detailed activity durations. To support the owner-only user list, the app stores only the first and latest app-open timestamps, an app-open counter, and a minimal foreground/background presence marker. A foreground heartbeat is sent at most once every three minutes while the app is open; when the app moves to the background it records a background timestamp. If the app is terminated unexpectedly, the owner list treats the account as offline after the seven-minute presence window. The manifest does not request location, contacts, call logs, SMS or phone-state permissions.
 
 Village JSON, Player Tag, village names and progression history are processed and stored locally. The current app does not upload JSON to Cloud Firestore or sync village data to the cloud. Any legacy JSON snapshots or activity fields from older app versions are not automatically removed by this update; handle deletion separately when needed.
 
