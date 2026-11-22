@@ -5,9 +5,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
@@ -47,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -78,9 +84,10 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
     var query by rememberSaveable(snapshot.tag, snapshot.timestamp) {
         mutableStateOf("")
     }
-    var expandedSection by rememberSaveable(snapshot.tag, snapshot.timestamp) {
+    var selectedItemIdentity by rememberSaveable(snapshot.tag, snapshot.timestamp) {
         mutableStateOf("")
     }
+    val supplementalCatalog = remember(context) { LocalSupplementalCatalog.load(context) }
     var showRawJson by rememberSaveable(snapshot.tag, snapshot.timestamp) {
         mutableStateOf(false)
     }
@@ -188,57 +195,8 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
             }
         }
 
-        if (query.isBlank() && selectedStatus == "all") {
-            item(key = "dashboard_upgrade_header") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            "TIẾN TRÌNH NÂNG CẤP",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.35.sp
-                        )
-                        Text(
-                            if (activeCount == 0) "Không có mục nào đang chạy" else "$activeCount mục đang thực hiện",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 9.sp
-                        )
-                    }
-                    if (activeCount > 4) {
-                        TextButton(onClick = { selectedStatus = "running" }) {
-                            Text("XEM TẤT CẢ", fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-    
-            if (activeUpgrades.isEmpty()) {
-                item(key = "dashboard_no_upgrade") {
-                    DashboardNotice(
-                        title = "Làng đang không có tiến trình nâng cấp",
-                        detail = "Khi JSON có timer đang chạy, tiến độ và thời gian còn lại sẽ hiển thị tại đây."
-                    )
-                }
-            } else {
-                itemsIndexed(
-                    items = activeUpgrades.take(4),
-                    key = { index, item -> "focus_upgrade_${item.identity}_${item.base}_$index" }
-                ) { _, item ->
-                    UpgradeFocusRow(item, snapshot.timestamp, nowSeconds)
-                }
-                if (expiredUpgrades.isNotEmpty()) {
-                    item(key = "dashboard_expired_notice") {
-                        DashboardNotice(
-                            title = "${expiredUpgrades.size} mục đã hết thời gian theo JSON",
-                            detail = "Cần nhập JSON mới để xác nhận cấp độ hoàn thành trong game."
-                        )
-                    }
-                }
-            }
-    
-    
-        }
+        // Upgrade progress cards live only on the dedicated Nâng cấp page.
+        // The summary metrics above remain counts; no timer item is listed here.
 
         item(key = "dashboard_catalog_title") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -295,18 +253,12 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
             ) {
                 listOf(
                     "all" to "TẤT CẢ",
-                    "running" to "ĐANG CHẠY",
-                    "gear" to "GEAR UP",
-                    "expired" to "HẾT GIỜ",
                     "idle" to "CHƯA NÂNG",
                     "extras" to "DỮ LIỆU PHỤ"
                 ).forEach { (key, label) ->
                     FilterChip(
                         selected = selectedStatus == key,
-                        onClick = {
-                            selectedStatus = key
-                            if (key != "all" && key != "extras") expandedSection = ""
-                        },
+                        onClick = { selectedStatus = key },
                         label = { Text(label, fontSize = 9.sp, maxLines = 1) }
                     )
                 }
@@ -325,23 +277,15 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
         orderedItemGroups.forEach { (sectionKey, rows) ->
             val first = rows.first()
             item(key = "catalog_section_$sectionKey") {
-                JsonCategoryAccordion(
+                JsonCatalogIconGrid(
                     title = first.sectionLabel,
-                    subtitle = rows.take(2).joinToString(" • ") { it.name },
-                    count = rows.size,
-                    expanded = expandedSection == sectionKey,
-                    onClick = {
-                        expandedSection = if (expandedSection == sectionKey) "" else sectionKey
+                    items = rows,
+                    selectedItem = rows.firstOrNull { it.identity == selectedItemIdentity },
+                    supplementalCatalog = supplementalCatalog,
+                    onItemSelected = { item ->
+                        selectedItemIdentity = if (selectedItemIdentity == item.identity) "" else item.identity
                     }
                 )
-            }
-            if (expandedSection == sectionKey) {
-                itemsIndexed(
-                    items = rows,
-                    key = { index, item -> "catalog_item_${item.identity}_$index" }
-                ) { _, item ->
-                    JsonCatalogItemRow(item, snapshot, nowSeconds)
-                }
             }
         }
 
@@ -463,6 +407,245 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
     }
 }
 
+private fun jsonRarityLabel(rarity: String): String = when (rarity.lowercase()) {
+    "common" -> "THƯỜNG"
+    "rare" -> "HIẾM"
+    "epic" -> "SỬ THI"
+    "legendary" -> "HUYỀN THOẠI"
+    else -> "KHÁC"
+}
+
+private fun jsonRarityColor(rarity: String?): Color? = when (rarity?.lowercase()) {
+    "common" -> Color(0xFF8F9CAB)
+    "rare" -> Color(0xFF55AFFF)
+    "epic" -> Color(0xFFB58AFF)
+    "legendary" -> Color(0xFFFFC857)
+    else -> null
+}
+
+@Composable
+private fun JsonCatalogIconGrid(
+    title: String,
+    items: List<VillageItem>,
+    selectedItem: VillageItem?,
+    supplementalCatalog: Map<Int, SupplementalCatalogEntry>,
+    onItemSelected: (VillageItem) -> Unit
+) {
+    val rarities = listOf("common", "rare", "epic", "legendary").filter { rarity ->
+        items.any { item ->
+            supplementalCatalog[item.dataId]?.rarity?.equals(rarity, ignoreCase = true) == true ||
+                item.properties["rarity"]?.equals(rarity, ignoreCase = true) == true
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(13.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Category,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    title.uppercase(),
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    items.size.toString(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (rarities.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rarities.forEach { rarity ->
+                        val tint = jsonRarityColor(rarity) ?: MaterialTheme.colorScheme.outline
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
+                            Text(
+                                jsonRarityLabel(rarity),
+                                color = tint,
+                                fontSize = 7.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val tileGap = 4.dp
+                val tileColumns = (
+                    (maxWidth.value + tileGap.value) / (46.dp.value + tileGap.value)
+                ).toInt().coerceIn(4, 10)
+                items.chunked(tileColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(tileGap),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        rowItems.forEach { item ->
+                            JsonCatalogIconTile(
+                                item = item,
+                                supplemental = supplementalCatalog[item.dataId],
+                                selected = selectedItem?.identity == item.identity,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onItemSelected(item) }
+                            )
+                        }
+                        repeat(tileColumns - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            selectedItem?.let { item ->
+                Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                JsonCatalogSelectedItemDetails(item, supplementalCatalog[item.dataId])
+            }
+        }
+    }
+}
+
+@Composable
+private fun JsonCatalogIconTile(
+    item: VillageItem,
+    supplemental: SupplementalCatalogEntry?,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val rarity = supplemental?.rarity?.takeIf { it.isNotBlank() }
+        ?: item.properties["rarity"]?.takeIf { it.isNotBlank() }
+    val rarityColor = jsonRarityColor(rarity)
+    val frameColor = if (selected) MaterialTheme.colorScheme.primary else rarityColor ?: MaterialTheme.colorScheme.outlineVariant
+    val imageUrl = supplemental?.imageUrl?.takeIf { it.isNotBlank() } ?: CocAssets.imageUrl(item)
+    Column(
+        modifier = modifier.padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                .border(
+                    width = if (rarityColor != null || selected) 2.dp else 1.dp,
+                    color = frameColor,
+                    shape = RoundedCornerShape(7.dp)
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize().padding(2.dp),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                Icon(
+                    Icons.Outlined.Category,
+                    contentDescription = item.name,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+
+            item.level?.let { level ->
+                Text(
+                    level.toString(),
+                    color = Color.White,
+                    fontSize = 8.sp,
+                    lineHeight = 9.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(2.dp)
+                        .background(Color(0xE6101728), RoundedCornerShape(3.dp))
+                        .border(0.6.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(3.dp))
+                        .padding(horizontal = 3.dp, vertical = 1.dp)
+                )
+            }
+            if (rarityColor != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                        .size(7.dp)
+                        .background(rarityColor, CircleShape)
+                        .border(0.6.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun JsonCatalogSelectedItemDetails(
+    item: VillageItem,
+    supplemental: SupplementalCatalogEntry?
+) {
+    val rarity = supplemental?.rarity?.takeIf { it.isNotBlank() }
+        ?: item.properties["rarity"]?.takeIf { it.isNotBlank() }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            item.name,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            item.level?.let {
+                Text("CẤP " + it, color = MaterialTheme.colorScheme.primary, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            }
+            Text(item.base.jsonBaseLabel(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+            Text("SỐ LƯỢNG ×" + item.count, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+            if (rarity != null) {
+                Text(
+                    jsonRarityLabel(rarity),
+                    color = jsonRarityColor(rarity) ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+        item.details.take(5).forEach { detail ->
+            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp, lineHeight = 11.sp)
+        }
+    }
+}
+
 @Composable
 private fun VillageIdentityCard(snapshot: VillageSnapshot) {
     Card(
@@ -524,7 +707,7 @@ private fun VillageBaseCard(
                     AsyncImage(
                         model = imageUrl,
                         contentDescription = title,
-                        modifier = Modifier.size(52.dp),
+                        modifier = Modifier.size(66.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
