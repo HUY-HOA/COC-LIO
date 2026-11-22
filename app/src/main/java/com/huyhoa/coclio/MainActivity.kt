@@ -1966,7 +1966,7 @@ private fun OverviewScreen(
                         glow = CocCyan
                     )
                     else -> BaseSummaryCard(
-                        title = "LÀNG ĐÊM",
+                        title = "CĂN CỨ THỢ XÂY",
                         levelLabel = "BH",
                         level = snapshot.builderHallLevel,
                         itemCount = snapshot.builderItems.size,
@@ -4433,7 +4433,7 @@ private fun VillageItemDetailDialog(
                     "Cách tính thời gian",
                     "Tổng thời gian dùng thời lượng cơ bản của từng cấp; chưa trừ thời gian từ Sách, Búa, trợ thủ, vật phẩm tăng tốc hoặc ưu đãi sự kiện."
                 )
-                VillageItemDetailField("Căn cứ", if (item.base == "builder") "Làng đêm" else "Làng chính")
+                VillageItemDetailField("Căn cứ", if (item.base == "builder") "Căn cứ thợ xây" else "Làng chính")
                 if (upgradeEntry?.category == "squad") {
                     val squadInfo = upgradeEntry.properties
                     val unlockHall = squadInfo.optInt("townHallRequired", 0)
