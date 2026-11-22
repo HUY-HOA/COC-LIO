@@ -24,7 +24,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import com.google.firebase.auth.FirebaseAuth
 import com.huyhoa.coclio.data.VillageParser
 import com.huyhoa.coclio.data.VillageSnapshot
 import com.huyhoa.coclio.data.VillageStore
@@ -670,8 +669,8 @@ class FloatingJsonOverlayService : Service() {
 
         val profile = AccountProfileStore.active(this)
         if (profile != "local") {
-            val signedInEmail = FirebaseAuth.getInstance().currentUser?.email
-            if (signedInEmail.isNullOrBlank() || !signedInEmail.equals(profile, ignoreCase = true)) {
+            val signedInEmail = CocCloudApi.cachedEmail(this).orEmpty()
+            if (signedInEmail.isBlank() || !signedInEmail.equals(profile, ignoreCase = true)) {
                 setStatus("Tài khoản đã thay đổi. Hãy mở COC-LIO và chọn đúng tài khoản trước khi lưu.")
                 return
             }

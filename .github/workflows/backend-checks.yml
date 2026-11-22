@@ -1,0 +1,42 @@
+name: Validate COC-LIO Cloudflare backend
+
+on:
+  push:
+    branches:
+      - main
+      - migration/cloudflare-worker-d1
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-checks.yml"
+      - ".github/scripts/validate_cloudflare_only.py"
+      - "app/build.gradle.kts"
+      - "app/src/main/AndroidManifest.xml"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coc-backend-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4 # v4
+        with:
+          node-version: "22"
+      - name: Run backend checks
+        working-directory: backend
+        run: npm run check
+      - name: Validate Worker and static asset bundle
+        working-directory: backend
+        run: npx --yes wrangler@4 deploy --dry-run

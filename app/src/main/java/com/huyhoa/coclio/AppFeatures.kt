@@ -134,19 +134,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.android.gms.tasks.Task
-import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.crashlytics.FirebaseCrashlytics
-import com.google.firebase.perf.FirebasePerformance
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
-import com.google.firebase.messaging.RemoteMessage
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -179,7 +166,9 @@ data class GoogleAccountData(
 
 class GoogleAccountSelection(
     val account: GoogleAccountData,
-    val idToken: String
+    val idToken: String,
+    val challengeId: String,
+    val nonce: String
 )
 
 data class LocalProfileSummary(
@@ -387,119 +376,16 @@ object AppPreferences {
     }
 }
 
-private suspend fun <T> Task<T>.awaitFirebaseResult(): T =
-    suspendCancellableCoroutine { continuation ->
-        addOnCompleteListener { task ->
-            if (!continuation.isActive) return@addOnCompleteListener
-            if (task.isSuccessful) {
-                continuation.resume(task.result)
-            } else {
-                continuation.resumeWithException(
-                    task.exception ?: IllegalStateException("Không thể hoàn tất thao tác tài khoản. Vui lòng thử lại.")
-                )
-            }
-        }
-    }
-
 @Suppress("DEPRECATION")
-private fun collectAccountTechnicalInfo(context: Context): Map<String, Any> {
+internal fun collectAccountTechnicalInfo(context: Context): Map<String, Any> {
     val appContext = context.applicationContext
-    val metrics = appContext.resources.displayMetrics
-    val locale = java.util.Locale.getDefault()
     val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.longVersionCode
-    } else {
-        packageInfo.versionCode.toLong()
-    }
-
-    val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-    val activeNetwork = connectivity?.activeNetwork
-    val capabilities = if (connectivity != null && activeNetwork != null) {
-            connectivity.getNetworkCapabilities(activeNetwork)
-        } else {
-            null
-        }
-    val networkType = when {
-        capabilities == null -> "NONE"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WIFI"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "CELLULAR"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ETHERNET"
-        else -> "OTHER"
-    }
-    val networkConnected = activeNetwork != null
-    val internetValidated = capabilities?.hasCapability(
-        NetworkCapabilities.NET_CAPABILITY_VALIDATED
-    ) == true
-
     return mapOf(
         "deviceManufacturer" to Build.MANUFACTURER.orEmpty().take(80),
         "deviceModel" to Build.MODEL.orEmpty().take(100),
-        "deviceBrand" to Build.BRAND.orEmpty().take(80),
-        "deviceProduct" to Build.PRODUCT.orEmpty().take(100),
-        "deviceCodeName" to Build.DEVICE.orEmpty().take(100),
-        "supportedAbis" to Build.SUPPORTED_ABIS.joinToString(",").take(300),
-        "localeTag" to locale.toLanguageTag().take(40),
-        "timeZoneId" to java.util.TimeZone.getDefault().id.take(80),
-        "screenWidthPx" to metrics.widthPixels.toLong(),
-        "screenHeightPx" to metrics.heightPixels.toLong(),
-        "densityDpi" to metrics.densityDpi.toLong(),
-        "networkType" to networkType,
-        "networkStatus" to if (networkConnected) "CONNECTED" else "OFFLINE",
-        "networkValidated" to internetValidated,
         "androidVersion" to Build.VERSION.RELEASE.orEmpty().take(40),
-        "sdkInt" to Build.VERSION.SDK_INT.toLong(),
-        "appVersionName" to (packageInfo.versionName ?: "").take(40),
-        "appVersionCode" to versionCode
+        "appVersionName" to (packageInfo.versionName ?: "").take(40)
     )
-}
-
-private suspend fun syncFirebaseUserProfile(
-    user: FirebaseUser,
-    google: GoogleAccountData,
-    context: Context,
-    countAsSignIn: Boolean = true
-) {
-    val email = user.email?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
-        ?: throw IllegalStateException("Không nhận được email từ tài khoản Google.")
-    val reference = FirebaseFirestore.getInstance()
-        .collection("users")
-        .document(user.uid)
-    val existing = reference.get().awaitFirebaseResult()
-    if (existing.getBoolean("accountDisabled") == true) {
-        throw IllegalStateException("Tài khoản COC-LIO này đã bị quản lý vô hiệu hóa. Vui lòng liên hệ quản lý để được hỗ trợ.")
-    }
-    val signInCount = (existing.getLong("signInCount") ?: 0L) + 1L
-    val profile = hashMapOf<String, Any>(
-        "uid" to user.uid,
-        "email" to email,
-        "displayName" to (google.displayName ?: user.displayName.orEmpty()),
-        "givenName" to google.givenName.orEmpty(),
-        "familyName" to google.familyName.orEmpty(),
-        "photoUrl" to (google.profilePictureUri ?: user.photoUrl?.toString().orEmpty()),
-        "emailVerified" to user.isEmailVerified,
-        "providerId" to "google.com",
-        "updatedAt" to FieldValue.serverTimestamp()
-    )
-    profile.putAll(collectAccountTechnicalInfo(context))
-    if (!existing.exists()) {
-        profile["createdAt"] = FieldValue.serverTimestamp()
-        profile["signInCount"] = 1L
-        profile["lastSignInAt"] = FieldValue.serverTimestamp()
-    } else if (countAsSignIn) {
-        profile["signInCount"] = signInCount
-        profile["lastSignInAt"] = FieldValue.serverTimestamp()
-    }
-    if (!existing.exists()) {
-        profile["firstOpenedAt"] = FieldValue.serverTimestamp()
-        profile["appOpenCount"] = 1L
-        profile["lastOpenedAt"] = FieldValue.serverTimestamp()
-    } else if (countAsSignIn) {
-        profile["appOpenCount"] = (existing.getLong("appOpenCount") ?: 0L) + 1L
-        profile["lastOpenedAt"] = FieldValue.serverTimestamp()
-    }
-    reference.set(profile, SetOptions.merge()).awaitFirebaseResult()
 }
 
 data class AdminGoogleAccount(
@@ -563,136 +449,26 @@ data class AdminGoogleAccount(
     val accountDisabled: Boolean = false
 )
 
-object FirebaseAccountAdministration {
-    private const val OWNER_UID = "T0PXzlCfddNZsWZzva2v1NCrWOf2"
+object CocAccountAdministration {
+    @Suppress("UNUSED_PARAMETER")
+    fun isOwner(uid: String?): Boolean = CocCloudApi.isCurrentOwner()
 
-    fun isOwner(uid: String?): Boolean = uid?.trim() == OWNER_UID
-
-    suspend fun savePreferredName(name: String) {
-        val user = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("Bạn cần đăng nhập Google để đồng bộ tên hiển thị.")
-        require(user.isEmailVerified) { "Email Google chưa được xác minh." }
+    suspend fun savePreferredName(context: Context, name: String) {
         require(name.trim().isNotEmpty() && name.trim().length <= 40) {
             "Tên hiển thị phải có từ 1 đến 40 ký tự."
         }
-        FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .update(
-                mapOf(
-                    "preferredName" to name.trim(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            .awaitFirebaseResult()
+        CocCloudApi.savePreferredName(context, name)
     }
 
-    suspend fun loadAccounts(context: Context): List<AdminGoogleAccount> {
-        val result = FirebaseFirestore.getInstance()
-            .collection("users")
-            .get()
-            .awaitFirebaseResult()
-        val accounts = result.documents.map { document ->
-            val email = document.getString("email").orEmpty()
-            AdminGoogleAccount(
-                uid = document.getString("uid") ?: document.id,
-                email = email,
-                preferredName = document.getString("preferredName").orEmpty(),
-                displayName = document.getString("displayName").orEmpty(),
-                givenName = document.getString("givenName").orEmpty(),
-                familyName = document.getString("familyName").orEmpty(),
-                photoUrl = document.getString("photoUrl").orEmpty(),
-                emailVerified = document.getBoolean("emailVerified") ?: false,
-                providerId = document.getString("providerId").orEmpty(),
-                signInCount = document.getLong("signInCount") ?: 0L,
-                createdAt = document.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
-                lastSignInAt = document.getTimestamp("lastSignInAt")?.toDate()?.time ?: 0L,
-                updatedAt = document.getTimestamp("updatedAt")?.toDate()?.time ?: 0L,
-                firstOpenedAt = document.getTimestamp("firstOpenedAt")?.toDate()?.time ?: 0L,
-                lastOpenedAt = document.getTimestamp("lastOpenedAt")?.toDate()?.time ?: 0L,
-                appOpenCount = document.getLong("appOpenCount") ?: 0L,
-                deviceManufacturer = document.getString("deviceManufacturer").orEmpty(),
-                deviceModel = document.getString("deviceModel").orEmpty(),
-                deviceBrand = document.getString("deviceBrand").orEmpty(),
-                deviceProduct = document.getString("deviceProduct").orEmpty(),
-                deviceCodeName = document.getString("deviceCodeName").orEmpty(),
-                supportedAbis = document.getString("supportedAbis").orEmpty(),
-                localeTag = document.getString("localeTag").orEmpty(),
-                timeZoneId = document.getString("timeZoneId").orEmpty(),
-                screenWidthPx = document.getLong("screenWidthPx") ?: 0L,
-                screenHeightPx = document.getLong("screenHeightPx") ?: 0L,
-                densityDpi = document.getLong("densityDpi") ?: 0L,
-                networkType = document.getString("networkType").orEmpty(),
-                networkStatus = document.getString("networkStatus").orEmpty(),
-                networkValidated = document.getBoolean("networkValidated") ?: false,
-                androidVersion = document.getString("androidVersion").orEmpty(),
-                sdkInt = document.getLong("sdkInt") ?: 0L,
-                appVersionName = document.getString("appVersionName").orEmpty(),
-                appVersionCode = document.getLong("appVersionCode") ?: 0L,
-                isAdmin = isOwner(document.getString("uid") ?: document.id),
-                accountDisabled = document.getBoolean("accountDisabled") ?: false
-            )
-        }.toMutableList()
+    suspend fun loadAccounts(context: Context): List<AdminGoogleAccount> =
+        CocCloudApi.loadAdminAccounts(context)
 
-        val owner = FirebaseAuth.getInstance().currentUser
-            ?.takeIf { isOwner(it.uid) }
-        if (owner != null) {
-            val legacyIpDocuments = result.documents.filter { document ->
-                document.contains("lastIp") || document.contains("lastIpCapturedAt")
-            }
-            for (chunk in legacyIpDocuments.chunked(400)) {
-                val batch = FirebaseFirestore.getInstance().batch()
-                for (document in chunk) {
-                    val legacyFields = mutableMapOf<String, Any>()
-                    if (document.contains("lastIp")) legacyFields["lastIp"] = FieldValue.delete()
-                    if (document.contains("lastIpCapturedAt")) legacyFields["lastIpCapturedAt"] = FieldValue.delete()
-                    if (legacyFields.isNotEmpty()) batch.update(document.reference, legacyFields)
-                }
-                if (chunk.isNotEmpty()) batch.commit().awaitFirebaseResult()
-            }
-        }
-        return accounts.sortedWith(
-            compareByDescending<AdminGoogleAccount> { it.isAdmin }
-                .thenByDescending { it.lastSignInAt }
-        )
+    suspend fun setAccountDisabled(context: Context, uid: String, disabled: Boolean) {
+        CocCloudApi.setAccountDisabled(context, uid, disabled)
     }
 
-    suspend fun setAccountDisabled(uid: String, disabled: Boolean) {
-        require(uid.isNotBlank()) { "Thiếu mã tài khoản cần cập nhật." }
-        val owner = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("Bạn cần đăng nhập tài khoản quản lý.")
-        require(isOwner(owner.uid)) { "Chỉ chủ sở hữu COC-LIO mới được quản lý tài khoản." }
-        require(uid != owner.uid) { "Không thể tự vô hiệu hóa tài khoản quản lý đang sử dụng." }
-        FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(uid)
-            .update(
-                mapOf(
-                    "accountDisabled" to disabled,
-                    "accountDisabledAt" to FieldValue.serverTimestamp(),
-                    "accountDisabledBy" to owner.uid
-                )
-            )
-            .awaitFirebaseResult()
-    }
-
-    suspend fun deleteStoredAccountProfile(uid: String) {
-        require(uid.isNotBlank()) { "Thiếu mã tài khoản cần xóa." }
-        val owner = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("Bạn cần đăng nhập tài khoản quản lý.")
-        require(isOwner(owner.uid)) { "Chỉ chủ sở hữu COC-LIO mới được xóa hồ sơ tài khoản." }
-        require(uid != owner.uid) { "Không thể xóa hồ sơ tài khoản quản lý đang sử dụng." }
-
-        val firestore = FirebaseFirestore.getInstance()
-        val userReference = firestore.collection("users").document(uid)
-        val snapshots = userReference.collection("village_snapshots").get().awaitFirebaseResult()
-        for (chunk in snapshots.documents.chunked(400)) {
-            val batch = firestore.batch()
-            chunk.forEach { batch.delete(it.reference) }
-            batch.commit().awaitFirebaseResult()
-        }
-        firestore.collection("licenses").document(uid).delete().awaitFirebaseResult()
-        userReference.delete().awaitFirebaseResult()
+    suspend fun deleteStoredAccountProfile(context: Context, uid: String) {
+        CocCloudApi.deleteAccountProfile(context, uid)
     }
 }
 
@@ -705,42 +481,16 @@ data class AccountPrivacyChoice(
 )
 
 object AccountPrivacyConsent {
-    const val CURRENT_VERSION = 8L
-    const val REQUIRED_ACCOUNT_DATA_VERSION = 2L
+    const val CURRENT_VERSION = 9L
+    const val REQUIRED_ACCOUNT_DATA_VERSION = 3L
 
-    suspend fun hasRequiredAccountDataConsent(): Boolean {
-        val user = FirebaseAuth.getInstance().currentUser ?: return false
-        val profile = FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .get()
-            .awaitFirebaseResult()
-        return profile.getLong("requiredAccountDataConsentVersion") == REQUIRED_ACCOUNT_DATA_VERSION
+    suspend fun hasRequiredAccountDataConsent(context: Context): Boolean {
+        val user = CocCloudApi.restoreSession(context) ?: return false
+        return user.requiredConsentVersion == REQUIRED_ACCOUNT_DATA_VERSION
     }
 
-    suspend fun hasAccountProfile(): Boolean {
-        val user = FirebaseAuth.getInstance().currentUser ?: return false
-        return FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .get()
-            .awaitFirebaseResult()
-            .exists()
-    }
-
-    suspend fun saveRequiredAccountDataConsent() {
-        val user = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("Bạn cần đăng nhập Google để xác nhận dữ liệu tài khoản.")
-        FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .update(
-                mapOf(
-                    "requiredAccountDataConsentVersion" to REQUIRED_ACCOUNT_DATA_VERSION,
-                    "requiredAccountDataConsentAt" to FieldValue.serverTimestamp()
-                )
-            )
-            .awaitFirebaseResult()
+    suspend fun saveRequiredAccountDataConsent(context: Context) {
+        CocCloudApi.saveConsent(context, REQUIRED_ACCOUNT_DATA_VERSION)
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -749,12 +499,7 @@ object AccountPrivacyConsent {
     suspend fun load(): AccountPrivacyChoice = AccountPrivacyChoice()
 
     @Suppress("UNUSED_PARAMETER")
-    fun applyCollectionSettings(context: Context, choice: AccountPrivacyChoice) {
-        FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(false)
-        FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(false)
-        FirebasePerformance.getInstance().setPerformanceCollectionEnabled(false)
-        FirebaseCrashlytics.getInstance().deleteUnsentReports()
-    }
+    fun applyCollectionSettings(context: Context, choice: AccountPrivacyChoice) = Unit
 }
 
 object AccountActivityTracker {
@@ -772,12 +517,12 @@ object AccountActivityTracker {
     @Suppress("UNUSED_PARAMETER")
     suspend fun stopAndWait(context: Context) = Unit
 }
-object FirebaseVillageDataSync {
+object CocVillageDataSync {
     @Suppress("UNUSED_PARAMETER")
     suspend fun saveLatest(snapshot: VillageSnapshot): Boolean = false
 }
 
-object FirebaseTelemetry {
+object CocTelemetry {
     @Suppress("UNUSED_PARAMETER")
     fun logGoogleSignIn(context: Context) = Unit
 
@@ -822,8 +567,10 @@ object GoogleAccountAuth {
             "Đăng nhập Google chưa được cấu hình hoàn chỉnh. Vui lòng liên hệ quản lý ứng dụng."
         }
 
+        val challenge = CocCloudApi.createChallenge(context)
         val credentialManager = CredentialManager.create(context)
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId)
+            .setNonce(challenge.nonce)
             .build()
         val signInRequest = GetCredentialRequest.Builder()
             .addCredentialOption(signInOption)
@@ -884,64 +631,33 @@ object GoogleAccountAuth {
                 familyName = google.familyName?.trim()?.takeIf { it.isNotBlank() },
                 profilePictureUri = google.profilePictureUri?.toString()
             ),
-            idToken = google.idToken
+            idToken = google.idToken,
+            challengeId = challenge.challengeId,
+            nonce = challenge.nonce
         )
     }
 
-    suspend fun authenticateSelectedAccount(selection: GoogleAccountSelection): GoogleAccountData {
-        val firebaseCredential = GoogleAuthProvider.getCredential(selection.idToken, null)
-        val authResult = FirebaseAuth.getInstance()
-            .signInWithCredential(firebaseCredential)
-            .awaitFirebaseResult()
-        val firebaseUser = authResult.user
-            ?: throw IllegalStateException("Không nhận được tài khoản Google sau khi xác thực.")
-        firebaseUser.reload().awaitFirebaseResult()
-        val authenticatedEmail = firebaseUser.email?.trim()
-        if (!authenticatedEmail.equals(selection.account.email, ignoreCase = true)) {
-            FirebaseAuth.getInstance().signOut()
-            throw IllegalStateException("Tài khoản Google hiện tại không khớp với hồ sơ vừa chọn.")
-        }
-        firebaseUser.getIdToken(true).awaitFirebaseResult()
+    suspend fun authenticateSelectedAccount(
+        selection: GoogleAccountSelection,
+        context: Context
+    ): GoogleAccountData {
+        CocCloudApi.authenticate(
+            context = context,
+            idToken = selection.idToken,
+            challenge = CocGoogleChallenge(selection.challengeId, selection.nonce),
+            expectedEmail = selection.account.email,
+            deviceInfo = collectAccountTechnicalInfo(context)
+        )
         return selection.account
     }
 
-    suspend fun shareProfile(
-        google: GoogleAccountData,
-        context: Context,
-        countAsSignIn: Boolean = true
-    ) {
-        val user = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("Bạn cần đăng nhập Google trước.")
-        if (!user.email.equals(google.email, ignoreCase = true)) {
-            throw IllegalStateException("Tài khoản Google hiện tại không khớp với hồ sơ vừa chọn.")
-        }
-        try {
-            syncFirebaseUserProfile(user, google, context, countAsSignIn)
-        } catch (error: Exception) {
-            if (error.message?.contains("đã bị quản lý vô hiệu hóa", ignoreCase = true) == true) {
-                FirebaseAuth.getInstance().signOut()
-            }
-            throw error
-        }
-    }
-
-    suspend fun removeSharedProfile() {
-        val user = FirebaseAuth.getInstance().currentUser ?: return
-        FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .delete()
-            .awaitFirebaseResult()
-    }
-
     suspend fun signOut(context: Context) {
-        FirebaseAuth.getInstance().signOut()
+        CocCloudApi.signOut(context)
         runCatching {
             CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
         }
     }
 }
-
 fun openClashOfClans(context: Context) {
     val launch = context.packageManager.getLaunchIntentForPackage("com.supercell.clashofclans")
     if (launch != null) {
@@ -1760,10 +1476,7 @@ private fun formatAdminAccountTime(timestamp: Long): String =
     if (timestamp <= 0L) {
         "Chưa ghi nhận"
     } else {
-        java.time.format.DateTimeFormatter.ofPattern(
-            "dd/MM/yyyy HH:mm",
-            java.util.Locale.forLanguageTag("vi-VN")
-        )
+        java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
             .withZone(java.time.ZoneId.systemDefault())
             .format(java.time.Instant.ofEpochMilli(timestamp))
     }
@@ -1785,7 +1498,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
             loading = true
             errorMessage = null
             try {
-                accounts = FirebaseAccountAdministration.loadAccounts(context)
+                accounts = CocAccountAdministration.loadAccounts(context)
             } catch (error: Exception) {
                 errorMessage = appErrorMessage(error.message, "Không thể tải danh sách tài khoản.")
             } finally {
@@ -1802,7 +1515,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                 loading = false
                 errorMessage = null
                 try {
-                    accounts = FirebaseAccountAdministration.loadAccounts(context)
+                    accounts = CocAccountAdministration.loadAccounts(context)
                 } catch (error: Exception) {
                     errorMessage = appErrorMessage(error.message, "Không thể cập nhật trạng thái tài khoản.")
                 }
@@ -1829,10 +1542,10 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             deleting = true
                             errorMessage = null
                             try {
-                                FirebaseAccountAdministration.setAccountDisabled(account.uid, !account.accountDisabled)
+                                CocAccountAdministration.setAccountDisabled(context, account.uid, !account.accountDisabled)
                                 pendingDelete = null
                                 expandedAccounts = expandedAccounts - account.uid
-                                accounts = FirebaseAccountAdministration.loadAccounts(context)
+                                accounts = CocAccountAdministration.loadAccounts(context)
                             } catch (error: Exception) {
                                 errorMessage = appErrorMessage(error.message, "Không thể vô hiệu hóa tài khoản COC-LIO.")
                             } finally {
@@ -1853,10 +1566,10 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
     pendingProfileRemoval?.let { account ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!deleting) pendingProfileRemoval = null },
-            title = { Text("Xóa hồ sơ Firebase cũ?") },
+            title = { Text("Xóa hồ sơ tài khoản?") },
             text = {
                 Text(
-                    "Thao tác này chỉ xóa hồ sơ users/${account.uid}, dữ liệu JSON đồng bộ theo làng và giấy phép của hồ sơ khỏi Firestore. Nó KHÔNG xóa tài khoản đăng nhập trong Firebase Authentication. Chỉ dùng sau khi bạn đã xóa tài khoản đó ở Authentication.",
+                    "Thao tác này xóa hồ sơ quản lý COC-LIO trên máy chủ. Nó KHÔNG xóa tài khoản Google của người dùng.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
@@ -1869,12 +1582,12 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             deleting = true
                             errorMessage = null
                             try {
-                                FirebaseAccountAdministration.deleteStoredAccountProfile(account.uid)
+                                CocAccountAdministration.deleteStoredAccountProfile(context, account.uid)
                                 pendingProfileRemoval = null
                                 expandedAccounts = expandedAccounts - account.uid
-                                accounts = FirebaseAccountAdministration.loadAccounts(context)
+                                accounts = CocAccountAdministration.loadAccounts(context)
                             } catch (error: Exception) {
-                                errorMessage = appErrorMessage(error.message, "Không thể xóa hồ sơ Firebase cũ.")
+                                errorMessage = appErrorMessage(error.message, "Không thể xóa hồ sơ tài khoản.")
                             } finally {
                                 deleting = false
                             }
@@ -1915,7 +1628,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
             fontSize = 12.sp
         )
         Text(
-            "Danh sách lấy từ hồ sơ Firestore. Nếu bạn đã xóa tài khoản trong Firebase Authentication nhưng dòng này vẫn còn, hãy dùng XÓA HỒ SƠ sau khi kiểm tra đúng UID. Nút này chỉ xóa hồ sơ Firestore, không xóa tài khoản Authentication.",
+            "Danh sách được lấy từ máy chủ COC-LIO. Xóa hồ sơ sẽ xóa dữ liệu quản lý trên máy chủ nhưng không xóa tài khoản Google của người dùng.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 10.sp,
             lineHeight = 15.sp
@@ -1961,11 +1674,13 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             Text(
                                 when {
                                     account.accountDisabled -> "● ĐÃ VÔ HIỆU HÓA"
+                                    account.isOnline -> "● ONLINE GẦN ĐÂY"
                                     account.signInCount > 0L -> "● ĐÃ ĐĂNG NHẬP GOOGLE"
                                     else -> "● CHƯA GHI NHẬN ĐĂNG NHẬP"
                                 },
                                 color = when {
                                     account.accountDisabled -> Color(0xFFFF5D91)
+                                    account.isOnline -> Color(0xFF35D6A3)
                                     account.signInCount > 0L -> Color(0xFF35D6A3)
                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -2016,7 +1731,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                                 onClick = { pendingProfileRemoval = account },
                                 enabled = !deleting
                             ) {
-                                Text("XÓA HỒ SƠ FIREBASE", color = Color(0xFFFF5D91), fontSize = 9.sp)
+                                Text("XÓA HỒ SƠ COC-LIO", color = Color(0xFFFF5D91), fontSize = 9.sp)
                             }
                         }
                     }
@@ -2024,6 +1739,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             ProfileDataRow("Loại tài khoản", if (account.isAdmin) "QUẢN LÝ / CHỦ SỞ HỮU" else "Người dùng")
                             ProfileDataRow("Trạng thái truy cập", if (account.accountDisabled) "ĐÃ VÔ HIỆU HÓA" else "ĐANG HOẠT ĐỘNG")
+                            ProfileDataRow("Phiên gần nhất", if (account.isOnline) "Có hoạt động API trong 10 phút gần nhất" else "Không ghi nhận hoạt động API trong 10 phút gần nhất")
                             ProfileDataRow("Tên người dùng đặt", account.preferredName)
                             ProfileDataRow("Tên Google", account.displayName)
                             ProfileDataRow("Tên", account.givenName)
@@ -2105,7 +1821,7 @@ fun SettingsScreen(
             if (accountEmail.isNullOrBlank()) {
                 Text("Chưa đăng nhập", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Text(
-                    "Khi đăng nhập Google, hồ sơ tài khoản và thông tin kỹ thuật cơ bản của thiết bị/kết nối (hãng, model, phiên bản Android/ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình và trạng thái mạng) được đồng bộ để bảo mật tài khoản và hỗ trợ tương thích. Ứng dụng không ghi IP, IMEI, số sê-ri, vị trí GPS hoặc nhật ký thao tác chi tiết vào hồ sơ.",
+                    "Hồ sơ COC-LIO lưu email, tên/ảnh Google, trạng thái xác minh, thời điểm và số lần đăng nhập; chỉ lưu thêm hãng/model thiết bị cùng phiên bản Android/ứng dụng để hỗ trợ nhận diện phiên. Không thu IP, vị trí GPS, IMEI, số sê-ri, mã thiết bị phần cứng, dữ liệu JSON làng hoặc lịch sử thao tác chi tiết.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
