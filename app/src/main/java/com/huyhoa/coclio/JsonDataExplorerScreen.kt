@@ -607,26 +607,26 @@ private fun JsonCatalogIconTile(
                         .border(0.6.dp, Color.White.copy(alpha = 0.9f), CircleShape)
                 )
             }
-            if (rarity != null) {
-                Text(
-                    jsonRarityLabel(rarity),
-                    color = rarityColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 6.sp,
-                    lineHeight = 7.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background((rarityColor ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.16f))
-                        .border(
-                            0.7.dp,
-                            (rarityColor ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.8f),
-                            RoundedCornerShape(4.dp)
-                        )
-                        .padding(horizontal = 2.dp, vertical = 1.dp)
-                )
-            }
+        }
+        if (rarity != null) {
+            Text(
+                jsonRarityLabel(rarity),
+                color = rarityColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 6.sp,
+                lineHeight = 7.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background((rarityColor ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.16f))
+                    .border(
+                        0.7.dp,
+                        (rarityColor ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.8f),
+                        RoundedCornerShape(4.dp)
+                    )
+                    .padding(horizontal = 2.dp, vertical = 1.dp)
+            )
         }
     }
 }
