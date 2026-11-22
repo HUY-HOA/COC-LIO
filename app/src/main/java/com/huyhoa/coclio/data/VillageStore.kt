@@ -1,9 +1,17 @@
 package com.huyhoa.coclio.data
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 data class DeletedVillageRecord(
     val id: String,
@@ -19,6 +27,12 @@ object VillageStore {
     private const val KEY_HISTORY = "village_snapshots"
     private const val MAX_SNAPSHOTS = 50
     private const val MAX_DELETED_RECORDS = 20
+    private const val ANDROID_KEY_STORE = "AndroidKeyStore"
+    private const val KEY_ALIAS = "coc_lio_village_data_aes256_gcm_v1"
+    private const val ENCRYPTED_PREFIX = "enc:v1:"
+    private const val GCM_IV_BYTES = 12
+    private const val GCM_TAG_BITS = 128
+    private const val GCM_TAG_BYTES = GCM_TAG_BITS / 8
 
     private fun historyKey(profile: String): String =
         if (profile == "local") KEY_HISTORY
@@ -36,13 +50,64 @@ object VillageStore {
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private fun readStoredString(context: Context, key: String, defaultValue: String): String {
+        val stored = preferences(context).getString(key, null) ?: return defaultValue
+        if (stored.startsWith(ENCRYPTED_PREFIX)) {
+            return decryptStoredValue(key, stored.removePrefix(ENCRYPTED_PREFIX))
+        }
+        writeStoredString(context, key, stored)
+        return stored
+    }
+
+    private fun writeStoredString(context: Context, key: String, value: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        cipher.updateAAD(associatedData(key))
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        preferences(context).edit()
+            .putString(key, ENCRYPTED_PREFIX + Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun decryptStoredValue(key: String, encoded: String): String {
+        val payload = Base64.decode(encoded, Base64.NO_WRAP)
+        require(payload.size > GCM_IV_BYTES + GCM_TAG_BYTES) { "Dữ liệu COC-LIO không hợp lệ." }
+        val iv = payload.copyOfRange(0, GCM_IV_BYTES)
+        val encrypted = payload.copyOfRange(GCM_IV_BYTES, payload.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.updateAAD(associatedData(key))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun associatedData(key: String): ByteArray =
+        "COC-LIO|VillageStore|$key|v1".toByteArray(Charsets.UTF_8)
+
+    private fun encryptionKey(): SecretKey {
+        val store = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setKeySize(256)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
     private fun readNames(context: Context, profile: String): JSONObject {
-        val raw = preferences(context).getString(namesKey(profile), "{}") ?: "{}"
+        val raw = readStoredString(context, namesKey(profile), "{}")
         return runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
     }
 
     fun pinnedTags(context: Context, profile: String = "local"): List<String> {
-        val raw = preferences(context).getString(pinsKey(profile), "[]") ?: "[]"
+        val raw = readStoredString(context, pinsKey(profile), "[]")
         val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         return (0 until array.length()).mapNotNull {
             array.optString(it).takeIf(String::isNotBlank)
@@ -59,13 +124,13 @@ object VillageStore {
         }
         val array = JSONArray()
         tags.forEach(array::put)
-        preferences(context).edit().putString(pinsKey(profile), array.toString()).apply()
+        writeStoredString(context, pinsKey(profile), array.toString())
     }
 
     fun loadAll(context: Context, profile: String = "local"): List<VillageSnapshot> {
         enforceSnapshotLimit(context, profile)
         val prefs = preferences(context)
-        val rawHistory = prefs.getString(historyKey(profile), "[]") ?: "[]"
+        val rawHistory = readStoredString(context, historyKey(profile), "[]")
         val array = runCatching { JSONArray(rawHistory) }.getOrElse { JSONArray() }
         val names = readNames(context, profile)
         val snapshots = mutableListOf<VillageSnapshot>()
@@ -94,10 +159,10 @@ object VillageStore {
         val historyKey = historyKey(profile)
         val deletedKey = deletedKey(profile)
         val history = runCatching {
-            JSONArray(prefs.getString(historyKey, "[]") ?: "[]")
+            JSONArray(readStoredString(context, historyKey, "[]"))
         }.getOrElse { JSONArray() }
         val deleted = runCatching {
-            JSONArray(prefs.getString(deletedKey, "[]") ?: "[]")
+            JSONArray(readStoredString(context, deletedKey, "[]"))
         }.getOrElse { JSONArray() }
 
         val timestamps = linkedMapOf<String, Long>()
@@ -156,20 +221,18 @@ object VillageStore {
             keptDeleted.put(copiedRecord)
         }
 
-        prefs.edit()
-            .putString(historyKey, keptHistory.toString())
-            .putString(deletedKey, keptDeleted.toString())
-            .apply()
+        writeStoredString(context, historyKey, keptHistory.toString())
+        writeStoredString(context, deletedKey, keptDeleted.toString())
     }
 
     fun storedSnapshotCount(context: Context, profile: String = "local"): Int {
         enforceSnapshotLimit(context, profile)
         val prefs = preferences(context)
         val history = runCatching {
-            JSONArray(prefs.getString(historyKey(profile), "[]") ?: "[]")
+            JSONArray(readStoredString(context, historyKey(profile), "[]"))
         }.getOrElse { JSONArray() }
         val deleted = runCatching {
-            JSONArray(prefs.getString(deletedKey(profile), "[]") ?: "[]")
+            JSONArray(readStoredString(context, deletedKey(profile), "[]"))
         }.getOrElse { JSONArray() }
         val keys = mutableSetOf<String>()
         for (index in 0 until history.length()) {
@@ -203,7 +266,7 @@ object VillageStore {
                     .put("raw", item.rawJson)
             )
         }
-        preferences(context).edit().putString(historyKey(profile), array.toString()).apply()
+        writeStoredString(context, historyKey(profile), array.toString())
     }
 
     fun save(
@@ -224,7 +287,7 @@ object VillageStore {
         if (nameOverride.isNotBlank()) {
             val names = readNames(context, profile)
             names.put(snapshot.tag, nameOverride)
-            prefs.edit().putString(namesKey(profile), names.toString()).apply()
+            writeStoredString(context, namesKey(profile), names.toString())
         }
 
         val existing = loadAll(context, profile)
@@ -248,7 +311,7 @@ object VillageStore {
             snapshots.put(JSONObject().put("timestamp", snapshot.timestamp).put("raw", snapshot.rawJson))
         }
 
-        val raw = preferences(context).getString(deletedKey(profile), "[]") ?: "[]"
+        val raw = readStoredString(context, deletedKey(profile), "[]")
         val stored = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         val updated = JSONArray()
         for (index in 0 until stored.length()) updated.put(stored.get(index))
@@ -266,7 +329,7 @@ object VillageStore {
         val trimmed = JSONArray()
         val start = (updated.length() - MAX_DELETED_RECORDS).coerceAtLeast(0)
         for (index in start until updated.length()) trimmed.put(updated.get(index))
-        preferences(context).edit().putString(deletedKey(profile), trimmed.toString()).apply()
+        writeStoredString(context, deletedKey(profile), trimmed.toString())
 
         writeHistory(context, all.filterNot { it.tag == tag }, profile)
         if (wasPinned) setPinned(context, tag, false, profile)
@@ -276,7 +339,7 @@ object VillageStore {
 
     fun loadDeleted(context: Context, profile: String = "local"): List<DeletedVillageRecord> {
         enforceSnapshotLimit(context, profile)
-        val raw = preferences(context).getString(deletedKey(profile), "[]") ?: "[]"
+        val raw = readStoredString(context, deletedKey(profile), "[]")
         val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         val names = readNames(context, profile)
         val result = mutableListOf<DeletedVillageRecord>()
@@ -315,7 +378,7 @@ object VillageStore {
     }
 
     fun permanentlyDelete(context: Context, recordId: String, profile: String = "local"): Boolean {
-        val raw = preferences(context).getString(deletedKey(profile), "[]") ?: "[]"
+        val raw = readStoredString(context, deletedKey(profile), "[]")
         val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         val updated = JSONArray()
         var removed = false
@@ -325,7 +388,7 @@ object VillageStore {
                 ?: entry.optString("tag", "") + ":" + entry.optLong("deleted_at", 0L) + ":" + index
             if (id == recordId) removed = true else updated.put(entry)
         }
-        if (removed) preferences(context).edit().putString(deletedKey(profile), updated.toString()).apply()
+        if (removed) writeStoredString(context, deletedKey(profile), updated.toString())
         return removed
     }
 
@@ -341,7 +404,7 @@ object VillageStore {
         writeHistory(context, existing + record.snapshots, profile)
         if (record.wasPinned) setPinned(context, record.tag, true, profile)
 
-        val raw = preferences(context).getString(deletedKey(profile), "[]") ?: "[]"
+        val raw = readStoredString(context, deletedKey(profile), "[]")
         val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         val updated = JSONArray()
         for (index in 0 until array.length()) {
@@ -350,7 +413,7 @@ object VillageStore {
                 ?: entry.optString("tag", "") + ":" + entry.optLong("deleted_at", 0L) + ":" + index
             if (id != recordId) updated.put(entry)
         }
-        preferences(context).edit().putString(deletedKey(profile), updated.toString()).apply()
+        writeStoredString(context, deletedKey(profile), updated.toString())
         enforceSnapshotLimit(context, profile)
         return true
     }
