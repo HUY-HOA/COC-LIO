@@ -9,6 +9,16 @@ class HttpError extends Error {
   }
 }
 
+export function hasRequiredAccountConsent(session) {
+  return Number(session?.required_consent_version || 0) >= REQUIRED_CONSENT_VERSION;
+}
+
+function requireAccountConsent(session) {
+  if (!hasRequiredAccountConsent(session)) {
+    throw new HttpError(403, "consent_required", "Bạn cần chấp thuận thông báo dữ liệu trước khi sử dụng chức năng trực tuyến.");
+  }
+}
+
 function jsonResponse(request, body, status, env) {
   const origin = request.headers.get("Origin");
   const allowed = String(env.ALLOWED_ORIGINS || "")
@@ -372,6 +382,7 @@ async function saveConsent(request, env, session) {
 }
 
 async function savePreferredName(request, env, session) {
+  requireAccountConsent(session);
   const body = await readBody(request, 4000);
   const name = textField(body.preferredName, 40);
   if (!name) throw new HttpError(400, "invalid_preferred_name", "Tên hiển thị phải có từ 1 đến 40 ký tự.");
@@ -418,6 +429,7 @@ function mapAdminAccount(row) {
 
 async function listAdminAccounts(request, env, session) {
   requireOwner(session);
+  requireAccountConsent(session);
   const now = Math.floor(Date.now() / 1000);
   const result = await env.DB.prepare(
     "SELECT users.id, users.email, users.preferred_name, users.display_name, users.photo_url, users.email_verified, users.role, users.status, " +
@@ -431,6 +443,7 @@ async function listAdminAccounts(request, env, session) {
 
 async function updateAdminAccount(request, env, session, userId) {
   requireOwner(session);
+  requireAccountConsent(session);
   if (!userId || userId === session.user_id) {
     throw new HttpError(400, "invalid_target_account", "Không thể thay đổi trạng thái tài khoản chủ sở hữu đang đăng nhập.");
   }
@@ -450,6 +463,7 @@ async function updateAdminAccount(request, env, session, userId) {
 
 async function deleteAdminAccount(request, env, session, userId) {
   requireOwner(session);
+  requireAccountConsent(session);
   if (!userId || userId === session.user_id) {
     throw new HttpError(400, "invalid_target_account", "Không thể xóa hồ sơ chủ sở hữu đang đăng nhập.");
   }
