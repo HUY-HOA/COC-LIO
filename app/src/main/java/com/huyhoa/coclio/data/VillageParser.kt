@@ -97,6 +97,11 @@ data class VillageSnapshot(
     fun activeUpgradesAt(nowSeconds: Long): List<VillageItem> =
         (upgrades + gearUps).filter { it.isTimerActive(timestamp, nowSeconds) }
 
+    fun activeBuildingUpgradesAt(nowSeconds: Long): List<VillageItem> =
+        activeUpgradesAt(nowSeconds)
+            .filter { it.sectionKey in setOf("buildings", "traps", "buildings2", "traps2") }
+            .sortedBy { it.remainingSecondsAt(timestamp, nowSeconds) }
+
     fun expiredUpgradesAt(nowSeconds: Long): List<VillageItem> =
         (upgrades + gearUps).filterNot { it.isTimerActive(timestamp, nowSeconds) }
 

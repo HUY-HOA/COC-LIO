@@ -1412,7 +1412,7 @@ private fun CocLioApp(
                         onOpenJsonPage = { selectedTab = 5 }
                     )
                     3 -> current?.let {
-                        BuildingsAndArmyScreen(snapshot = it)
+                        UpgradeTrackingScreen(snapshot = it)
                     } ?: EmptyWelcome(
                         onOpenJsonPage = { selectedTab = 5 }
                     )
@@ -2137,68 +2137,155 @@ private fun UpgradeCard(item: VillageItem, snapshotTimestamp: Long, showBase: Bo
 }
 
 @Composable
-private fun BuildingsAndArmyScreen(
+private fun UpgradeTrackingScreen(
     snapshot: VillageSnapshot
 ) {
-    var selectedGroup by remember(snapshot.tag, snapshot.timestamp) {
-        mutableStateOf("buildings")
+    val context = LocalContext.current
+    var nowEpoch by remember(snapshot.tag, snapshot.timestamp) {
+        mutableLongStateOf(System.currentTimeMillis() / 1000L)
     }
-    val availableBases = listOf("home", "builder").filter { base ->
-        snapshot.items.any { it.base == base }
+    LaunchedEffect(snapshot.tag, snapshot.timestamp) {
+        while (true) {
+            delay(1000L)
+            nowEpoch = System.currentTimeMillis() / 1000L
+        }
     }
-    var selectedBase by remember(snapshot.tag, snapshot.timestamp) {
-        mutableStateOf(availableBases.firstOrNull() ?: "home")
-    }
-    Column(modifier = Modifier.fillMaxSize()) {
-        if (availableBases.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                availableBases.forEach { base ->
-                    FilterChip(
-                        selected = selectedBase == base,
-                        onClick = { selectedBase = base },
-                        modifier = Modifier.weight(1f),
-                        label = {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Text(if (base == "home") "LÀNG CHÍNH" else "CĂN CỨ THỢ XÂY", fontSize = 10.sp, maxLines = 1)
-                            }
-                        }
+
+    val activeBuildingUpgrades = snapshot.activeBuildingUpgradesAt(nowEpoch)
+    val builderTotal = snapshot.homeBuilderTotal
+    val builderBusy = snapshot.homeBuildersBusyAt(nowEpoch)
+        .let { busy -> builderTotal?.let { busy.coerceAtMost(it) } ?: busy }
+    val builderFree = builderTotal?.let { (it - builderBusy).coerceAtLeast(0) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        item {
+            NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocCyan) {
+                Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
+                    Text(
+                        "THEO DÕI NÂNG CẤP",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.sp
                     )
+                    Text(
+                        snapshot.villageName?.takeIf { it.isNotBlank() } ?: "Làng chưa đặt tên",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        CocGameIcon(
+                            R.drawable.ic_coc_tag,
+                            Modifier.size(11.dp),
+                            AppText.translate(context, "Mã người chơi")
+                        )
+                        Text(
+                            snapshot.tag.removePrefix("#"),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 10.sp
+                        )
+                    }
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = selectedGroup == "buildings",
-                onClick = { selectedGroup = "buildings" },
-                modifier = Modifier.weight(1f),
-                label = {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("CÔNG TRÌNH", fontSize = 10.sp, maxLines = 1)
+
+        item {
+            NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocGreen) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        "THỢ XÂY LÀNG CHÍNH",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.6.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        BuilderStatusValue(
+                            label = "TỔNG THỢ",
+                            value = builderTotal?.toString() ?: "—",
+                            modifier = Modifier.weight(1f),
+                            valueColor = MaterialTheme.colorScheme.onSurface
+                        )
+                        BuilderStatusValue(
+                            label = "ĐANG BẬN",
+                            value = builderBusy.toString(),
+                            modifier = Modifier.weight(1f),
+                            valueColor = CocOrange
+                        )
+                        BuilderStatusValue(
+                            label = "ĐANG RẢNH",
+                            value = builderFree?.toString() ?: "—",
+                            modifier = Modifier.weight(1f),
+                            valueColor = CocGreen
+                        )
+                    }
+                    if (builderTotal == null) {
+                        Text(
+                            "Chưa đọc được số Nhà thợ xây trong JSON nên chưa thể tính số thợ còn rảnh.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
                     }
                 }
-            )
-            FilterChip(
-                selected = selectedGroup == "army",
-                onClick = { selectedGroup = "army" },
-                modifier = Modifier.weight(1f),
-                label = {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("QUÂN ĐỘI", fontSize = 10.sp, maxLines = 1)
-                    }
-                }
-            )
+            }
         }
-        CategoryScreen(
-            snapshot = snapshot,
-            tab = selectedGroup,
-            selectedBase = selectedBase,
-            modifier = Modifier.weight(1f)
+
+        item {
+            SectionTitle("CÔNG TRÌNH ĐANG NÂNG CẤP", activeBuildingUpgrades.size.toString())
+        }
+
+        if (activeBuildingUpgrades.isEmpty()) {
+            item {
+                InfoCard(
+                    "Hiện không có công trình đang nâng cấp",
+                    "Chỉ công trình hoặc bẫy còn bộ đếm thời gian mới xuất hiện tại trang này. Khi hết giờ, mục đó sẽ tự biến khỏi danh sách."
+                )
+            }
+        } else {
+            items(
+                activeBuildingUpgrades,
+                key = { "active_building_" + it.identity + "_" + it.timerSeconds }
+            ) { item ->
+                UpgradeCard(item, snapshot.timestamp, showBase = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BuilderStatusValue(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color
+) {
+    NeonPanel(modifier = modifier, glow = valueColor) {
+        Text(
+            value,
+            color = valueColor,
+            fontSize = 23.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1
+        )
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 9.sp,
+            letterSpacing = 0.35.sp,
+            maxLines = 1
         )
     }
 }

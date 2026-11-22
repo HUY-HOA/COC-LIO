@@ -195,6 +195,32 @@ class VillageParserTest {
     }
 
     @Test
+    fun activeBuildingUpgradeListOnlyContainsBuildingAndTrapTimersInBothBases() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#BUILDING_ONLY","timestamp":1794320000,
+                "buildings":[
+                    {"data":1000008,"lvl":5,"timer":7200},
+                    {"data":1000009,"lvl":8,"gear_up":1,"timer":3600}
+                ],
+                "traps":[{"data":12000005,"lvl":4,"timer":5400}],
+                "units":[{"data":4000000,"lvl":6,"timer":3000}],
+                "heroes":[{"data":28000000,"lvl":50,"timer":2400}],
+                "buildings2":[{"data":1000041,"lvl":7,"timer":1800}],
+                "traps2":[{"data":12000008,"lvl":3,"timer":1200}]
+            }"""
+        )
+
+        val active = snapshot.activeBuildingUpgradesAt(1794320000L)
+
+        assertEquals(
+            listOf("traps2", "buildings2", "buildings", "traps", "buildings"),
+            active.map { it.sectionKey }
+        )
+        assertTrue(active.all { it.isTimerActive(snapshot.timestamp, 1794320000L) })
+        assertTrue(active.none { it.sectionKey == "units" || it.sectionKey == "heroes" })
+    }
+
+    @Test
     fun upgradeProgressMovesFromZeroToOneHundredAsCountdownExpires() {
         val snapshot = VillageParser.parse(
             """{"tag":"#PROGRESS","timestamp":1794320000,"buildings":[
