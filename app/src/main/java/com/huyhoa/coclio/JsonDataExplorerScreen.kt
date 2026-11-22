@@ -256,7 +256,6 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
             ) {
                 listOf(
                     "all" to "TẤT CẢ",
-                    "idle" to "CHƯA NÂNG",
                     "extras" to "DỮ LIỆU PHỤ"
                 ).forEach { (key, label) ->
                     FilterChip(
