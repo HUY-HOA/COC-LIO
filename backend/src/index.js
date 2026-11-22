@@ -95,29 +95,11 @@ function integerField(value, maxValue) {
 
 export function sanitizeDeviceInfo(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const networkTypes = new Set(["NONE", "VPN", "WIFI", "CELLULAR", "ETHERNET", "OTHER"]);
-  const networkStates = new Set(["CONNECTED", "OFFLINE"]);
-  const networkType = textField(value.networkType, 20);
-  const networkStatus = textField(value.networkStatus, 20);
   return {
     deviceManufacturer: textField(value.deviceManufacturer, 80),
     deviceModel: textField(value.deviceModel, 100),
-    deviceBrand: textField(value.deviceBrand, 80),
-    deviceProduct: textField(value.deviceProduct, 100),
-    deviceCodeName: textField(value.deviceCodeName, 100),
-    supportedAbis: textField(value.supportedAbis, 300),
-    localeTag: textField(value.localeTag, 40),
-    timeZoneId: textField(value.timeZoneId, 80),
-    screenWidthPx: integerField(value.screenWidthPx, 20000),
-    screenHeightPx: integerField(value.screenHeightPx, 20000),
-    densityDpi: integerField(value.densityDpi, 2000),
-    networkType: networkTypes.has(networkType) ? networkType : "OTHER",
-    networkStatus: networkStates.has(networkStatus) ? networkStatus : "OFFLINE",
-    networkValidated: value.networkValidated === true,
     androidVersion: textField(value.androidVersion, 40),
-    sdkInt: integerField(value.sdkInt, 1000),
-    appVersionName: textField(value.appVersionName, 40),
-    appVersionCode: integerField(value.appVersionCode, 2147483647)
+    appVersionName: textField(value.appVersionName, 40)
   };
 }
 
@@ -420,28 +402,14 @@ function mapAdminAccount(row) {
     lastSignInAt: Number(row.last_login_at || 0) * 1000,
     updatedAt: Number(row.updated_at || 0) * 1000,
     isAdmin: row.role === "OWNER",
-    isOnline: false,
+    isOnline: row.is_online === 1 || row.is_online === true,
     firstOpenedAt: Number(row.first_opened_at || 0) * 1000,
     lastOpenedAt: Number(row.last_opened_at || 0) * 1000,
     appOpenCount: Number(row.app_open_count || 0),
     deviceManufacturer: device.deviceManufacturer || "",
     deviceModel: device.deviceModel || "",
-    deviceBrand: device.deviceBrand || "",
-    deviceProduct: device.deviceProduct || "",
-    deviceCodeName: device.deviceCodeName || "",
-    supportedAbis: device.supportedAbis || "",
-    localeTag: device.localeTag || "",
-    timeZoneId: device.timeZoneId || "",
-    screenWidthPx: Number(device.screenWidthPx || 0),
-    screenHeightPx: Number(device.screenHeightPx || 0),
-    densityDpi: Number(device.densityDpi || 0),
-    networkType: device.networkType || "",
-    networkStatus: device.networkStatus || "",
-    networkValidated: device.networkValidated === true,
     androidVersion: device.androidVersion || "",
-    sdkInt: Number(device.sdkInt || 0),
     appVersionName: device.appVersionName || "",
-    appVersionCode: Number(device.appVersionCode || 0),
     accountDisabled: row.status !== "ACTIVE",
     signedInAt: Number(signIn.signedInAt || 0) * 1000,
     deviceLabel: signIn.deviceLabel || ""
@@ -450,11 +418,14 @@ function mapAdminAccount(row) {
 
 async function listAdminAccounts(request, env, session) {
   requireOwner(session);
+  const now = Math.floor(Date.now() / 1000);
   const result = await env.DB.prepare(
-    "SELECT id, email, preferred_name, display_name, photo_url, email_verified, role, status, " +
-    "sign_in_count, created_at, updated_at, last_login_at, first_opened_at, last_opened_at, app_open_count, " +
-    "device_info_json, last_sign_in_details_json FROM users ORDER BY role DESC, last_login_at DESC"
-  ).all();
+    "SELECT users.id, users.email, users.preferred_name, users.display_name, users.photo_url, users.email_verified, users.role, users.status, " +
+    "users.sign_in_count, users.created_at, users.updated_at, users.last_login_at, users.first_opened_at, users.last_opened_at, users.app_open_count, " +
+    "users.device_info_json, users.last_sign_in_details_json, " +
+    "EXISTS(SELECT 1 FROM sessions s WHERE s.user_id = users.id AND s.revoked_at IS NULL AND s.expires_at > ? AND s.last_seen_at >= ?) AS is_online " +
+    "FROM users ORDER BY users.role DESC, users.last_login_at DESC"
+  ).bind(now, now - 600).all();
   return { accounts: (result.results || []).map(mapAdminAccount) };
 }
 
