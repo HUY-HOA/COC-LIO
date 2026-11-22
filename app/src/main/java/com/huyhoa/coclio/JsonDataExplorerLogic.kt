@@ -14,23 +14,15 @@ internal fun filterJsonExplorerItems(
     selectedBase: String,
     selectedStatus: String,
     query: String,
-    sortOrder: String,
-    snapshotTimestamp: Long,
-    nowSeconds: Long
+    sortOrder: String
 ): List<VillageItem> {
     val normalizedQuery = normalizeJsonExplorerText(query)
     return items.asSequence()
-        // Upgrade timers are shown only on the dedicated Nâng cấp page.
-        // Keep them in the original snapshot and raw JSON; omit them from this catalogue.
+        // Keep timer-bearing rows exclusively on the dedicated Nâng cấp page.
+        // The original snapshot and raw JSON remain unchanged.
         .filter { it.timerSeconds == null }
         .filter { selectedBase == "all" || it.base == selectedBase }
-        .filter { item ->
-            when (selectedStatus) {
-                "running", "upgrading", "gear", "expired", "extras" -> false
-                "idle" -> true
-                else -> true
-            }
-        }
+        .filter { selectedStatus != "extras" }
         .filter { item ->
             if (normalizedQuery.isBlank()) return@filter true
             val searchable = buildString {
@@ -51,10 +43,7 @@ internal fun filterJsonExplorerItems(
             when (sortOrder) {
                 "level" -> compareByDescending<VillageItem> { it.level ?: -1 }
                     .thenBy { normalizeJsonExplorerText(it.name) }
-                "timer" -> compareBy<VillageItem> {
-                    it.remainingSecondsAt(snapshotTimestamp, nowSeconds)
-                        .takeIf { remaining -> remaining > 0L } ?: Long.MAX_VALUE
-                }.thenBy { normalizeJsonExplorerText(it.name) }
+                "timer" -> compareBy<VillageItem> { normalizeJsonExplorerText(it.name) }
                 else -> compareBy<VillageItem> { normalizeJsonExplorerText(it.name) }
             }
         )
