@@ -37,7 +37,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -71,7 +70,7 @@ import org.json.JSONObject
 
 /**
  * Single-screen village dashboard. Important information is visible first;
- * the detailed catalogue is grouped into one-level accordions below it.
+ * game categories use compact icon grids with level and rarity markers.
  */
 @Composable
 internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
@@ -646,9 +645,16 @@ private fun JsonCatalogSelectedItemDetails(
                 )
             }
         }
-        item.details.take(5).forEach { detail ->
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp, lineHeight = 11.sp)
+        supplemental?.maxLevel?.let { maxLevel ->
+            JsonDetailField("Cấp tối đa theo danh mục", maxLevel.toString())
         }
+        item.details.take(5).forEachIndexed { index, detail ->
+            JsonDetailField("Chi tiết ${index + 1}", detail)
+        }
+        item.properties.entries
+            .filterNot { (key, _) -> key == "catalogOnly" || key == "rarity" }
+            .take(6)
+            .forEach { (key, value) -> JsonDetailField("Trường JSON: $key", value) }
     }
 }
 
@@ -741,58 +747,6 @@ private fun DashboardMetric(label: String, value: String, modifier: Modifier, ac
 }
 
 @Composable
-private fun UpgradeFocusRow(item: VillageItem, snapshotTimestamp: Long, nowSeconds: Long) {
-    val remaining = item.remainingSecondsAt(snapshotTimestamp, nowSeconds)
-    val progress = item.progressRatioAt(snapshotTimestamp, nowSeconds)
-    val percent = item.progressPercentAt(snapshotTimestamp, nowSeconds)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val imageUrl = CocAssets.imageUrl(item)
-            if (imageUrl != null) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = item.name,
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)),
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                Icon(Icons.Outlined.Category, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(38.dp))
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${if (item.base == "builder") "Làng đêm" else "Nhà chính"} • ${if (item.gearUp) "Gear Up" else "Cấp ${item.level ?: "?"} → ${(item.level ?: 0) + 1}"}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 8.sp,
-                    maxLines = 1
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("$percent%", color = MaterialTheme.colorScheme.primary, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(6.dp))
-                    LinearProgressIndicator(
-                        progress = progress,
-                        modifier = Modifier.weight(1f).height(5.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surface
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(formatDuration(remaining), color = MaterialTheme.colorScheme.onSurface, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun JsonCategoryAccordion(
     title: String,
     subtitle: String,
@@ -819,70 +773,6 @@ private fun JsonCategoryAccordion(
             Text(count.toString(), color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.width(5.dp))
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun JsonCatalogItemRow(item: VillageItem, snapshot: VillageSnapshot, nowSeconds: Long) {
-    var expanded by remember(snapshot.tag, snapshot.timestamp, item.identity) { mutableStateOf(false) }
-    val active = item.isTimerActive(snapshot.timestamp, nowSeconds)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 9.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val imageUrl = CocAssets.imageUrl(item)
-                if (imageUrl != null) {
-                    AsyncImage(model = imageUrl, contentDescription = item.name, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
-                } else {
-                    Icon(Icons.Outlined.Category, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(item.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "Cấp ${item.level ?: "—"} • ${item.base.jsonBaseLabel()} • x${item.count}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 8.sp
-                    )
-                }
-                if (active) {
-                    Text("ĐANG NÂNG", color = MaterialTheme.colorScheme.primary, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                } else if (item.timerSeconds != null) {
-                    Text("HẾT GIỜ", color = MaterialTheme.colorScheme.tertiary, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                }
-                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            }
-            if (expanded) {
-                JsonDetailField("section", item.sectionKey)
-                JsonDetailField("data", item.dataId.toString())
-                JsonDetailField("lvl", item.level?.toString() ?: "Không có")
-                JsonDetailField("cnt", if (item.hasExplicitCount) item.count.toString() else "Không có trong JSON")
-                JsonDetailField(
-                    "timer",
-                    item.timerSeconds?.let { raw ->
-                        "${formatDuration(raw)} • còn ${formatDuration(item.remainingSecondsAt(snapshot.timestamp, nowSeconds))}"
-                    } ?: "Không có"
-                )
-                JsonDetailField("gear_up", if (item.gearUp) "1" else "0")
-                item.helperCooldownSeconds?.let { JsonDetailField("helper_cooldown", formatDuration(it)) }
-                item.weaponLevel?.let { JsonDetailField("weapon", it.toString()) }
-                item.details.forEachIndexed { index, detail -> JsonDetailField("types[$index] / modules", detail) }
-                item.properties.forEach { (key, value) -> JsonDetailField(key, value) }
-                if (item.timerSeconds != null && !active) {
-                    Text(
-                        "Thời gian ước tính đã hết. Nhập JSON mới để xác nhận cấp độ.",
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontSize = 8.sp
-                    )
-                }
-            }
         }
     }
 }
