@@ -38,12 +38,12 @@ class JsonDataExplorerLogicTest {
 
         assertEquals(
             listOf(1000001),
-            filterJsonExplorerItems(items, "all", "all", "cong trinh", "name", 100L, 100L)
+            filterJsonExplorerItems(items, "all", "all", "cong trinh", "name")
                 .map { it.dataId }
         )
         assertEquals(
             listOf(1000008),
-            filterJsonExplorerItems(items, "all", "all", "1000008", "name", 100L, 100L)
+            filterJsonExplorerItems(items, "all", "all", "1000008", "name")
                 .map { it.dataId }
         )
     }
@@ -59,15 +59,15 @@ class JsonDataExplorerLogicTest {
 
         assertEquals(
             listOf(4),
-            filterJsonExplorerItems(items, "all", "all", "", "name", 100L, 150L).map { it.dataId }
+            filterJsonExplorerItems(items, "all", "all", "", "name").map { it.dataId }
         )
         assertEquals(
             listOf(4),
-            filterJsonExplorerItems(items, "all", "idle", "", "name", 100L, 150L).map { it.dataId }
+            filterJsonExplorerItems(items, "all", "idle", "", "name").map { it.dataId }
         )
         listOf("running", "upgrading", "gear", "expired").forEach { status ->
             assertTrue(
-                filterJsonExplorerItems(items, "all", status, "", "name", 100L, 150L).isEmpty()
+                filterJsonExplorerItems(items, "all", status, "", "name").isEmpty()
             )
         }
     }
@@ -80,7 +80,7 @@ class JsonDataExplorerLogicTest {
             item(dataId = 3, level = 9)
         )
 
-        val result = filterJsonExplorerItems(items, "home", "all", "", "level", 100L, 100L)
+        val result = filterJsonExplorerItems(items, "home", "all", "", "level")
 
         assertEquals(listOf(3, 1), result.map { it.dataId })
         assertTrue(result.all { it.base == "home" })
@@ -96,7 +96,7 @@ class JsonDataExplorerLogicTest {
 
         assertEquals(
             listOf(3),
-            filterJsonExplorerItems(items, "all", "all", "", "timer", 100L, 150L).map { it.dataId }
+            filterJsonExplorerItems(items, "all", "all", "", "timer").map { it.dataId }
         )
     }
 }
