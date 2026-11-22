@@ -1,6 +1,6 @@
 # Cấu hình Google Sign-In và Cloudflare — COC-LIO
 
-COC-LIO dùng Google Credential Manager trên Android và Cloudflare Worker + D1 để xác thực phiên, lưu hồ sơ tài khoản và quản lý quyền OWNER/CUSTOMER. Firebase SDK không còn là phụ thuộc của APK.
+COC-LIO dùng Google Credential Manager trên Android và Cloudflare Worker + D1 cho toàn bộ xác thực, phiên đăng nhập, hồ sơ tài khoản và quyền OWNER/CUSTOMER. Firebase không được sử dụng trong ứng dụng hoặc dịch vụ trực tuyến.
 
 ## 1. Google OAuth clients
 
@@ -33,7 +33,7 @@ Trong Cloudflare Dashboard, chọn account COC-LIO → Workers & Pages → `coc-
 
 Tạo **Secret** có tên `GOOGLE_CLIENT_ID` và dán chính Web OAuth Client ID ở mục 1. Đây là Client ID công khai, không phải Client Secret.
 
-Worker cần D1 binding `DB` trỏ tới `coc_lio_auth`, variable `OWNER_EMAIL` là email chủ sở hữu đã xác minh, secret `GOOGLE_CLIENT_ID` và `SESSION_TTL_SECONDS` mặc định 2592000 giây.
+Worker cần D1 binding `DB` trỏ tới `coc_lio_auth`, Secret `GOOGLE_CLIENT_ID` và `SESSION_TTL_SECONDS` mặc định 2592000 giây. `OWNER_EMAIL` chỉ là cấu hình tùy chọn khi khởi tạo một hồ sơ chủ sở hữu mới; hồ sơ OWNER hiện có đã được giữ trong D1 nên không cần khai báo lại.
 
 Hiện Worker và D1 đã được triển khai, nhưng đăng nhập Google chưa thể hoạt động cho đến khi `GOOGLE_CLIENT_ID` được đặt. Sau khi thêm secret, kiểm tra `/health`: `googleAuthConfigured` và `databaseConfigured` đều phải là `true`.
 
@@ -55,4 +55,3 @@ Hồ sơ máy chủ lưu thông tin Google cần thiết, vai trò, trạng thá
 
 JSON làng, Player Tag, tên làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu cục bộ trên điện thoại. Ứng dụng không tải JSON làng lên Cloudflare.
 
-Các workflow/tệp export Firebase còn lại chỉ phục vụ bảo toàn hồ sơ cũ trong giai đoạn chuyển đổi, không tham gia luồng đăng nhập mới.
