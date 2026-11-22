@@ -22,7 +22,7 @@ internal fun filterJsonExplorerItems(
         // The original snapshot and raw JSON remain unchanged.
         .filter { it.timerSeconds == null }
         .filter { selectedBase == "all" || it.base == selectedBase }
-        .filter { selectedStatus != "extras" }
+        .filter { selectedStatus == "all" }
         .filter { item ->
             if (normalizedQuery.isBlank()) return@filter true
             val searchable = buildString {
