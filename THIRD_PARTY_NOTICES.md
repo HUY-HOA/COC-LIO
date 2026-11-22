@@ -34,7 +34,7 @@ SOFTWARE.
 
 ## Legacy third-party data removal note
 
-The earlier migration candidate contained supplemental game data and image references attributed to a separate community project. That data has not yet been fully replaced with independently verified records. Do not use or redistribute that legacy-derived material as part of the cleaned release; remaining catalog assets must be re-sourced and validated before release.
+The earlier mixed-source supplemental catalogue has been removed from the Android package. The remaining primary catalogue still has historical source attributions recorded in `app/src/main/assets/coc_upgrade/source.json`; entries attributed there to the retired source must be independently re-sourced and validated before redistribution. No runtime API or CDN connection to that retired source remains.
 
 ## Clash of Clans marks and game assets
 
