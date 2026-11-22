@@ -41,3 +41,11 @@ test("sanitizeDeviceInfo bounds untrusted values", () => {
   assert.equal(result.deviceModel.length, 100);
   assert.equal(result.androidVersion.length, 40);
 });
+
+test("required account consent gates account data access", async () => {
+  const { hasRequiredAccountConsent } = await import("../src/index.js");
+  assert.equal(hasRequiredAccountConsent({ required_consent_version: 2 }), true);
+  assert.equal(hasRequiredAccountConsent({ required_consent_version: 1 }), false);
+  assert.equal(hasRequiredAccountConsent({ required_consent_version: 0 }), false);
+  assert.equal(hasRequiredAccountConsent({}), false);
+});
