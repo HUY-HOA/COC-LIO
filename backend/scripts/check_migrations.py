@@ -26,9 +26,12 @@ columns = {
     row[1]
     for row in connection.execute("PRAGMA table_info(users)").fetchall()
 }
-for column in ("google_sub", "legacy_firebase_uid", "role", "status", "required_consent_version"):
+for column in ("google_sub", "role", "status", "required_consent_version"):
     if column not in columns:
         raise SystemExit("Missing users column: " + column)
+
+if "legacy_firebase_uid" in columns:
+    raise SystemExit("Legacy provider identity column must be removed.")
 
 connection.execute(
     "INSERT INTO users (id, google_sub, email, role, status, created_at, updated_at) "
