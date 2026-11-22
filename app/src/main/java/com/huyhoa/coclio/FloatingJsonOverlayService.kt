@@ -328,9 +328,11 @@ class FloatingJsonOverlayService : Service() {
         }
         footer.addView(saveButton, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
         val resize = TextView(this).apply {
-            text = "↘"
-            textSize = 20f
+            text = "⤡"
+            textSize = 24f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            contentDescription = "Kéo để thu phóng cửa sổ"
             setTextColor(Color.rgb(54, 244, 255))
             background = rounded(Color.rgb(35, 49, 77), Color.rgb(54, 244, 255), dp(1), dp(8))
         }
@@ -344,7 +346,7 @@ class FloatingJsonOverlayService : Service() {
             setPadding(dp(4), dp(5), dp(4), 0)
             maxLines = 2
         }
-        statusText?.text = "Xoay màn hình để tự điều chỉnh • kéo góc ↘ để đổi kích thước."
+        statusText?.text = "Xoay màn hình để tự điều chỉnh • kéo biểu tượng ⤡ ở góc để đổi kích thước."
         panel.addView(statusText)
         attachDrag(title)
         attachDrag(account)
