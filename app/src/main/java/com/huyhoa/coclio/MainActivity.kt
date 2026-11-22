@@ -748,6 +748,7 @@ private fun CocLioApp(
     var selectedTab by remember { mutableStateOf(2) }
     val navigationItems = listOf(
         AppNavigationItem("overview", "Tổng quan", 2),
+        AppNavigationItem("catalog", "Danh mục", 6),
         AppNavigationItem("upgrades", "Nâng cấp", 3),
         AppNavigationItem("json-data", "JSON", 5),
         AppNavigationItem("settings", "Cài đặt", 4)
@@ -1316,6 +1317,7 @@ private fun CocLioApp(
                 navItems.forEach { item ->
                     val navigationIcon = when (item.id) {
                         "overview" -> Icons.Outlined.Home
+                        "catalog" -> Icons.Outlined.Category
                         "upgrades" -> Icons.Outlined.Build
                         "json-data" -> Icons.Outlined.Code
                         else -> Icons.Outlined.Settings
@@ -1417,6 +1419,11 @@ private fun CocLioApp(
                     Crossfade(targetState = selectedTab, label = "navigation-transition") { page ->
                 when (page) {
                     2 -> current?.let { OverviewScreen(snapshot = it) } ?: EmptyWelcome(
+                        onOpenJsonPage = { selectedTab = 5 }
+                    )
+                    6 -> current?.let {
+                        BuildingsAndArmyScreen(snapshot = it)
+                    } ?: EmptyWelcome(
                         onOpenJsonPage = { selectedTab = 5 }
                     )
                     3 -> current?.let {
@@ -2349,6 +2356,203 @@ private fun UpgradeFacilityStatus(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun BuildingsAndArmyScreen(
+    snapshot: VillageSnapshot
+) {
+    var selectedGroup by remember(snapshot.tag, snapshot.timestamp) {
+        mutableStateOf("buildings")
+    }
+    val availableBases = listOf("home", "builder").filter { base ->
+        snapshot.items.any { it.base == base }
+    }
+    var selectedBase by remember(snapshot.tag, snapshot.timestamp) {
+        mutableStateOf(availableBases.firstOrNull() ?: "home")
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                "DANH MỤC DỮ LIỆU LÀNG",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.65.sp
+            )
+            Text(
+                "${snapshot.items.size} mục JSON • ${snapshot.extraItems.size} dữ liệu phụ • ${snapshot.extraFields.size} trường khác",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp
+            )
+        }
+        if (availableBases.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                availableBases.forEach { base ->
+                    FilterChip(
+                        selected = selectedBase == base,
+                        onClick = { selectedBase = base },
+                        modifier = Modifier.weight(1f),
+                        label = {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(if (base == "home") "LÀNG CHÍNH" else "CĂN CỨ THỢ XÂY", fontSize = 10.sp, maxLines = 1)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = selectedGroup == "buildings",
+                onClick = { selectedGroup = "buildings" },
+                modifier = Modifier.weight(1f),
+                label = {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("CÔNG TRÌNH", fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            )
+            FilterChip(
+                selected = selectedGroup == "army",
+                onClick = { selectedGroup = "army" },
+                modifier = Modifier.weight(1f),
+                label = {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("QUÂN ĐỘI", fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            )
+            FilterChip(
+                selected = selectedGroup == "other",
+                onClick = { selectedGroup = "other" },
+                modifier = Modifier.weight(1f),
+                label = {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("DỮ LIỆU KHÁC", fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            )
+        }
+        if (selectedGroup == "other") {
+            OtherVillageDataScreen(snapshot = snapshot, selectedBase = selectedBase, modifier = Modifier.weight(1f))
+        } else {
+            CategoryScreen(
+                snapshot = snapshot,
+                tab = selectedGroup,
+                selectedBase = selectedBase,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun OtherVillageDataScreen(
+    snapshot: VillageSnapshot,
+    selectedBase: String,
+    modifier: Modifier = Modifier
+) {
+    val helpers = snapshot.items.filter { it.base == selectedBase && it.tab == "other" }
+    val extras = snapshot.extraItems.filter { it.base == selectedBase }
+    val showUnknownFields = selectedBase == "home" && snapshot.extraFields.isNotEmpty()
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (helpers.isNotEmpty()) {
+            item { SectionTitle("TRỢ THỦ", helpers.size.toString()) }
+            items(helpers, key = { "helper_" + it.identity }) { helper ->
+                HelperCompactCard(helper, Modifier.fillMaxWidth())
+            }
+        }
+
+        if (extras.isNotEmpty()) {
+            item { SectionTitle("DỮ LIỆU PHỤ TỪ JSON", extras.size.toString()) }
+            items(
+                extras,
+                key = { "extra_" + it.base + "_" + it.sectionKey + "_" + (it.dataId ?: 0) + "_" + it.level + "_" + it.value }
+            ) { entry ->
+                NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocViolet, innerPadding = 7.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                entry.name,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                buildString {
+                                    append(entry.sectionLabel)
+                                    entry.dataId?.let { append(" • ID ").append(it) }
+                                    entry.level?.let { append(" • Cấp ").append(it) }
+                                    if (entry.count > 1) append(" • Số lượng ").append(entry.count)
+                                    entry.value?.takeIf { it.isNotBlank() }?.let { append(" • ").append(it) }
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                                lineHeight = 13.sp
+                            )
+                        }
+                        if (entry.count > 0) {
+                            Text(
+                                "×${entry.count}",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showUnknownFields) {
+            item { SectionTitle("TRƯỜNG JSON KHÁC", snapshot.extraFields.size.toString()) }
+            items(snapshot.extraFields.toList(), key = { "json_field_" + it.first }) { (key, value) ->
+                NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocCyan, innerPadding = 7.dp) {
+                    Text(
+                        key,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        value,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        lineHeight = 13.sp
+                    )
+                }
+            }
+        }
+
+        if (helpers.isEmpty() && extras.isEmpty() && !showUnknownFields) {
+            item {
+                InfoCard(
+                    "JSON không có dữ liệu khác trong mục này",
+                    "Các trợ thủ, vật trang trí, chướng ngại vật, bộ phận nhà, trang phục, phong cảnh, tăng tốc và trường JSON bổ sung sẽ xuất hiện khi dữ liệu xuất có chứa chúng."
+                )
+            }
+        }
     }
 }
 
