@@ -4266,8 +4266,8 @@ private fun ItemRarityBadge(rarity: String, compact: Boolean = false) {
     Text(
         label,
         color = tint,
-        fontSize = if (compact) 6.sp else 9.sp,
-        lineHeight = if (compact) 7.sp else 11.sp,
+        fontSize = if (compact) 7.sp else 9.sp,
+        lineHeight = if (compact) 8.sp else 11.sp,
         fontWeight = FontWeight.Black,
         maxLines = 1,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
