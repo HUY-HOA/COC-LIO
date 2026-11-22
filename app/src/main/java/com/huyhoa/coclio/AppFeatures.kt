@@ -724,6 +724,7 @@ object AccountActivityTracker {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     @Volatile private var activeUid: String? = null
+    private var generation: Long = 0L
     private var heartbeatJob: Job? = null
 
     fun start(context: Context) {
@@ -731,9 +732,11 @@ object AccountActivityTracker {
         synchronized(lock) {
             if (activeUid == uid && heartbeatJob?.isActive == true) return
             heartbeatJob?.cancel()
+            generation += 1L
+            val sessionGeneration = generation
             activeUid = uid
             heartbeatJob = scope.launch {
-                while (isActive && activeUid == uid) {
+                while (isActive && activeUid == uid && generation == sessionGeneration) {
                     runCatching { writePresence(uid, foreground = true) }
                         .onFailure { lastWriteError = it.message ?: "Không thể cập nhật trạng thái tài khoản." }
                     delay(HEARTBEAT_INTERVAL_MS)
@@ -743,21 +746,30 @@ object AccountActivityTracker {
     }
 
     fun stop(context: Context) {
-        scope.launch { stopAndWait(context) }
+        val stopState = detachHeartbeat()
+        scope.launch { finishStop(stopState) }
     }
 
     suspend fun stopAndWait(context: Context) {
-        val uid: String?
-        val job: Job?
-        synchronized(lock) {
-            uid = activeUid ?: FirebaseAuth.getInstance().currentUser?.uid
-            job = heartbeatJob
-            heartbeatJob = null
-            activeUid = null
-        }
+        finishStop(detachHeartbeat())
+    }
+
+    private fun detachHeartbeat(): Triple<String?, Job?, Long> = synchronized(lock) {
+        val uid = activeUid ?: FirebaseAuth.getInstance().currentUser?.uid
+        val job = heartbeatJob
+        generation += 1L
+        val stopGeneration = generation
+        heartbeatJob = null
+        activeUid = null
+        Triple(uid, job, stopGeneration)
+    }
+
+    private suspend fun finishStop(stopState: Triple<String?, Job?, Long>) {
+        val (uid, job, stopGeneration) = stopState
         job?.cancel()
         job?.join()
-        if (uid != null) {
+        val stillBackground = synchronized(lock) { generation == stopGeneration && activeUid == null }
+        if (uid != null && stillBackground) {
             runCatching { writePresence(uid, foreground = false) }
                 .onFailure { lastWriteError = it.message ?: "Không thể cập nhật trạng thái tài khoản." }
         }
