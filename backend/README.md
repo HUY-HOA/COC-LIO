@@ -58,7 +58,7 @@ D1 lưu định danh Google, email đã xác minh, tên/ảnh hồ sơ, vai trò
 
 JSON làng, Player Tag, tên làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu trên thiết bị. Worker không nhận nội dung JSON làng.
 
-Các mã định danh từ hệ thống tài khoản cũ được giữ lại dưới dạng metadata lịch sử để bảo toàn liên kết hồ sơ đã nhập; chúng không được sử dụng để xác thực hoặc gọi dịch vụ cũ.
+Google OIDC subject (`google_sub`) là định danh tài khoản duy nhất. Mã định danh từ hệ thống xác thực cũ đã được loại khỏi schema D1 sau khi hoàn tất đối chiếu hồ sơ; 5 hồ sơ tài khoản hiện có, vai trò, trạng thái và lịch sử đăng nhập được giữ nguyên.
 
 ## Kiểm tra và triển khai
 
@@ -68,7 +68,6 @@ Từ thư mục `backend/`:
 npm run check
 npx wrangler d1 migrations apply coc_lio_auth --remote
 npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler d1 migrations apply coc_lio_auth --remote
 npx wrangler deploy
 ```
 
