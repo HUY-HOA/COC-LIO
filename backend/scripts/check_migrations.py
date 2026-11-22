@@ -30,7 +30,8 @@ connection.execute(
 )
 
 for migration in migrations[2:]:
-    connection.executescript(migration.read_text(encoding="utf-8"))
+    sql = migration.read_text(encoding="utf-8")
+    connection.executescript("BEGIN;\\n" + sql + "\\nCOMMIT;")
 
 tables = {
     row[0]
