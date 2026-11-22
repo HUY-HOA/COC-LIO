@@ -1194,7 +1194,6 @@ private fun CocLioApp(
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
         AccountPrivacyConsent.saveRequiredAccountDataConsent(context)
-        CocCloudApi.saveConsent(context, AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION)
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         AccountActivityTracker.stopAndWait(context)
         CocAccountAdministration.savePreferredName(context, profileName)
