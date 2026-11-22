@@ -121,23 +121,22 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
                 normalizeJsonExplorerText("$key $value").contains(normalizedQuery)
         }
     } else emptyMap()
-    val sectionOrder = listOf(
-        "buildings", "traps", "units", "siege_machines", "heroes", "spells",
-        "pets", "guardians", "equipment", "squads", "helpers",
-        "buildings2", "traps2", "units2", "heroes2"
-    )
-    val orderedItemGroups = groupedItems.entries.sortedBy { sectionOrder.indexOf(it.key).let { index ->
-        if (index < 0) Int.MAX_VALUE else index
-    } }
+    val orderedItemGroups = groupedItems.entries.sortedBy {
+        JSON_EXPLORER_SECTION_ORDER.indexOf(it.key).let { index ->
+            if (index < 0) Int.MAX_VALUE else index
+        }
+    }
     val prettyJson = remember(snapshot.rawJson) {
         runCatching { JSONObject(snapshot.rawJson).toString(2) }.getOrDefault(snapshot.rawJson)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useTwoColumnGrid = maxWidth >= 600.dp
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
         item(key = "dashboard_identity") {
             VillageIdentityCard(snapshot)
         }
@@ -146,7 +145,7 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (snapshot.homeItems.isNotEmpty()) {
                     VillageBaseCard(
-                        title = "NHÀ CHÍNH",
+                        title = "LÀNG CHÍNH",
                         levelLabel = "TH",
                         level = snapshot.townHallLevel,
                         itemCount = snapshot.homeItems.size,
@@ -158,7 +157,7 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
                 }
                 if (snapshot.builderItems.isNotEmpty()) {
                     VillageBaseCard(
-                        title = "LÀNG ĐÊM",
+                        title = "CĂN CỨ THỢ XÂY",
                         levelLabel = "BH",
                         level = snapshot.builderHallLevel,
                         itemCount = snapshot.builderItems.size,
@@ -207,8 +206,8 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
             ) {
                 listOf(
                     "all" to "CẢ HAI LÀNG",
-                    "home" to "NHÀ CHÍNH",
-                    "builder" to "LÀNG ĐÊM"
+                    "home" to "LÀNG CHÍNH",
+                    "builder" to "CĂN CỨ THỢ XÂY"
                 ).forEach { (key, label) ->
                     FilterChip(
                         selected = selectedBase == key,
@@ -246,18 +245,47 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
             }
         }
 
-        orderedItemGroups.forEach { (sectionKey, rows) ->
-            val first = rows.first()
-            item(key = "catalog_section_$sectionKey") {
-                JsonCatalogIconGrid(
-                    title = first.sectionLabel,
-                    items = rows,
-                    selectedItem = rows.firstOrNull { it.identity == selectedItemIdentity },
-                    supplementalCatalog = supplementalCatalog,
-                    onItemSelected = { item ->
-                        selectedItemIdentity = if (selectedItemIdentity == item.identity) "" else item.identity
+        if (useTwoColumnGrid) {
+            orderedItemGroups.chunked(2).forEachIndexed { rowIndex, sectionRow ->
+                item(key = "catalog_section_row_$rowIndex") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        sectionRow.forEach { entry ->
+                            val rows = entry.value
+                            val first = rows.first()
+                            JsonCatalogIconGrid(
+                                title = first.sectionLabel,
+                                items = rows,
+                                selectedItem = rows.firstOrNull { it.identity == selectedItemIdentity },
+                                supplementalCatalog = supplementalCatalog,
+                                modifier = Modifier.weight(1f),
+                                onItemSelected = { item ->
+                                    selectedItemIdentity = if (selectedItemIdentity == item.identity) "" else item.identity
+                                }
+                            )
+                        }
+                        if (sectionRow.size == 1) Spacer(Modifier.weight(1f))
                     }
-                )
+                }
+            }
+        } else {
+            orderedItemGroups.forEach { (sectionKey, rows) ->
+                val first = rows.first()
+                item(key = "catalog_section_$sectionKey") {
+                    JsonCatalogIconGrid(
+                        title = first.sectionLabel,
+                        items = rows,
+                        selectedItem = rows.firstOrNull { it.identity == selectedItemIdentity },
+                        supplementalCatalog = supplementalCatalog,
+                        modifier = Modifier.fillMaxWidth(),
+                        onItemSelected = { item ->
+                            selectedItemIdentity = if (selectedItemIdentity == item.identity) "" else item.identity
+                        }
+                    )
+                }
             }
         }
 
@@ -376,6 +404,7 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
                 lineHeight = 12.sp
             )
         }
+        }
     }
 }
 
@@ -401,6 +430,7 @@ private fun JsonCatalogIconGrid(
     items: List<VillageItem>,
     selectedItem: VillageItem?,
     supplementalCatalog: Map<Int, SupplementalCatalogEntry>,
+    modifier: Modifier = Modifier,
     onItemSelected: (VillageItem) -> Unit
 ) {
     val rarities = listOf("common", "rare", "epic", "legendary").filter { rarity ->
@@ -410,7 +440,7 @@ private fun JsonCatalogIconGrid(
         }
     }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(13.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
@@ -453,11 +483,11 @@ private fun JsonCatalogIconGrid(
                     rarities.forEach { rarity ->
                         val tint = jsonRarityColor(rarity) ?: MaterialTheme.colorScheme.outline
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(tint))
                             Text(
                                 jsonRarityLabel(rarity),
                                 color = tint,
-                                fontSize = 7.sp,
+                                fontSize = 8.sp,
                                 fontWeight = FontWeight.Black,
                                 maxLines = 1
                             )
@@ -469,7 +499,7 @@ private fun JsonCatalogIconGrid(
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val tileGap = 4.dp
                 val tileColumns = (
-                    (maxWidth.value + tileGap.value) / (46.dp.value + tileGap.value)
+                    (maxWidth.value + tileGap.value) / (54.dp.value + tileGap.value)
                 ).toInt().coerceIn(4, 10)
                 items.chunked(tileColumns).forEach { rowItems ->
                     Row(
@@ -521,7 +551,7 @@ private fun JsonCatalogIconTile(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(52.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
                 .border(
@@ -573,6 +603,26 @@ private fun JsonCatalogIconTile(
                         .size(7.dp)
                         .background(rarityColor, CircleShape)
                         .border(0.6.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                )
+            }
+            if (rarity != null) {
+                Text(
+                    jsonRarityLabel(rarity),
+                    color = rarityColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 6.sp,
+                    lineHeight = 7.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background((rarityColor ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.16f))
+                        .border(
+                            0.7.dp,
+                            (rarityColor ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.8f),
+                            RoundedCornerShape(4.dp)
+                        )
+                        .padding(horizontal = 2.dp, vertical = 1.dp)
                 )
             }
         }
@@ -781,6 +831,6 @@ private fun DashboardNotice(title: String, detail: String) {
 
 private fun String.jsonBaseLabel(): String = when (this) {
     "home" -> "Nhà chính"
-    "builder" -> "Làng đêm"
+    "builder" -> "Căn cứ thợ xây"
     else -> this
 }
