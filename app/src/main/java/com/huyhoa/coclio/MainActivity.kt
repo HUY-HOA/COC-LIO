@@ -4864,7 +4864,7 @@ private fun HistoryScreen(
             deletedSaveStatus = if (result.isSuccess) {
                 "Đã lưu JSON của ${snapshot.villageName ?: snapshot.tag}."
             } else {
-                result.exceptionOrNull()?.message ?: "Không thể lưu JSON."
+                appErrorMessage(result.exceptionOrNull()?.message, "Không thể lưu JSON.")
             }
         }
     }
@@ -5227,7 +5227,7 @@ private fun ImportDialog(
 
 internal fun formatTimestamp(timestamp: Long): String {
     return try {
-        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", java.util.Locale.forLanguageTag("vi-VN"))
             .withZone(ZoneId.systemDefault())
             .format(Instant.ofEpochSecond(timestamp))
     } catch (_: Exception) {
