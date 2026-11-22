@@ -6,11 +6,13 @@ import java.text.Normalizer
 import java.util.Locale
 
 internal val JSON_EXPLORER_SECTION_ORDER = listOf(
+    // Làng chính
     "buildings", "traps",
-    "buildings2", "traps2",
+    // Căn cứ thợ xây, gồm cả quân đội căn cứ thợ xây
+    "buildings2", "traps2", "units2", "heroes2",
+    // Quân đội làng chính
     "units", "siege_machines", "heroes", "spells",
-    "pets", "guardians", "equipment", "squads",
-    "helpers", "units2", "heroes2"
+    "pets", "guardians", "equipment", "squads", "helpers"
 )
 
 /**
