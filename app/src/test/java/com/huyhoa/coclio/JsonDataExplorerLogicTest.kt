@@ -49,7 +49,7 @@ class JsonDataExplorerLogicTest {
     }
 
     @Test
-    fun statusFiltersSeparateNormalUpgradesGearUpsExpiredTimersAndIdleItems() {
+    fun allUpgradeTimersAreExcludedFromTheJsonCatalogue() {
         val items = listOf(
             item(dataId = 1, timerSeconds = 1_000L),
             item(dataId = 2, timerSeconds = 1_000L, gearUp = true),
@@ -58,26 +58,18 @@ class JsonDataExplorerLogicTest {
         )
 
         assertEquals(
-            listOf(1),
-            filterJsonExplorerItems(items, "all", "upgrading", "", "name", 100L, 150L).map { it.dataId }
-        )
-        assertEquals(
-            listOf(1, 2),
-            filterJsonExplorerItems(items, "all", "running", "", "name", 100L, 150L)
-                .map { it.dataId }.sorted()
-        )
-        assertEquals(
-            listOf(2),
-            filterJsonExplorerItems(items, "all", "gear", "", "name", 100L, 150L).map { it.dataId }
-        )
-        assertEquals(
-            listOf(3),
-            filterJsonExplorerItems(items, "all", "expired", "", "name", 100L, 150L).map { it.dataId }
+            listOf(4),
+            filterJsonExplorerItems(items, "all", "all", "", "name", 100L, 150L).map { it.dataId }
         )
         assertEquals(
             listOf(4),
             filterJsonExplorerItems(items, "all", "idle", "", "name", 100L, 150L).map { it.dataId }
         )
+        listOf("running", "upgrading", "gear", "expired").forEach { status ->
+            assertTrue(
+                filterJsonExplorerItems(items, "all", status, "", "name", 100L, 150L).isEmpty()
+            )
+        }
     }
 
     @Test
@@ -95,7 +87,7 @@ class JsonDataExplorerLogicTest {
     }
 
     @Test
-    fun timerSortShowsSoonestFinishingUpgradeFirst() {
+    fun timerEntriesDoNotLeakIntoCatalogueWhenSorting() {
         val items = listOf(
             item(dataId = 1, timerSeconds = 900L),
             item(dataId = 2, timerSeconds = 200L),
@@ -103,7 +95,7 @@ class JsonDataExplorerLogicTest {
         )
 
         assertEquals(
-            listOf(2, 1, 3),
+            listOf(3),
             filterJsonExplorerItems(items, "all", "all", "", "timer", 100L, 150L).map { it.dataId }
         )
     }
