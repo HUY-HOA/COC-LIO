@@ -1409,14 +1409,12 @@ private fun CocLioApp(
                     Crossfade(targetState = selectedTab, label = "navigation-transition") { page ->
                 when (page) {
                     2 -> current?.let { OverviewScreen(snapshot = it) } ?: EmptyWelcome(
-                        onImport = { requestImportJson() },
-                        onOpenGame = { openClashOfClans(context) }
+                        onOpenJsonPage = { selectedTab = 5 }
                     )
                     3 -> current?.let {
                         BuildingsAndArmyScreen(snapshot = it)
                     } ?: EmptyWelcome(
-                        onImport = { requestImportJson() },
-                        onOpenGame = { openClashOfClans(context) }
+                        onOpenJsonPage = { selectedTab = 5 }
                     )
                     5 -> HistoryScreen(
                         history = history,
@@ -1740,7 +1738,7 @@ private fun GoogleLoginStartScreen(
 }
 
 @Composable
-private fun EmptyWelcome(onImport: () -> Unit, onOpenGame: () -> Unit) {
+private fun EmptyWelcome(onOpenJsonPage: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1751,18 +1749,20 @@ private fun EmptyWelcome(onImport: () -> Unit, onOpenGame: () -> Unit) {
     ) {
         CocGameIcon(R.drawable.ic_coc_home, Modifier.size(62.dp), "Làng Clash of Clans")
         Spacer(Modifier.height(14.dp))
-        Text("Bắt đầu theo dõi", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text("Chưa có dữ liệu làng", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Sau khi nhập JSON làng, COC-LIO sẽ tổng hợp tiến trình, cấp độ công trình, quân đội và thời gian nâng cấp.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp
+            "Mở trang JSON để nhập hoặc chọn dữ liệu làng. Sau khi chọn, tổng quan, công trình, quân đội và tiến trình nâng cấp sẽ hiển thị tại đây.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            lineHeight = 18.sp
         )
         Spacer(Modifier.height(18.dp))
-        NeonButton(text = "MỞ CLASH OF CLANS", onClick = onOpenGame, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        NeonButton(text = "NHẬP JSON ĐẦU TIÊN", onClick = onImport, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        Text("Nút MỞ CLASH OF CLANS đồng thời bật cửa sổ nhập JSON nổi. Cấp quyền Hiển thị trên ứng dụng khác nếu được yêu cầu; kéo tiêu đề để di chuyển và kéo góc ↘ để thu phóng.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
+        NeonButton(
+            text = "MỞ TRANG JSON",
+            onClick = onOpenJsonPage,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
