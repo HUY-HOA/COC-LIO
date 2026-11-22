@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -85,6 +86,9 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
         mutableStateOf("")
     }
     var selectedItemIdentity by rememberSaveable(snapshot.tag, snapshot.timestamp) {
+        mutableStateOf("")
+    }
+    var expandedSection by rememberSaveable(snapshot.tag, snapshot.timestamp) {
         mutableStateOf("")
     }
     val supplementalCatalog = remember(context) { LocalSupplementalCatalog.load(context) }
