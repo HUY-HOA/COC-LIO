@@ -1,6 +1,11 @@
 name: Build COC-LIO APK
 
 on:
+  push:
+    branches:
+      - build-apk/coclio-upgrades-page-20261122
+    paths:
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
     inputs:
       confirmation:
@@ -17,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    if: inputs.confirmation == 'BUILD APK' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/clashking-lookup-page')
+    if: (github.event_name == 'push' || inputs.confirmation == 'BUILD APK') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/clashking-lookup-page' || github.ref == 'refs/heads/build-apk/coclio-upgrades-page-20261122')
     permissions:
       contents: read
     runs-on: ubuntu-22.04
