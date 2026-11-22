@@ -724,7 +724,7 @@ object AccountPrivacyConsent {
     fun applyCollectionSettings(context: Context, choice: AccountPrivacyChoice) {
         FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(false)
         FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(false)
-        FirebasePerformance.getInstance(context).setPerformanceCollectionEnabled(false)
+        FirebasePerformance.getInstance().setPerformanceCollectionEnabled(false)
         FirebaseCrashlytics.getInstance().deleteUnsentReports()
     }
 }
