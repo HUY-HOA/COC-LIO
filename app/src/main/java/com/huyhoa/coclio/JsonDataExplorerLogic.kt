@@ -5,6 +5,14 @@ import com.huyhoa.coclio.data.VillageItem
 import java.text.Normalizer
 import java.util.Locale
 
+internal val JSON_EXPLORER_SECTION_ORDER = listOf(
+    "buildings", "traps",
+    "buildings2", "traps2",
+    "units", "siege_machines", "heroes", "spells",
+    "pets", "guardians", "equipment", "squads",
+    "helpers", "units2", "heroes2"
+)
+
 /**
  * Pure filtering/sorting logic for the local JSON explorer. Search intentionally
  * ignores Vietnamese diacritics so "nha chinh" can find "Nhà chính".
