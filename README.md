@@ -51,7 +51,7 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 ## Cài đặt, nhắc nâng cấp và tiện ích
 
 - Có tab **Cài đặt** để chọn hồ sơ Google, quyền thông báo và kiểu nhắc tin nhắn hoặc báo thức.
-- Đăng nhập Google được xác thực bằng tài khoản Google. Firestore chỉ lưu UID, email, tên hiển thị, trạng thái xác minh, nhà cung cấp đăng nhập và metadata tối thiểu (số lần đăng nhập, thời điểm tạo/cập nhật/đăng nhập gần nhất); không lưu ảnh đại diện, thông tin thiết bị, mạng hoặc IP trong hồ sơ. Chỉ chủ sở hữu được liệt kê hồ sơ toàn bộ; mỗi tài khoản thường chỉ đọc hồ sơ của chính UID đó. JSON làng, Player Tag, tên làng và lịch sử nhập được lưu trên thiết bị; phiên bản hiện tại không cung cấp tùy chọn đồng bộ JSON lên máy chủ.
+- Đăng nhập Google được xác thực bằng tài khoản Google. Firestore lưu UID, email, tên hiển thị, trạng thái xác minh, nhà cung cấp đăng nhập, số lần đăng nhập, số lần mở ứng dụng, thời điểm mở đầu tiên/gần nhất và dấu thời gian trực tuyến/ngoại tuyến tối thiểu phục vụ quản lý tài khoản. Không lưu ảnh đại diện, thông tin thiết bị, mạng hoặc IP trong hồ sơ. Chỉ chủ sở hữu được liệt kê hồ sơ toàn bộ; mỗi tài khoản thường chỉ đọc hồ sơ của chính UID đó. JSON làng, Player Tag, tên làng và lịch sử nhập được lưu trên thiết bị; phiên bản hiện tại không cung cấp tùy chọn đồng bộ JSON lên máy chủ.
 - Nhắc nâng cấp được lập lịch từ timer trong JSON. Android có thể trì hoãn tác vụ do chế độ tiết kiệm pin hoặc chính sách hệ thống.
 - Có tiện ích màn hình chính theo từng hồ sơ và từng làng; bố cục dọc mặc định 2 × 4 ô, danh sách tất cả công trình đang nâng cấp có thể cuộn, mỗi mục có đồng hồ đếm ngược và thanh tiến trình riêng.
 - Trong app, các thẻ công trình có dải LED neon chuyển động quanh viền, có tùy chọn **Ánh sáng lan tỏa**; ảnh công trình giữ nguyên, không phủ hiệu ứng lên artwork. Các thẻ đang nâng có thanh tiến trình cập nhật theo đồng hồ.
@@ -62,18 +62,18 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 ## Cập nhật giao diện và nhập JSON
 
 - Biểu tượng ứng dụng dùng ảnh minh họa do người dùng cung cấp.
-- Tổng quan chia riêng Làng chính và Làng đêm (Căn cứ thợ xây).
+- Tổng quan chia riêng Làng chính và Căn cứ thợ xây.
 - Khi nhấn Mở game, COC-LIO khởi chạy Clash of Clans và cửa sổ nhập JSON nổi. Người chơi có thể dán JSON ngay trên game, đặt tên riêng cho từng tài khoản game, di chuyển/thu phóng/thu nhỏ cửa sổ; dữ liệu được phân biệt bằng Player Tag.
 - Thời gian được chuẩn hóa về giây khi JSON dùng timestamp mili-giây hoặc timer mili-giây rõ ràng.
 - Thẻ nâng cấp và tiện ích màn hình chính được thu gọn; đồng hồ trong tiện ích không có nền nhãn riêng.
 
 ## Google và giấy phép
 
-Google Sign-In được dùng để xác thực tài khoản. Hồ sơ Google cơ bản được lưu trong Firestore để duy trì tài khoản và quản lý quyền truy cập. Analytics, Crashlytics, Performance Monitoring, ghi nhận hoạt động/thiết bị và đồng bộ JSON đám mây không được bật trong phiên bản hiện tại. JSON và lịch sử làng chỉ lưu cục bộ. Chủ tài khoản có màn hình quản lý hồ sơ; người dùng thường chỉ xem hồ sơ của chính mình. FCM gửi thông báo từ máy chủ, cấp phép trực tuyến và xuất BigQuery chưa hoàn thiện. Xem [hướng dẫn cấu hình](docs/GOOGLE_SIGN_IN_SETUP.md).
+Google Sign-In được dùng để xác thực tài khoản. Hồ sơ Google cơ bản được lưu trong Firestore để duy trì tài khoản và quản lý quyền truy cập. Analytics, Crashlytics và Performance Monitoring không được bật. Ứng dụng không ghi nhận thông tin thiết bị, IP, thời lượng hoạt động chi tiết hoặc đồng bộ JSON đám mây; chỉ lưu dấu thời gian mở ứng dụng và trạng thái foreground/background tối thiểu để quản lý tài khoản. JSON và lịch sử làng chỉ lưu cục bộ. Chủ tài khoản có màn hình quản lý hồ sơ; người dùng thường chỉ xem hồ sơ của chính mình. FCM gửi thông báo từ máy chủ, cấp phép trực tuyến và xuất BigQuery chưa hoàn thiện. Xem [hướng dẫn cấu hình](docs/GOOGLE_SIGN_IN_SETUP.md).
 
 ## Dữ liệu tài khoản
 
 - Hồ sơ cần thiết gồm UID, email, tên/ảnh hồ sơ Google, trạng thái xác minh email, nhà cung cấp đăng nhập và metadata tài khoản (số lần đăng nhập, thời điểm tạo/cập nhật/đăng nhập gần nhất) được lưu trong Firestore.
 - JSON làng, Player Tag, tên làng và tiến trình được xử lý, lưu cục bộ; phiên bản hiện tại không tải JSON lên Cloud Firestore.
-- Analytics, Crashlytics, Performance Monitoring và ghi nhận hoạt động/thiết bị không được bật. Ứng dụng không đọc hoặc lưu IP, IMEI, số sê-ri, MAC, Android ID, vị trí GPS, SMS, danh bạ hoặc lịch sử cuộc gọi trong hồ sơ tài khoản.
+- Analytics, Crashlytics và Performance Monitoring không được bật. Thống kê trong hồ sơ chỉ gồm số lần mở ứng dụng, lần mở đầu/gần nhất và dấu thời gian online/offline; ứng dụng không đọc hoặc lưu IP, IMEI, số sê-ri, MAC, Android ID, vị trí GPS, SMS, danh bạ hoặc lịch sử cuộc gọi.
 - Chế độ Firebase Spark không cần thẻ thanh toán, nhưng Firestore có hạn mức miễn phí. Xem [docs/FIREBASE_SPARK_MODE.md](docs/FIREBASE_SPARK_MODE.md) để biết cách thu thập, lưu trữ và giới hạn.
