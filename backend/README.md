@@ -9,6 +9,7 @@ COC-LIO dùng Cloudflare Worker + D1 làm backend duy nhất cho xác thực Goo
 - Database ID: `124bcbff-c580-4d58-8a4b-1879bfa78b24`
 - API base URL: `https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev`
 - D1 binding: `DB`
+- Public website assets: `website/` are bundled into the same Worker using Workers Static Assets.
 
 ## Đăng nhập và phân quyền
 
@@ -49,7 +50,7 @@ Không đặt Google Client Secret, Cloudflare API token, service-account key ho
 - `PATCH /api/admin/accounts/:googleSub`
 - `DELETE /api/admin/accounts/:googleSub`
 
-Trang gốc `/` chuyển hướng đến `/terms`. Điều khoản và chính sách quyền riêng tư được Worker phục vụ trực tiếp; không cần một dịch vụ hosting Firebase riêng.
+Trang chủ, Điều khoản, Chính sách quyền riêng tư, `robots.txt` và `sitemap.xml` được phân phối bằng Cloudflare Workers Static Assets; các đường dẫn API và `/health` chạy qua Worker cùng D1. Không dùng dịch vụ hosting tách rời.
 
 ## Dữ liệu và quyền riêng tư
 
@@ -66,9 +67,10 @@ Từ thư mục `backend/`:
 ```bash
 npm run check
 npx wrangler d1 migrations apply coc_lio_auth --remote
+npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler deploy
 ```
 
-Sau triển khai, kiểm tra `/health`; cả `googleAuthConfigured` và `databaseConfigured` phải là `true`. Thử đăng nhập một tài khoản OWNER hiện có và một tài khoản CUSTOMER; kiểm tra chấp thuận điều khoản, khóa/mở khóa, đăng xuất, khôi phục phiên và xóa hồ sơ.
+GitHub Actions workflow `deploy-coclio-website.yml` thực hiện các bước trên khi có secret `CLOUDFLARE_API_TOKEN` và `GOOGLE_WEB_CLIENT_ID`. Worker secret `GOOGLE_CLIENT_ID` được lấy từ Web OAuth Client ID; workflow kiểm tra `/health` cùng các trang công khai. Sau triển khai, cả `googleAuthConfigured` và `databaseConfigured` phải là `true`. Thử đăng nhập một tài khoản OWNER hiện có và một tài khoản CUSTOMER; kiểm tra chấp thuận điều khoản, khóa/mở khóa, đăng xuất, khôi phục phiên và xóa hồ sơ.
 
 Không build APK trong workflow này. APK chỉ được build khi có yêu cầu riêng.
