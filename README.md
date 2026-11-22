@@ -2,6 +2,10 @@
 
 AILIO là thương hiệu phát triển dự án Android COC-LIO, ứng dụng theo dõi tiến trình làng Clash of Clans từ JSON do chính game xuất ra.
 
+## Ngôn ngữ giao diện
+
+Toàn bộ giao diện, hộp thoại, cửa sổ nổi, tiện ích và thông báo do COC-LIO tạo ra dùng tiếng Việt mặc định. Xem [quy tắc ngôn ngữ mặc định](docs/NGON_NGU_MAC_DINH_VI.md).
+
 ## Nguyên tắc hoạt động
 
 - Không đăng nhập Supercell ID, không yêu cầu API key.
