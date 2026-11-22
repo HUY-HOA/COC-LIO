@@ -14,7 +14,6 @@ service cloud.firestore {
     function signedIn() {
       return verifiedAccount()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('requiredAccountDataConsentVersion', 0) == 2
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountDisabled', false) != true;
     }
 
@@ -173,17 +172,6 @@ service cloud.firestore {
               request.resource.data.preferredName is string
               && request.resource.data.preferredName.size() > 0
               && request.resource.data.preferredName.size() <= 40
-            )
-          )
-          && (
-            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['requiredAccountDataConsentVersion', 'requiredAccountDataConsentAt'])
-            || (
-              request.resource.data.diff(resource.data).affectedKeys().hasAll([
-                'requiredAccountDataConsentVersion',
-                'requiredAccountDataConsentAt'
-              ])
-              && request.resource.data.requiredAccountDataConsentVersion == 2
-              && request.resource.data.requiredAccountDataConsentAt == request.time
             )
           )
           && (
