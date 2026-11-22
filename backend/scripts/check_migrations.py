@@ -3,19 +3,38 @@ import sqlite3
 
 root = Path(__file__).resolve().parents[1]
 migrations = sorted((root / "migrations").glob("*.sql"))
-if not migrations:
-    raise SystemExit("No SQL migrations found.")
+if len(migrations) < 3:
+    raise SystemExit("Expected the complete D1 migration sequence.")
 
 connection = sqlite3.connect(":memory:")
 connection.execute("PRAGMA foreign_keys = ON")
-for migration in migrations:
+connection.executescript(migrations[0].read_text(encoding="utf-8"))
+connection.executescript(migrations[1].read_text(encoding="utf-8"))
+
+# Seed representative rows before the table rebuild to prove it preserves account data.
+connection.execute(
+    "INSERT INTO users (id, google_sub, legacy_firebase_uid, email, role, status, created_at, updated_at) "
+    "VALUES ('owner-sub', 'owner-sub', 'legacy-owner', 'owner@example.com', 'OWNER', 'ACTIVE', 1, 1)"
+)
+connection.execute(
+    "INSERT INTO users (id, google_sub, legacy_firebase_uid, email, role, status, created_at, updated_at) "
+    "VALUES ('customer-sub', 'customer-sub', 'legacy-customer', 'customer@example.com', 'CUSTOMER', 'ACTIVE', 1, 1)"
+)
+connection.execute(
+    "INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at) "
+    "VALUES ('session-1', 'customer-sub', 'token-hash', 1, 2, 1)"
+)
+connection.execute(
+    "INSERT INTO audit_logs (id, actor_user_id, action, created_at) "
+    "VALUES ('audit-1', 'owner-sub', 'test', 1)"
+)
+
+for migration in migrations[2:]:
     connection.executescript(migration.read_text(encoding="utf-8"))
 
 tables = {
     row[0]
-    for row in connection.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()
+    for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
 }
 required = {"users", "auth_challenges", "sessions", "audit_logs"}
 missing = required - tables
@@ -29,14 +48,20 @@ columns = {
 for column in ("google_sub", "role", "status", "required_consent_version"):
     if column not in columns:
         raise SystemExit("Missing users column: " + column)
-
 if "legacy_firebase_uid" in columns:
-    raise SystemExit("Legacy provider identity column must be removed.")
+    raise SystemExit("Legacy identity column must be removed.")
 
-connection.execute(
-    "INSERT INTO users (id, google_sub, email, role, status, created_at, updated_at) "
-    "VALUES ('owner-sub', 'owner-sub', 'owner@example.com', 'OWNER', 'ACTIVE', 1, 1)"
-)
+if connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] != 2:
+    raise SystemExit("D1 migration must preserve all account profiles.")
+if connection.execute("SELECT role FROM users WHERE id='owner-sub'").fetchone() != ("OWNER",):
+    raise SystemExit("D1 migration did not preserve the owner role.")
+if connection.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] != 1:
+    raise SystemExit("D1 migration must preserve login sessions.")
+if connection.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0] != 1:
+    raise SystemExit("D1 migration must preserve account audit history.")
+if connection.execute("PRAGMA foreign_key_check").fetchall():
+    raise SystemExit("D1 migration left broken foreign-key references.")
+
 try:
     connection.execute(
         "INSERT INTO users (id, google_sub, email, role, status, created_at, updated_at) "
@@ -47,4 +72,4 @@ except sqlite3.IntegrityError:
 else:
     raise SystemExit("The database must enforce a single OWNER account.")
 
-print("D1 migrations validated: single owner, users, auth_challenges, sessions, audit_logs.")
+print("D1 migrations validated: legacy identity removed; profiles, sessions and audit history preserved; single OWNER enforced.")
