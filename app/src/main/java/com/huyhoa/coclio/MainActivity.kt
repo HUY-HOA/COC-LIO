@@ -1316,7 +1316,7 @@ private fun CocLioApp(
                 navItems.forEach { item ->
                     val navigationIcon = when (item.id) {
                         "overview" -> Icons.Outlined.Home
-                        "upgrades" -> Icons.Outlined.AccountBalanceWallet
+                        "upgrades" -> Icons.Outlined.Build
                         "json-data" -> Icons.Outlined.Code
                         else -> Icons.Outlined.Settings
                     }
@@ -1343,11 +1343,19 @@ private fun CocLioApp(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = navigationIcon,
-                                    contentDescription = item.title,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                if (item.id == "upgrades") {
+                                    CocGameIcon(
+                                        R.drawable.ic_coc_upgrade_hammer,
+                                        Modifier.size(25.dp),
+                                        item.title
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = navigationIcon,
+                                        contentDescription = item.title,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         },
                         label = {
@@ -1752,7 +1760,7 @@ private fun EmptyWelcome(onOpenJsonPage: () -> Unit) {
         Text("Chưa có dữ liệu làng", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Mở trang JSON để nhập hoặc chọn dữ liệu làng. Sau khi chọn, tổng quan, công trình, quân đội và tiến trình nâng cấp sẽ hiển thị tại đây.",
+            "Mở trang JSON để nhập hoặc chọn dữ liệu làng. Thông tin làng hiển thị ở Tổng quan; mọi tiến trình nâng cấp có bộ đếm nằm riêng tại trang Nâng cấp.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             lineHeight = 18.sp
@@ -1771,29 +1779,10 @@ private fun OverviewScreen(
     snapshot: VillageSnapshot,
 ) {
     val context = LocalContext.current
-    var nowEpoch by remember(snapshot.tag, snapshot.timestamp) {
-        mutableLongStateOf(System.currentTimeMillis() / 1000L)
-    }
-    LaunchedEffect(snapshot.tag, snapshot.timestamp) {
-        while (true) {
-            delay(1000L)
-            nowEpoch = System.currentTimeMillis() / 1000L
-        }
-    }
-    val activeUpgrades = snapshot.activeUpgradesAt(nowEpoch)
-    val expiredUpgrades = snapshot.expiredUpgradesAt(nowEpoch)
-    val homeRunning = activeUpgrades.filter { it.base == "home" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val builderRunning = activeUpgrades.filter { it.base == "builder" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val homeCompleted = expiredUpgrades.filter { it.base == "home" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val builderCompleted = expiredUpgrades.filter { it.base == "builder" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val completedUpgrades = (homeCompleted + builderCompleted).sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
     val hasHomeBase = snapshot.homeItems.isNotEmpty()
     val hasBuilderBase = snapshot.builderItems.isNotEmpty()
     val homeHall = snapshot.items.firstOrNull { it.sectionKey == "buildings" && it.dataId == 1000001 }
     val builderHall = snapshot.items.firstOrNull { it.sectionKey == "buildings2" && it.dataId == 1000034 }
-    val builderTotal = snapshot.homeBuilderTotal
-    val builderBusy = snapshot.homeBuildersBusyAt(nowEpoch)
-    val builderFree = builderTotal?.let { (it - builderBusy).coerceAtLeast(0) }
     val homeExtras = snapshot.extraItems.filter { it.base == "home" }
     val builderExtras = snapshot.extraItems.filter { it.base == "builder" }
 
@@ -1840,7 +1829,6 @@ private fun OverviewScreen(
                                 levelLabel = "TH",
                                 level = snapshot.townHallLevel,
                                 itemCount = snapshot.homeItems.size,
-                                upgradeCount = homeRunning.size,
                                 hallItem = homeHall,
                                 modifier = Modifier.weight(1f),
                                 glow = CocCyan
@@ -1850,7 +1838,6 @@ private fun OverviewScreen(
                                 levelLabel = "BH",
                                 level = snapshot.builderHallLevel,
                                 itemCount = snapshot.builderItems.size,
-                                upgradeCount = builderRunning.size,
                                 hallItem = builderHall,
                                 modifier = Modifier.weight(1f),
                                 glow = CocMagenta
@@ -1862,7 +1849,6 @@ private fun OverviewScreen(
                         levelLabel = "TH",
                         level = snapshot.townHallLevel,
                         itemCount = snapshot.homeItems.size,
-                        upgradeCount = homeRunning.size,
                         hallItem = homeHall,
                         modifier = Modifier.fillMaxWidth(),
                         glow = CocCyan
@@ -1872,7 +1858,6 @@ private fun OverviewScreen(
                         levelLabel = "BH",
                         level = snapshot.builderHallLevel,
                         itemCount = snapshot.builderItems.size,
-                        upgradeCount = builderRunning.size,
                         hallItem = builderHall,
                         modifier = Modifier.fillMaxWidth(),
                         glow = CocMagenta
@@ -1884,36 +1869,9 @@ private fun OverviewScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatTile("Công trình", snapshot.items.count { it.tab == "buildings" }.toString(), Modifier.weight(1f))
-                StatTile("Đang nâng", (homeRunning.size + builderRunning.size).toString(), Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
-                StatTile("Thợ rảnh", if (builderTotal == null) "—" else "$builderFree/$builderTotal", Modifier.weight(1f), CocGreen)
+                StatTile("Quân đội", snapshot.items.count { it.tab == "army" }.toString(), Modifier.weight(1f), CocCyan)
+                StatTile("Tổng mục", snapshot.items.size.toString(), Modifier.weight(1f), CocGreen)
             }
-        }
-
-        if (completedUpgrades.isNotEmpty()) {
-            item { SectionTitle("HOÀN THÀNH • CHỜ JSON MỚI", completedUpgrades.size.toString()) }
-            items(completedUpgrades, key = { "completed_" + it.base + "_" + it.identity + "_" + it.timerSeconds }) {
-                UpgradeCard(it, snapshot.timestamp, showBase = true)
-            }
-        }
-
-        if (hasHomeBase) {
-            item { SectionTitle("LÀNG CHÍNH • ĐANG NÂNG", homeRunning.size.toString()) }
-            if (homeRunning.isEmpty()) {
-                item { InfoCard("Không có tiến trình", "Các mục đang nâng của Nhà chính sẽ xuất hiện ở đây.") }
-            } else {
-                items(homeRunning, key = { "home_" + it.identity + "_" + it.timerSeconds }) { UpgradeCard(it, snapshot.timestamp) }
-            }
-
-        }
-
-        if (hasBuilderBase) {
-            item { SectionTitle("LÀNG ĐÊM • ĐANG NÂNG", builderRunning.size.toString()) }
-            if (builderRunning.isEmpty()) {
-                item { InfoCard("Không có tiến trình", "Các mục đang nâng của Làng đêm sẽ xuất hiện ở đây.") }
-            } else {
-                items(builderRunning, key = { "builder_" + it.identity + "_" + it.timerSeconds }) { UpgradeCard(it, snapshot.timestamp) }
-            }
-
         }
 
         val helpers = snapshot.items.filter { it.sectionKey == "helpers" }
@@ -1948,7 +1906,6 @@ private fun OverviewScreen(
             }
             item { ExtraEntriesCard(builderExtras) }
         }
-
     }
 }
 
@@ -1958,7 +1915,6 @@ private fun BaseSummaryCard(
     levelLabel: String,
     level: Int?,
     itemCount: Int,
-    upgradeCount: Int,
     hallItem: VillageItem?,
     modifier: Modifier,
     glow: Color
@@ -1968,7 +1924,7 @@ private fun BaseSummaryCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = glow, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 Text("${if (levelLabel == "TH") "Nhà chính" else "Nhà thợ"} ${level ?: "—"}", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                Text("$itemCount mục • $upgradeCount nâng", color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1)
+                Text("$itemCount mục dữ liệu", color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1)
             }
             hallItem?.let { CategoryImage(it, if (levelLabel == "TH") 60 else 52) }
         }
@@ -2140,7 +2096,6 @@ private fun UpgradeCard(item: VillageItem, snapshotTimestamp: Long, showBase: Bo
 private fun UpgradeTrackingScreen(
     snapshot: VillageSnapshot
 ) {
-    val context = LocalContext.current
     var nowEpoch by remember(snapshot.tag, snapshot.timestamp) {
         mutableLongStateOf(System.currentTimeMillis() / 1000L)
     }
@@ -2151,62 +2106,77 @@ private fun UpgradeTrackingScreen(
         }
     }
 
-    val activeBuildingUpgrades = snapshot.activeBuildingUpgradesAt(nowEpoch)
+    val activeUpgrades = snapshot.activeUpgradesAt(nowEpoch)
+        .sortedBy { it.remainingSecondsAt(snapshot.timestamp, nowEpoch) }
     val builderTotal = snapshot.homeBuilderTotal
     val builderBusy = snapshot.homeBuildersBusyAt(nowEpoch)
         .let { busy -> builderTotal?.let { busy.coerceAtMost(it) } ?: busy }
     val builderFree = builderTotal?.let { (it - builderBusy).coerceAtLeast(0) }
 
+    val homeLab = snapshot.items.firstOrNull {
+        it.base == "home" && it.sectionKey == "buildings" && it.dataId == 1000007
+    }
+    val starLab = snapshot.items.firstOrNull {
+        it.base == "builder" && it.sectionKey == "buildings2" && it.dataId == 1000046
+    }
+    val homeResearch = snapshot.homeLaboratoryResearchAt(nowEpoch)
+    val starResearch = snapshot.starLaboratoryResearchAt(nowEpoch)
+    val petsUpgrading = snapshot.activePetUpgradesAt(nowEpoch)
+
+    val buildingAndTrapKeys = setOf("buildings", "traps", "buildings2", "traps2")
+    val homeResearchKeys = setOf("units", "spells", "siege_machines", "squads")
+    val heroAndPetKeys = setOf("heroes", "pets", "heroes2", "guardians")
+    val groupedKeys = buildingAndTrapKeys + homeResearchKeys + heroAndPetKeys + setOf("units2")
+    val upgradeGroups = listOf(
+        "CÔNG TRÌNH & BẪY" to activeUpgrades.filter { it.sectionKey in buildingAndTrapKeys },
+        "PHÒNG THÍ NGHIỆM" to activeUpgrades.filter { it.sectionKey in homeResearchKeys },
+        "PHÒNG THÍ NGHIỆM SAO" to activeUpgrades.filter { it.sectionKey == "units2" },
+        "ANH HÙNG & LINH THÚ" to activeUpgrades.filter { it.sectionKey in heroAndPetKeys },
+        "TRANG BỊ & HẠNG MỤC KHÁC" to activeUpgrades.filter { it.sectionKey !in groupedKeys }
+    ).filter { it.second.isNotEmpty() }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
-            NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocCyan) {
-                Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
-                    Text(
-                        "THEO DÕI NÂNG CẤP",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.sp
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         snapshot.villageName?.takeIf { it.isNotBlank() } ?: "Làng chưa đặt tên",
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 17.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        CocGameIcon(
-                            R.drawable.ic_coc_tag,
-                            Modifier.size(11.dp),
-                            AppText.translate(context, "Mã người chơi")
-                        )
-                        Text(
-                            snapshot.tag.removePrefix("#"),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 10.sp
-                        )
-                    }
+                    Text(
+                        snapshot.tag.removePrefix("#") + "  •  " + activeUpgrades.size + " tiến trình",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp
+                    )
                 }
+                CocGameIcon(R.drawable.ic_coc_upgrade_hammer, Modifier.size(29.dp), "Nâng cấp")
             }
         }
 
         item {
-            NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocGreen) {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            NeonPanel(
+                modifier = Modifier.fillMaxWidth(),
+                glow = CocGreen,
+                innerPadding = 8.dp
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
                         "THỢ XÂY LÀNG CHÍNH",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 0.6.sp
+                        letterSpacing = 0.65.sp
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2231,35 +2201,73 @@ private fun UpgradeTrackingScreen(
                             valueColor = CocGreen
                         )
                     }
-                    if (builderTotal == null) {
-                        Text(
-                            "Chưa đọc được số Nhà thợ xây trong JSON nên chưa thể tính số thợ còn rảnh.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp,
-                            lineHeight = 14.sp
-                        )
-                    }
                 }
             }
         }
 
         item {
-            SectionTitle("CÔNG TRÌNH ĐANG NÂNG CẤP", activeBuildingUpgrades.size.toString())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                UpgradeFacilityStatus(
+                    title = "PHÒNG THÍ NGHIỆM",
+                    facility = homeLab,
+                    activeCount = homeResearch.size,
+                    modifier = Modifier.weight(1f),
+                    accent = CocCyan
+                )
+                UpgradeFacilityStatus(
+                    title = "PHÒNG THÍ NGHIỆM SAO",
+                    facility = starLab,
+                    activeCount = starResearch.size,
+                    modifier = Modifier.weight(1f),
+                    accent = CocViolet
+                )
+            }
         }
 
-        if (activeBuildingUpgrades.isEmpty()) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "LINH THÚ ĐANG NÂNG",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    petsUpgrading.size.toString(),
+                    color = if (petsUpgrading.isNotEmpty()) CocMagenta else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+
+        item {
+            SectionTitle("TẤT CẢ TIẾN TRÌNH ĐANG NÂNG", activeUpgrades.size.toString())
+        }
+
+        if (activeUpgrades.isEmpty()) {
             item {
                 InfoCard(
-                    "Hiện không có công trình đang nâng cấp",
-                    "Chỉ công trình hoặc bẫy còn bộ đếm thời gian mới xuất hiện tại trang này. Khi hết giờ, mục đó sẽ tự biến khỏi danh sách."
+                    "Hiện không có mục nào đang nâng cấp",
+                    "Khi JSON có bộ đếm thời gian còn chạy, công trình, quân, thần chú, anh hùng, linh thú và các hạng mục khác sẽ tự xuất hiện tại đây."
                 )
             }
         } else {
-            items(
-                activeBuildingUpgrades,
-                key = { "active_building_" + it.identity + "_" + it.timerSeconds }
-            ) { item ->
-                UpgradeCard(item, snapshot.timestamp, showBase = true)
+            upgradeGroups.forEach { (title, itemsForGroup) ->
+                item(key = "upgrade_group_$title") {
+                    SectionTitle(title, itemsForGroup.size.toString())
+                }
+                items(
+                    itemsForGroup,
+                    key = { "upgrade_" + it.base + "_" + it.identity + "_" + it.timerSeconds }
+                ) { item ->
+                    UpgradeCard(item, snapshot.timestamp, showBase = true)
+                }
             }
         }
     }
@@ -2272,20 +2280,74 @@ private fun BuilderStatusValue(
     modifier: Modifier = Modifier,
     valueColor: Color
 ) {
-    NeonPanel(modifier = modifier, glow = valueColor) {
+    NeonPanel(
+        modifier = modifier,
+        glow = valueColor,
+        innerPadding = 7.dp
+    ) {
         Text(
             value,
             color = valueColor,
-            fontSize = 23.sp,
+            fontSize = 21.sp,
             fontWeight = FontWeight.Black,
             maxLines = 1
         )
         Text(
             label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 9.sp,
-            letterSpacing = 0.35.sp,
+            fontSize = 8.sp,
+            letterSpacing = 0.25.sp,
             maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun UpgradeFacilityStatus(
+    title: String,
+    facility: VillageItem?,
+    activeCount: Int,
+    modifier: Modifier = Modifier,
+    accent: Color
+) {
+    NeonPanel(
+        modifier = modifier,
+        glow = accent,
+        innerPadding = 7.dp
+    ) {
+        Text(
+            title,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            when {
+                facility == null -> "CHƯA CÓ DỮ LIỆU"
+                activeCount > 0 -> "ĐANG NGHIÊN CỨU"
+                else -> "ĐANG RẢNH"
+            },
+            color = when {
+                facility == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                activeCount > 0 -> CocOrange
+                else -> CocGreen
+            },
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1
+        )
+        Text(
+            when {
+                facility == null -> "Không đọc thấy phòng"
+                activeCount > 0 -> "$activeCount mục có timer"
+                else -> "Không có nghiên cứu chạy"
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 8.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

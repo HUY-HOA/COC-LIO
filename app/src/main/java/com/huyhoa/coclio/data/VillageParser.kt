@@ -102,6 +102,19 @@ data class VillageSnapshot(
             .filter { it.sectionKey in setOf("buildings", "traps", "buildings2", "traps2") }
             .sortedBy { it.remainingSecondsAt(timestamp, nowSeconds) }
 
+    fun homeLaboratoryResearchAt(nowSeconds: Long): List<VillageItem> =
+        activeUpgradesAt(nowSeconds).filter {
+            it.base == "home" && it.sectionKey in setOf("units", "spells", "siege_machines", "squads")
+        }
+
+    fun starLaboratoryResearchAt(nowSeconds: Long): List<VillageItem> =
+        activeUpgradesAt(nowSeconds).filter {
+            it.base == "builder" && it.sectionKey == "units2"
+        }
+
+    fun activePetUpgradesAt(nowSeconds: Long): List<VillageItem> =
+        activeUpgradesAt(nowSeconds).filter { it.sectionKey == "pets" }
+
     fun expiredUpgradesAt(nowSeconds: Long): List<VillageItem> =
         (upgrades + gearUps).filterNot { it.isTimerActive(timestamp, nowSeconds) }
 

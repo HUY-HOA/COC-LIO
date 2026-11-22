@@ -221,6 +221,38 @@ class VillageParserTest {
     }
 
     @Test
+    fun reportsResearchAndPetTimersSeparatelyFromBuildingUpgrades() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#RESEARCH_AND_PETS","timestamp":1794320000,
+                "buildings":[
+                    {"data":1000001,"lvl":19},
+                    {"data":1000007,"lvl":17},
+                    {"data":1000015,"lvl":5,"cnt":5},
+                    {"data":1000008,"lvl":14,"timer":7200}
+                ],
+                "units":[{"data":4000000,"lvl":12,"timer":5400}],
+                "spells":[{"data":26000000,"lvl":8,"timer":3600}],
+                "pets":[{"data":73000000,"lvl":5,"timer":2400}],
+                "heroes":[{"data":28000000,"lvl":100,"timer":1800}],
+                "buildings2":[
+                    {"data":1000034,"lvl":10},
+                    {"data":1000046,"lvl":9}
+                ],
+                "units2":[{"data":4000000,"lvl":6,"timer":1200}]
+            }"""
+        )
+
+        assertEquals(2, snapshot.homeLaboratoryResearchAt(1794320100L).size)
+        assertEquals(1, snapshot.starLaboratoryResearchAt(1794320100L).size)
+        assertEquals("pets", snapshot.activePetUpgradesAt(1794320100L).single().sectionKey)
+        assertEquals(
+            setOf("buildings", "units", "spells", "pets", "heroes", "units2"),
+            snapshot.activeUpgradesAt(1794320100L).map { it.sectionKey }.toSet()
+        )
+        assertEquals(3, snapshot.homeBuildersBusyAt(1794320100L))
+    }
+
+    @Test
     fun upgradeProgressMovesFromZeroToOneHundredAsCountdownExpires() {
         val snapshot = VillageParser.parse(
             """{"tag":"#PROGRESS","timestamp":1794320000,"buildings":[
