@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -129,7 +130,6 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
         if (index < 0) Int.MAX_VALUE else index
     } }
     val activeCount = activeUpgrades.size
-    val totalItems = snapshot.items.size + snapshot.extraItems.size
     val prettyJson = remember(snapshot.rawJson) {
         runCatching { JSONObject(snapshot.rawJson).toString(2) }.getOrDefault(snapshot.rawJson)
     }
