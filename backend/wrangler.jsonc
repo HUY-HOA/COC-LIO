@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "coc-lio-auth-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-22",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "coc_lio_auth",
+      "database_id": "124bcbff-c580-4d58-8a4b-1879bfa78b24",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "RUNTIME_ENV": "production",
+    "SESSION_TTL_SECONDS": "2592000",
+    "ALLOWED_ORIGINS": "https://coc-lio-73de9.firebaseapp.com,https://coc-lio-73de9.web.app"
+  }
+}
