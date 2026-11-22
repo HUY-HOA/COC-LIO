@@ -20,16 +20,14 @@ internal fun filterJsonExplorerItems(
 ): List<VillageItem> {
     val normalizedQuery = normalizeJsonExplorerText(query)
     return items.asSequence()
+        // Upgrade timers are shown only on the dedicated Nâng cấp page.
+        // Keep them in the original snapshot and raw JSON; omit them from this catalogue.
+        .filter { it.timerSeconds == null }
         .filter { selectedBase == "all" || it.base == selectedBase }
         .filter { item ->
-            val active = item.isTimerActive(snapshotTimestamp, nowSeconds)
             when (selectedStatus) {
-                "running" -> active
-                "upgrading" -> active && !item.gearUp
-                "gear" -> active && item.gearUp
-                "expired" -> item.timerSeconds != null && !active
-                "idle" -> item.timerSeconds == null
-                "extras" -> false
+                "running", "upgrading", "gear", "expired", "extras" -> false
+                "idle" -> true
                 else -> true
             }
         }
