@@ -9,7 +9,29 @@ const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "coc-lio-73de9";
 const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!serviceAccountRaw) throw new Error("Missing FIREBASE_SERVICE_ACCOUNT secret.");
 
-const serviceAccount = JSON.parse(serviceAccountRaw);
+function parseServiceAccount(raw) {
+  const initial = String(raw || "").trim();
+  const candidates = [
+    initial,
+    initial.replace(/^\\+/, ""),
+    initial.replace(/^\\[nr]+/i, "").trim(),
+    initial.replace(/^\\+/, "").replace(/^\\[nr]+/i, "").trim()
+  ];
+  for (const candidate of candidates) {
+    try {
+      let parsed = JSON.parse(candidate);
+      if (typeof parsed === "string") parsed = JSON.parse(parsed);
+      if (parsed && parsed.type === "service_account" && parsed.private_key && parsed.client_email) {
+        return parsed;
+      }
+    } catch {
+      // Try the next common copy/paste representation without logging any secret bytes.
+    }
+  }
+  throw new Error("FIREBASE_SERVICE_ACCOUNT is not valid service-account JSON. Re-save the GitHub secret as the raw JSON file contents.");
+}
+
+const serviceAccount = parseServiceAccount(serviceAccountRaw);
 const app = initializeApp({
   credential: cert(serviceAccount),
   projectId: PROJECT_ID
