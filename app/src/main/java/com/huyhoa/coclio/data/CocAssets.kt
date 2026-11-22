@@ -5,21 +5,6 @@ import java.net.URLEncoder
 object CocAssets {
     private const val ROOT =
         "https://raw.githubusercontent.com/chiefpansancolt/clash-of-clans-data/main/images/"
-    private const val CURRENT_ASSET_ROOT = "https://assets.clashk.ing/"
-
-    private val currentBuildingAssets = mapOf(
-        1000047 to ("buildings/builder-base/botos_shack" to 1),
-        1000105 to ("buildings/home-village/guardian_shrine" to 1),
-        1000106 to ("buildings/home-village/squad_barracks" to 12),
-        1000107 to ("buildings/home-village/spiky_tower" to 2),
-        1000108 to ("buildings/home-village/firecracker_tower" to 2)
-    )
-
-    private val currentSpellAssets = mapOf(
-        26000006 to "spells/santa's_surprise",
-        26000073 to "spells/bag_of_frostmites"
-    )
-
     private val homeBuildings = mapOf(
         1000000 to "home/army-buildings/army-camp",
         1000001 to "home/town-hall",
@@ -324,34 +309,57 @@ object CocAssets {
         }
     }
 
-    fun imageUrl(entry: CocUpgradeEntry): String? {
+    fun imageUrl(
+        entry: CocUpgradeEntry,
+        level: Int = 1,
+        gearUp: Boolean = false
+    ): String? {
         val item = VillageItem(
             sectionKey = entry.sectionKey,
             sectionLabel = entry.category,
             tab = if (entry.sectionKey in setOf("buildings", "buildings2", "traps", "traps2")) "buildings" else "army",
             base = entry.base,
             dataId = entry.dataId,
-            level = 1,
+            level = level,
             count = 1,
             timerSeconds = null,
             helperCooldownSeconds = null,
-            gearUp = false,
+            gearUp = gearUp,
             weaponLevel = null,
             details = emptyList()
         )
         return imageUrl(item)
     }
 
+    /**
+     * Returns every remote artwork URL required by this catalogue entry.
+     * Buildings and traps have per-level artwork; other game entities use one icon.
+     */
+    fun imageUrls(entry: CocUpgradeEntry): List<String> {
+        val levelImages = entry.sectionKey in setOf("buildings", "buildings2", "traps", "traps2")
+        val maxImageLevel = if (levelImages) {
+            maxOf(entry.maxLevel, CocUpgradeCatalog.currentMaxLevel(entry))
+        } else {
+            1
+        }
+        val gearUpVariants = if (
+            entry.sectionKey == "buildings" &&
+            entry.dataId in setOf(1000008, 1000009, 1000013)
+        ) {
+            listOf(false, true)
+        } else {
+            listOf(false)
+        }
+
+        return (1..maxImageLevel.coerceAtLeast(1)).flatMap { level ->
+            gearUpVariants.mapNotNull { gearUp ->
+                imageUrl(entry, level, gearUp)
+            }
+        }.distinct()
+    }
+
     fun imageUrl(item: VillageItem): String? {
         val level = item.level?.takeIf { it > 0 } ?: 1
-        val currentBuilding = currentBuildingAssets[item.dataId]
-        if (item.sectionKey in setOf("buildings", "buildings2") && currentBuilding != null) {
-            val imageLevel = level.coerceIn(1, currentBuilding.second)
-            return CURRENT_ASSET_ROOT + "${currentBuilding.first}/level_${imageLevel}.webp"
-        }
-        currentSpellAssets[item.dataId]?.let { currentPath ->
-            if (item.sectionKey == "spells") return CURRENT_ASSET_ROOT + "$currentPath.webp"
-        }
         val folder = when (item.sectionKey) {
             "buildings" -> homeBuildings[item.dataId]
             "buildings2" -> builderBuildings[item.dataId]
