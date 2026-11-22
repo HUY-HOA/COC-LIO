@@ -42,9 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,7 +63,6 @@ import com.huyhoa.coclio.data.CocAssets
 import com.huyhoa.coclio.data.VillageExtraItem
 import com.huyhoa.coclio.data.VillageItem
 import com.huyhoa.coclio.data.VillageSnapshot
-import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 /**
@@ -80,6 +77,9 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
     }
     var selectedStatus by rememberSaveable(snapshot.tag, snapshot.timestamp) {
         mutableStateOf("all")
+    }
+    LaunchedEffect(selectedStatus) {
+        if (selectedStatus !in setOf("all", "extras")) selectedStatus = "all"
     }
     var query by rememberSaveable(snapshot.tag, snapshot.timestamp) {
         mutableStateOf("")
@@ -97,28 +97,12 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
     var showUnknownFields by rememberSaveable(snapshot.tag, snapshot.timestamp) {
         mutableStateOf(false)
     }
-    var nowSeconds by remember(snapshot.tag, snapshot.timestamp) {
-        mutableLongStateOf(System.currentTimeMillis() / 1000L)
-    }
-
-    LaunchedEffect(snapshot.tag, snapshot.timestamp) {
-        while (true) {
-            delay(5_000L)
-            nowSeconds = System.currentTimeMillis() / 1000L
-        }
-    }
-
-    val activeUpgrades = snapshot.activeUpgradesAt(nowSeconds)
-        .sortedBy { it.remainingSecondsAt(snapshot.timestamp, nowSeconds) }
-    val expiredUpgrades = snapshot.expiredUpgradesAt(nowSeconds)
     val filteredItems = filterJsonExplorerItems(
         items = snapshot.items,
         selectedBase = selectedBase,
         selectedStatus = selectedStatus,
         query = query,
-        sortOrder = "name",
-        snapshotTimestamp = snapshot.timestamp,
-        nowSeconds = nowSeconds
+        sortOrder = "name"
     )
     val groupedItems = filteredItems.groupBy { it.sectionKey }
     val showExtras = selectedStatus == "all" || selectedStatus == "extras"
@@ -167,7 +151,6 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
                         levelLabel = "TH",
                         level = snapshot.townHallLevel,
                         itemCount = snapshot.homeItems.size,
-                        upgradeCount = activeUpgrades.count { it.base == "home" },
                         hall = snapshot.items.firstOrNull {
                             it.sectionKey == "buildings" && it.dataId == 1000001
                         },
@@ -180,7 +163,6 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
                         levelLabel = "BH",
                         level = snapshot.builderHallLevel,
                         itemCount = snapshot.builderItems.size,
-                        upgradeCount = activeUpgrades.count { it.base == "builder" },
                         hall = snapshot.items.firstOrNull {
                             it.sectionKey == "buildings2" && it.dataId == 1000034
                         },
@@ -189,17 +171,6 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
                 }
             }
         }
-
-        item(key = "dashboard_at_a_glance") {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                DashboardMetric("ĐANG NÂNG", activeCount.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
-                DashboardMetric("CHỜ XÁC NHẬN", expiredUpgrades.size.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
-                DashboardMetric("TỔNG MỤC", totalItems.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.onSurface)
-            }
-        }
-
-        // Upgrade progress cards live only on the dedicated Nâng cấp page.
-        // The summary metrics above remain counts; no timer item is listed here.
 
         item(key = "dashboard_catalog_title") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -692,7 +663,6 @@ private fun VillageBaseCard(
     levelLabel: String,
     level: Int?,
     itemCount: Int,
-    upgradeCount: Int,
     hall: VillageItem?,
     modifier: Modifier
 ) {
@@ -710,7 +680,6 @@ private fun VillageBaseCard(
                 Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 Text("$levelLabel ${level ?: "—"}", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 Text("$itemCount mục dữ liệu", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
-                Text("$upgradeCount đang nâng", color = MaterialTheme.colorScheme.onSurface, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
             }
             if (hall != null) {
                 val imageUrl = CocAssets.imageUrl(hall)
@@ -723,24 +692,6 @@ private fun VillageBaseCard(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DashboardMetric(label: String, value: String, modifier: Modifier, accent: androidx.compose.ui.graphics.Color) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(11.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(value, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Black, maxLines = 1)
-            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
