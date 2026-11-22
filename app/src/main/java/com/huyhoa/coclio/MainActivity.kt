@@ -1689,6 +1689,7 @@ private fun CocLioApp(
 
 }
 
+// Login stays non-blocking: users can open the published terms and privacy policy without a data-consent checkbox or modal.
 @Composable
 private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
