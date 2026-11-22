@@ -4951,7 +4951,7 @@ private fun HistoryScreen(
             deletedSaveStatus = if (result.isSuccess) {
                 "Đã lưu JSON của ${snapshot.villageName ?: snapshot.tag}."
             } else {
-                result.exceptionOrNull()?.message ?: "Không thể lưu JSON."
+                appErrorMessage(result.exceptionOrNull()?.message, "Không thể lưu JSON.")
             }
         }
     }
