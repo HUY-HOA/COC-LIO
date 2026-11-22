@@ -2241,7 +2241,7 @@ private fun UpgradeManagementScreen(snapshot: VillageSnapshot?) {
                     fontWeight = FontWeight.Black
                 )
                 Text(
-                    snapshot?.let { "Làng ${it.name} • ${it.tag}" }
+                    snapshot?.let { "Làng ${it.villageName?.takeIf { name -> name.isNotBlank() } ?: it.tag} • ${it.tag}" }
                         ?: "Nhập JSON làng để theo dõi tiến độ nâng cấp.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 10.sp,
