@@ -1194,6 +1194,7 @@ private fun CocLioApp(
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
         AccountPrivacyConsent.saveRequiredAccountDataConsent(context)
+        CocCloudApi.saveConsent(context, AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION)
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         AccountActivityTracker.stopAndWait(context)
         CocAccountAdministration.savePreferredName(context, profileName)
@@ -1805,10 +1806,9 @@ private fun GoogleLoginStartScreen(
                 },
                 text = {
                     Text(
-                        "Khi bạn đăng nhập Google, COC-LIO dùng dịch vụ xác thực của Google. Hồ sơ trực tuyến gồm UID, email, tên và ảnh hồ sơ Google, trạng thái xác minh, tên hiển thị, số lần đăng nhập và các mốc tạo/cập nhật/đăng nhập.\n\n" +
-                            "Để quản lý tài khoản, bảo mật phiên và hỗ trợ tương thích, ứng dụng cũng đồng bộ thông tin kỹ thuật cơ bản: hãng/model, thương hiệu, mã thiết bị do Android cung cấp, kiến trúc CPU, phiên bản Android và ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình/mật độ điểm ảnh và loại/trạng thái kết nối mạng tại thời điểm đồng bộ. Các quyền INTERNET và ACCESS_NETWORK_STATE được Android tự cấp khi cài đặt, không hiện hộp thoại xin quyền.\n\n" +
-                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON lên máy chủ. các dịch vụ phân tích, chẩn đoán sự cố và đo hiệu năng không được bật. Ứng dụng không thu thập IMEI, số sê-ri, MAC, Android ID, vị trí GPS, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
-                            "Thông tin kỹ thuật chỉ được dùng để duy trì tài khoản, bảo mật và hỗ trợ tương thích/kết nối; không theo dõi thao tác chi tiết trên từng màn hình. Những bản JSON từng được đồng bộ từ phiên bản cũ (nếu có) không tự động bị xóa khi cập nhật ứng dụng.",
+                        "Khi đăng nhập Google, COC-LIO xác thực tài khoản và lưu hồ sơ cần thiết trên Cloudflare: mã tài khoản Google, email đã xác minh, tên/ảnh hiển thị, vai trò, trạng thái truy cập và thời điểm tạo/cập nhật/đăng nhập.\n\n" +
+                            "Để hỗ trợ quản lý phiên, hồ sơ chỉ lưu thêm hãng/model thiết bị và phiên bản Android/ứng dụng. Thông tin phiên gồm thời điểm tạo, hết hạn và lần hoạt động API gần nhất. COC-LIO không thu IP, vị trí GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, kích thước màn hình, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
+                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON làng lên Cloudflare. Dịch vụ phân tích, quảng cáo theo dõi và ghi nhật ký thao tác chi tiết không được bật.",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 11.sp,
                         lineHeight = 17.sp
