@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="google-site-verification" content="4jtwj1In32b-ZMtsAzAkqz5oGxIgURd_PkiDtRGV-4Y">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Chính sách quyền riêng tư GPS-LIO của AILIO, bao gồm dữ liệu tài khoản, thiết bị, vị trí và cách chia sẻ vị trí.">
+  <meta name="theme-color" content="#101827">
+  <link rel="canonical" href="https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/gps-lio/privacy">
+  <title>Chính sách quyền riêng tư — GPS-LIO | AILIO</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--line:#263b55;--text:#eef5ff;--muted:#b4c3d7;--cyan:#48e8e8;--panel:#121e30}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Segoe UI",sans-serif}.wrap{width:min(900px,calc(100% - 32px));margin:auto}
+    header{padding:22px 0;border-bottom:1px solid var(--line)}header a,a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.brand{font-weight:850;letter-spacing:.12em}
+    main{padding:34px 0 52px}h1{font-size:clamp(1.9rem,5vw,2.6rem);line-height:1.2;margin:12px 0 8px}h2{font-size:1.12rem;margin:26px 0 6px;color:#bdefff}p,li{color:var(--muted)}p{margin:8px 0}ul{padding-left:22px;margin:8px 0}.meta{color:#8fa8c5;font-size:.9rem}.callout{padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;background:var(--panel);margin:18px 0}
+    footer{border-top:1px solid var(--line);padding:20px 0 30px;color:var(--muted);font-size:.9rem}
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a class="brand" href="/gps-lio/">AILIO · GPS-LIO</a> · <a href="/">Trang chủ AILIO</a> · <a href="/gps-lio/terms">Điều khoản</a></div></header>
+  <main class="wrap">
+    <p class="meta">Có hiệu lực từ ngày 23 tháng 11 năm 2026 · Cập nhật lần cuối: 23 tháng 11 năm 2026</p>
+    <h1>Chính sách quyền riêng tư GPS-LIO</h1>
+    <p>Chính sách này mô tả cách AILIO xử lý dữ liệu khi bạn sử dụng ứng dụng Android GPS-LIO. GPS-LIO là ứng dụng theo dõi vị trí do người dùng chủ động điều khiển; không được thiết kế để theo dõi bí mật người khác.</p>
+    <div class="callout"><strong>Đầu mối quyền riêng tư:</strong> AILIO · <a href="mailto:phunghuyhoahkb@gmail.com">phunghuyhoahkb@gmail.com</a>. Bạn có thể gửi yêu cầu xem, chỉnh sửa hoặc xóa dữ liệu từ địa chỉ email liên quan đến tài khoản.</div>
+
+    <h2>1. Dữ liệu tài khoản Google</h2>
+    <p>Khi bạn chọn đăng nhập bằng Google, GPS-LIO nhận thông tin xác thực do Google cung cấp để xác minh tài khoản. Máy chủ GPS-LIO lưu mã định danh tài khoản Google (Google subject ID), địa chỉ email, tên hiển thị, vai trò tài khoản, thời điểm tạo tài khoản và lần đăng nhập gần nhất. GPS-LIO không nhận hoặc lưu mật khẩu Google.</p>
+
+    <h2>2. Dữ liệu thiết bị</h2>
+    <p>Để đăng ký và phân biệt thiết bị trong tài khoản, GPS-LIO tạo một mã cài đặt ngẫu nhiên riêng cho tài khoản trên thiết bị; lưu tên thiết bị dựa trên model, hãng/model thiết bị, thời điểm tạo và lần cuối thiết bị đồng bộ. Ứng dụng không yêu cầu quyền danh bạ, SMS hoặc lịch sử cuộc gọi.</p>
+
+    <h2>3. Dữ liệu vị trí</h2>
+    <p>GPS-LIO chỉ lấy vị trí khi người dùng đã cấp quyền vị trí cho Android và chủ động bật chức năng theo dõi trên chính thiết bị đó. Người dùng có thể dừng theo dõi trong ứng dụng hoặc từ thông báo dịch vụ đang chạy. Android có thể hiển thị yêu cầu quyền vị trí và thông báo tùy theo phiên bản hệ điều hành và cách cấp quyền.</p>
+    <p>Khi chức năng theo dõi hoạt động, ứng dụng có thể xử lý và đồng bộ các trường: vĩ độ, kinh độ, độ chính xác ước tính, tốc độ, độ cao, thời điểm ghi nhận vị trí và thời điểm máy chủ nhận dữ liệu. Nếu thiết bị tạm thời không có mạng, các điểm GPS chờ đồng bộ được lưu trong hàng đợi cục bộ đã mã hóa bằng Android Keystore; khi có kết nối, hàng đợi được gửi đến máy chủ GPS-LIO.</p>
+
+    <h2>4. Chia sẻ vị trí và quyền truy cập</h2>
+    <p>Chủ thiết bị có thể gửi lời mời chia sẻ tới tài khoản GPS-LIO khác và cấu hình quyền xem vị trí trực tiếp, lịch sử hoặc cả hai. Người nhận phải chấp nhận lời mời trước khi truy cập. Chủ thiết bị có thể thu hồi quyền chia sẻ; người nhận cũng có thể dừng nhận chia sẻ. Việc thu hồi ngăn truy cập mới qua GPS-LIO, nhưng không thể xóa thông tin mà người nhận đã xem, chụp lại hoặc lưu riêng trước đó.</p>
+    <p>Thành viên và thiết bị trong cùng một nhóm chỉ được sắp xếp trong nhóm; việc tham gia nhóm không tự động cấp quyền xem vị trí.</p>
+
+    <h2>5. Vùng địa lý, lịch sử và thông báo</h2>
+    <p>Nếu bạn tạo vùng địa lý (Geofence), máy chủ lưu tên vùng, tọa độ trung tâm, bán kính, trạng thái bật/tắt và các mốc thời gian cần thiết. GPS-LIO có thể xử lý sự kiện thiết bị đi vào hoặc rời vùng dựa trên các điểm vị trí đã đồng bộ.</p>
+    <p>Ứng dụng có thể lưu tên nhóm, người tạo nhóm, thành viên/lời mời, thiết bị được thêm vào nhóm và trạng thái tham gia. Hệ thống cũng lưu thông báo như lời mời, sự kiện vùng địa lý, trạng thái thiết bị và trạng thái đã đọc; nội dung thông báo có thể chứa mã thiết bị, mã vùng và thời điểm liên quan.</p>
+
+    <h2>6. Mục đích xử lý</h2>
+    <ul>
+      <li>Xác thực đăng nhập Google và duy trì tài khoản.</li>
+      <li>Đăng ký thiết bị, đồng bộ vị trí do người dùng chủ động bật và hiển thị bản đồ/lịch sử.</li>
+      <li>Thực hiện lời mời, chia sẻ vị trí, kiểm tra quyền truy cập và thu hồi chia sẻ.</li>
+      <li>Vận hành nhóm, vùng địa lý, thông báo, bảo mật và xử lý lỗi kỹ thuật.</li>
+    </ul>
+
+    <h2>7. Nhà cung cấp dịch vụ và truyền dữ liệu</h2>
+    <p>Google xử lý thông tin đăng nhập theo dịch vụ Google Sign-In/OAuth. Dữ liệu tài khoản, thiết bị, vị trí, chia sẻ, nhóm, vùng địa lý và thông báo được gửi qua kết nối HTTPS đến Cloudflare Workers và lưu trong cơ sở dữ liệu Cloudflare D1 dùng cho GPS-LIO. Cơ sở dữ liệu D1 của dự án được cấu hình tại khu vực APAC; hạ tầng Cloudflare có thể xử lý metadata kết nối ở các địa điểm khác để vận hành, định tuyến và bảo vệ dịch vụ.</p>
+    <p>Bản đồ sử dụng thư viện MapLibre, kiểu bản đồ và ô bản đồ từ OpenFreeMap cùng dữ liệu bản đồ OpenStreetMap. Khi tải bản đồ, nhà cung cấp bản đồ có thể nhận thông tin kết nối như địa chỉ IP và các yêu cầu ô bản đồ của khu vực đang hiển thị. Dữ liệu vị trí lưu trong tài khoản GPS-LIO được gửi đến máy chủ GPS-LIO, không phải gửi như một bản ghi theo dõi riêng đến OpenStreetMap.</p>
+    <p>Ứng dụng không bán dữ liệu vị trí hoặc hồ sơ tài khoản. Dữ liệu chỉ được cung cấp cho người dùng khác theo quyền chia sẻ đã được chủ thiết bị thiết lập và người nhận chấp nhận, hoặc khi cần thiết để vận hành dịch vụ, bảo vệ an toàn và tuân thủ pháp luật.</p>
+
+    <h2>8. Lưu trữ và thời hạn lưu</h2>
+    <p>Hồ sơ tài khoản, thiết bị, thiết lập chia sẻ, nhóm, vùng địa lý và thông báo được lưu khi cần để cung cấp chức năng tương ứng. Lịch sử vị trí trên máy chủ được giữ cho đến khi chủ thiết bị sử dụng chức năng xóa lịch sử hoặc yêu cầu xóa dữ liệu/tài khoản. Một số bản ghi kỹ thuật tối thiểu có thể được giữ trong thời gian cần thiết để bảo vệ dịch vụ, giải quyết tranh chấp hoặc đáp ứng nghĩa vụ pháp luật.</p>
+    <p>Bạn có thể xóa lịch sử vị trí trong ứng dụng. Để yêu cầu xóa hồ sơ tài khoản hoặc dữ liệu liên quan khác, gửi email tới địa chỉ hỗ trợ ở đầu trang từ email gắn với tài khoản; yêu cầu sẽ được xác minh trước khi xử lý. Việc xóa dữ liệu trên máy chủ không tự động xóa bản chụp hoặc bản sao mà người nhận đã tự lưu.</p>
+
+    <h2>9. Bảo vệ dữ liệu</h2>
+    <p>GPS-LIO sử dụng HTTPS khi kết nối máy chủ. Phiên đăng nhập được lưu mã hóa trên thiết bị bằng Android Keystore; hàng đợi GPS chờ đồng bộ cũng được mã hóa cục bộ. Quyền truy cập dữ liệu trên máy chủ được kiểm tra theo tài khoản, quyền sở hữu thiết bị và trạng thái chia sẻ. Không có biện pháp truyền hoặc lưu trữ nào bảo đảm an toàn tuyệt đối; bạn cần bảo vệ tài khoản Google và thiết bị của mình.</p>
+
+    <h2>10. Quyền của bạn và trẻ em</h2>
+    <p>Bạn có thể dừng theo dõi, không tạo lời mời chia sẻ, từ chối lời mời, thu hồi chia sẻ, xóa lịch sử và gửi yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu. Yêu cầu được xử lý sau khi xác minh tài khoản và theo pháp luật áp dụng. Không sử dụng GPS-LIO để theo dõi trẻ em hoặc người khác khi chưa có sự đồng ý hoặc thẩm quyền hợp pháp cần thiết.</p>
+
+    <h2>11. Thay đổi chính sách</h2>
+    <p>Nếu chức năng hoặc cách xử lý dữ liệu thay đổi, AILIO sẽ cập nhật chính sách tại địa chỉ này và ghi ngày cập nhật mới. Bạn nên xem lại chính sách khi cập nhật hoặc tiếp tục sử dụng phiên bản mới của GPS-LIO.</p>
+    <p><a href="/gps-lio/">Quay lại trang GPS-LIO</a></p>
+  </main>
+  <footer><div class="wrap">© 2026 AILIO · GPS-LIO · <a href="/gps-lio/terms">Điều khoản sử dụng</a></div></footer>
+</body>
+</html>
