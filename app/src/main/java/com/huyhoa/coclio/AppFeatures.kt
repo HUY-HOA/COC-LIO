@@ -1146,12 +1146,12 @@ class UpgradeReminderWorker(
             if (level >= 0) {
                 if (gearUp) "Cấp $level • Tấn công nhanh" else "Cấp $level → ${level + 1}"
             } else {
-                if (gearUp) "TẤN CÔNG NHANH" else "Chưa rõ cấp độ"
+                if (gearUp) "CẢI TIẾN" else "Chưa rõ cấp độ"
             }
         )
         val baseText = AppText.translate(
             applicationContext,
-            if (base == "builder") "Làng đêm" else "Làng chính"
+            if (base == "builder") "Căn cứ thợ xây" else "Làng chính"
         )
         val localizedItem = notificationDisplayItemName(AppText.translate(applicationContext, item))
         val localizedSection = AppText.translate(applicationContext, section)
@@ -1488,7 +1488,7 @@ private class UpgradeWidgetListFactory(
             views.setViewVisibility(R.id.row_icon, View.GONE)
         }
         val levelText = when {
-            entry.gearUp -> entry.level?.let { "CẤP $it • TẤN CÔNG NHANH" } ?: "TẤN CÔNG NHANH"
+            entry.gearUp -> entry.level?.let { "CẤP $it • CẢI TIẾN" } ?: "CẢI TIẾN"
             entry.level != null -> "CẤP ${entry.level} → ${entry.level + 1}"
             else -> "ĐANG NÂNG"
         }
