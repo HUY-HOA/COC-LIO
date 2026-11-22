@@ -705,19 +705,6 @@ data class AccountPrivacyChoice(
 )
 
 object AccountPrivacyConsent {
-    const val CURRENT_VERSION = 8L
-    const val REQUIRED_ACCOUNT_DATA_VERSION = 2L
-
-    suspend fun hasRequiredAccountDataConsent(): Boolean {
-        val user = FirebaseAuth.getInstance().currentUser ?: return false
-        val profile = FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .get()
-            .awaitFirebaseResult()
-        return profile.getLong("requiredAccountDataConsentVersion") == REQUIRED_ACCOUNT_DATA_VERSION
-    }
-
     suspend fun hasAccountProfile(): Boolean {
         val user = FirebaseAuth.getInstance().currentUser ?: return false
         return FirebaseFirestore.getInstance()
@@ -726,21 +713,6 @@ object AccountPrivacyConsent {
             .get()
             .awaitFirebaseResult()
             .exists()
-    }
-
-    suspend fun saveRequiredAccountDataConsent() {
-        val user = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("Bạn cần đăng nhập Google để xác nhận dữ liệu tài khoản.")
-        FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .update(
-                mapOf(
-                    "requiredAccountDataConsentVersion" to REQUIRED_ACCOUNT_DATA_VERSION,
-                    "requiredAccountDataConsentAt" to FieldValue.serverTimestamp()
-                )
-            )
-            .awaitFirebaseResult()
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -752,7 +724,7 @@ object AccountPrivacyConsent {
     fun applyCollectionSettings(context: Context, choice: AccountPrivacyChoice) {
         FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(false)
         FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(false)
-        FirebasePerformance.getInstance().setPerformanceCollectionEnabled(false)
+        FirebasePerformance.getInstance(context).setPerformanceCollectionEnabled(false)
         FirebaseCrashlytics.getInstance().deleteUnsentReports()
     }
 }
