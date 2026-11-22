@@ -670,6 +670,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = colors) {
                 CocLioApp(
                     themeMode = themeMode,
+                    resumeGeneration = resumeGeneration,
                     onThemeModeChanged = {
                         themeMode = it
                         AppPreferences.setThemeMode(this@MainActivity, it)
@@ -684,6 +685,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CocLioApp(
     themeMode: String,
+    resumeGeneration: Int,
     onThemeModeChanged: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -1157,7 +1159,7 @@ private fun CocLioApp(
             }
     }
 
-    val lifecycleResumeGeneration = this@MainActivity.resumeGeneration
+    val lifecycleResumeGeneration = resumeGeneration
     LaunchedEffect(isGoogleSignedIn, activeProfile, lifecycleResumeGeneration) {
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         if (isGoogleSignedIn) {
