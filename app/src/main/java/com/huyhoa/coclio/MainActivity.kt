@@ -2595,7 +2595,7 @@ private fun CategoryScreen(
                                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                         val tileGap = 5.dp
                                         val tileColumns = (
-                                            (maxWidth.value + tileGap.value) / (57.dp.value + tileGap.value)
+                                            (maxWidth.value + tileGap.value) / (52.dp.value + tileGap.value)
                                         ).toInt().coerceIn(4, 10)
                                         nonUpgradingItems.chunked(tileColumns).forEach { rowItems ->
                                             Row(
