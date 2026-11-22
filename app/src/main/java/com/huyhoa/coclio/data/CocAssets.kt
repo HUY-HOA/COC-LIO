@@ -309,22 +309,53 @@ object CocAssets {
         }
     }
 
-    fun imageUrl(entry: CocUpgradeEntry): String? {
+    fun imageUrl(
+        entry: CocUpgradeEntry,
+        level: Int = 1,
+        gearUp: Boolean = false
+    ): String? {
         val item = VillageItem(
             sectionKey = entry.sectionKey,
             sectionLabel = entry.category,
             tab = if (entry.sectionKey in setOf("buildings", "buildings2", "traps", "traps2")) "buildings" else "army",
             base = entry.base,
             dataId = entry.dataId,
-            level = 1,
+            level = level,
             count = 1,
             timerSeconds = null,
             helperCooldownSeconds = null,
-            gearUp = false,
+            gearUp = gearUp,
             weaponLevel = null,
             details = emptyList()
         )
         return imageUrl(item)
+    }
+
+    /**
+     * Returns every remote artwork URL required by this catalogue entry.
+     * Buildings and traps have per-level artwork; other game entities use one icon.
+     */
+    fun imageUrls(entry: CocUpgradeEntry): List<String> {
+        val levelImages = entry.sectionKey in setOf("buildings", "buildings2", "traps", "traps2")
+        val maxImageLevel = if (levelImages) {
+            maxOf(entry.maxLevel, CocUpgradeCatalog.currentMaxLevel(entry))
+        } else {
+            1
+        }
+        val gearUpVariants = if (
+            entry.sectionKey == "buildings" &&
+            entry.dataId in setOf(1000008, 1000009, 1000013)
+        ) {
+            listOf(false, true)
+        } else {
+            listOf(false)
+        }
+
+        return (1..maxImageLevel.coerceAtLeast(1)).flatMap { level ->
+            gearUpVariants.mapNotNull { gearUp ->
+                imageUrl(entry, level, gearUp)
+            }
+        }.distinct()
     }
 
     fun imageUrl(item: VillageItem): String? {
