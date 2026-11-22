@@ -57,6 +57,10 @@ jobs:
           set -euo pipefail
           printf '%s' "$GOOGLE_WEB_CLIENT_ID" | npx --yes wrangler@4 secret put GOOGLE_CLIENT_ID
 
+      - name: Apply D1 migrations
+        working-directory: backend
+        run: npx --yes wrangler@4 d1 migrations apply coc_lio_auth --remote
+
       - name: Deploy Worker and website assets
         working-directory: backend
         run: npx --yes wrangler@4 deploy
