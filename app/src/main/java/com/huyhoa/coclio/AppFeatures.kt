@@ -379,54 +379,12 @@ object AppPreferences {
 @Suppress("DEPRECATION")
 internal fun collectAccountTechnicalInfo(context: Context): Map<String, Any> {
     val appContext = context.applicationContext
-    val metrics = appContext.resources.displayMetrics
-    val locale = java.util.Locale.getDefault()
     val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.longVersionCode
-    } else {
-        packageInfo.versionCode.toLong()
-    }
-
-    val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-    val activeNetwork = connectivity?.activeNetwork
-    val capabilities = if (connectivity != null && activeNetwork != null) {
-            connectivity.getNetworkCapabilities(activeNetwork)
-        } else {
-            null
-        }
-    val networkType = when {
-        capabilities == null -> "NONE"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WIFI"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "CELLULAR"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ETHERNET"
-        else -> "OTHER"
-    }
-    val networkConnected = activeNetwork != null
-    val internetValidated = capabilities?.hasCapability(
-        NetworkCapabilities.NET_CAPABILITY_VALIDATED
-    ) == true
-
     return mapOf(
         "deviceManufacturer" to Build.MANUFACTURER.orEmpty().take(80),
         "deviceModel" to Build.MODEL.orEmpty().take(100),
-        "deviceBrand" to Build.BRAND.orEmpty().take(80),
-        "deviceProduct" to Build.PRODUCT.orEmpty().take(100),
-        "deviceCodeName" to Build.DEVICE.orEmpty().take(100),
-        "supportedAbis" to Build.SUPPORTED_ABIS.joinToString(",").take(300),
-        "localeTag" to locale.toLanguageTag().take(40),
-        "timeZoneId" to java.util.TimeZone.getDefault().id.take(80),
-        "screenWidthPx" to metrics.widthPixels.toLong(),
-        "screenHeightPx" to metrics.heightPixels.toLong(),
-        "densityDpi" to metrics.densityDpi.toLong(),
-        "networkType" to networkType,
-        "networkStatus" to if (networkConnected) "CONNECTED" else "OFFLINE",
-        "networkValidated" to internetValidated,
         "androidVersion" to Build.VERSION.RELEASE.orEmpty().take(40),
-        "sdkInt" to Build.VERSION.SDK_INT.toLong(),
-        "appVersionName" to (packageInfo.versionName ?: "").take(40),
-        "appVersionCode" to versionCode
+        "appVersionName" to (packageInfo.versionName ?: "").take(40)
     )
 }
 
@@ -1716,11 +1674,13 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             Text(
                                 when {
                                     account.accountDisabled -> "● ĐÃ VÔ HIỆU HÓA"
+                                    account.isOnline -> "● ONLINE GẦN ĐÂY"
                                     account.signInCount > 0L -> "● ĐÃ ĐĂNG NHẬP GOOGLE"
                                     else -> "● CHƯA GHI NHẬN ĐĂNG NHẬP"
                                 },
                                 color = when {
                                     account.accountDisabled -> Color(0xFFFF5D91)
+                                    account.isOnline -> Color(0xFF35D6A3)
                                     account.signInCount > 0L -> Color(0xFF35D6A3)
                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -1771,7 +1731,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                                 onClick = { pendingProfileRemoval = account },
                                 enabled = !deleting
                             ) {
-                                Text("XÓA HỒ SƠ FIREBASE", color = Color(0xFFFF5D91), fontSize = 9.sp)
+                                Text("XÓA HỒ SƠ COC-LIO", color = Color(0xFFFF5D91), fontSize = 9.sp)
                             }
                         }
                     }
@@ -1779,6 +1739,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             ProfileDataRow("Loại tài khoản", if (account.isAdmin) "QUẢN LÝ / CHỦ SỞ HỮU" else "Người dùng")
                             ProfileDataRow("Trạng thái truy cập", if (account.accountDisabled) "ĐÃ VÔ HIỆU HÓA" else "ĐANG HOẠT ĐỘNG")
+                            ProfileDataRow("Phiên gần nhất", if (account.isOnline) "Có hoạt động API trong 10 phút gần nhất" else "Không ghi nhận hoạt động API trong 10 phút gần nhất")
                             ProfileDataRow("Tên người dùng đặt", account.preferredName)
                             ProfileDataRow("Tên Google", account.displayName)
                             ProfileDataRow("Tên", account.givenName)
@@ -1860,7 +1821,7 @@ fun SettingsScreen(
             if (accountEmail.isNullOrBlank()) {
                 Text("Chưa đăng nhập", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Text(
-                    "Khi đăng nhập Google, hồ sơ tài khoản và thông tin kỹ thuật cơ bản của thiết bị/kết nối (hãng, model, phiên bản Android/ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình và trạng thái mạng) được đồng bộ để bảo mật tài khoản và hỗ trợ tương thích. Ứng dụng không ghi IP, IMEI, số sê-ri, vị trí GPS hoặc nhật ký thao tác chi tiết vào hồ sơ.",
+                    "Hồ sơ COC-LIO lưu email, tên/ảnh Google, trạng thái xác minh, thời điểm và số lần đăng nhập; chỉ lưu thêm hãng/model thiết bị cùng phiên bản Android/ứng dụng để hỗ trợ nhận diện phiên. Không thu IP, vị trí GPS, IMEI, số sê-ri, mã thiết bị phần cứng, dữ liệu JSON làng hoặc lịch sử thao tác chi tiết.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
