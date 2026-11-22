@@ -6,6 +6,12 @@ import org.junit.Test
 
 class MainActivityNavigationTest {
     @Test
+    fun backFromUpgradesReturnsToJsonWithoutExitConfirmation() {
+        assertEquals(2 to 0, previousCocLioNavigationState(selectedTab = 3, jsonSection = 0))
+        assertEquals(false, shouldConfirmCocLioExit(selectedTab = 3, jsonSection = 0))
+    }
+
+    @Test
     fun backFromSettingsRestoresThePreviouslySelectedJsonSection() {
         assertEquals(2 to 2, previousCocLioNavigationState(selectedTab = 4, jsonSection = 2))
     }
