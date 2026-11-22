@@ -618,10 +618,12 @@ private fun NeonButton(
 class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
+        AccountActivityTracker.start(this)
         FloatingJsonOverlayController.onHostResume(this)
     }
 
     override fun onPause() {
+        AccountActivityTracker.stop(this)
         super.onPause()
     }
 
@@ -1155,7 +1157,11 @@ private fun CocLioApp(
 
     LaunchedEffect(isGoogleSignedIn, activeProfile) {
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
-        AccountActivityTracker.stopAndWait(context)
+        if (isGoogleSignedIn) {
+            AccountActivityTracker.start(context)
+        } else {
+            AccountActivityTracker.stopAndWait(context)
+        }
     }
 
     LaunchedEffect(isGoogleSignedIn) {
