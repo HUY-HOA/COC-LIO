@@ -289,9 +289,11 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
             }
         }
 
-        val orderedExtraGroups = groupedExtras.entries.sortedBy { sectionOrder.indexOf(it.key).let { index ->
-            if (index < 0) Int.MAX_VALUE else index + 20
-        } }
+        val orderedExtraGroups = groupedExtras.entries.sortedBy {
+            JSON_EXPLORER_SECTION_ORDER.indexOf(it.key).let { index ->
+                if (index < 0) Int.MAX_VALUE else index + 20
+            }
+        }
         orderedExtraGroups.forEach { (sectionKey, rows) ->
             val first = rows.first()
             val key = "extra_$sectionKey"
