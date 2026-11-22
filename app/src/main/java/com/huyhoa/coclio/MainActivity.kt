@@ -768,6 +768,7 @@ private fun CocLioApp(
     }
     val navigationItems = listOf(
         AppNavigationItem("history", "JSON", 2),
+        AppNavigationItem("upgrades", "Nâng cấp", 3),
         AppNavigationItem("settings", "Cài đặt", 4)
     )
     LaunchedEffect(navigationItems, selectedTab) {
@@ -1337,6 +1338,7 @@ private fun CocLioApp(
                         "home" -> Icons.Outlined.Home
                         "buildings" -> Icons.Outlined.AccountBalanceWallet
                         "history" -> Icons.Outlined.Code
+                        "upgrades" -> Icons.Outlined.AccessTime
                         else -> Icons.Outlined.Settings
                     }
                     NavigationBarItem(
@@ -1487,6 +1489,7 @@ private fun CocLioApp(
                             }
                         }
                     }
+                    3 -> UpgradeManagementScreen(snapshot = current)
                     4 -> SettingsScreen(
                         accountEmail = activeProfile.takeUnless { it == "local" },
                         isAdmin = FirebaseAccountAdministration.isOwner(FirebaseAuth.getInstance().currentUser?.uid),
@@ -2204,6 +2207,125 @@ private fun UpgradeCard(item: VillageItem, snapshotTimestamp: Long, showBase: Bo
 }
 
 @Composable
+private fun UpgradeManagementScreen(snapshot: VillageSnapshot?) {
+    val upgradingItems = snapshot?.items.orEmpty()
+        .filter { it.timerSeconds != null }
+    val grouped = upgradingItems.groupBy { it.base }
+    val activeCount = upgradingItems.count { (it.timerSeconds ?: 0L) > 0L }
+    val completedWaitingCount = upgradingItems.size - activeCount
+    val baseOrder = listOf("home", "builder") + grouped.keys
+        .filterNot { it == "home" || it == "builder" }
+        .sorted()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.46f),
+                        RoundedCornerShape(14.dp)
+                    )
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "TIẾN ĐỘ NÂNG CẤP",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    snapshot?.let { "Làng ${it.name} • ${it.tag}" }
+                        ?: "Nhập JSON làng để theo dõi tiến độ nâng cấp.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(CocCyan.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
+                            .padding(8.dp)
+                    ) {
+                        Text("$activeCount", color = CocCyan, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                        Text("ĐANG NÂNG", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(CocGold.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
+                            .padding(8.dp)
+                    ) {
+                        Text("$completedWaitingCount", color = CocGold, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                        Text("CHỜ JSON MỚI", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+                    }
+                }
+            }
+        }
+
+        if (snapshot == null) {
+            item {
+                InfoCard(
+                    "Chưa có dữ liệu làng",
+                    "Hãy nhập JSON trong trang JSON. Các công trình và quân đội đang nâng cấp sẽ tự xuất hiện tại đây."
+                )
+            }
+        } else if (upgradingItems.isEmpty()) {
+            item {
+                InfoCard(
+                    "Chưa có mục đang nâng cấp",
+                    "Khi JSON làng ghi nhận công trình hoặc quân đội đang nâng cấp, tiến độ sẽ hiển thị riêng tại trang này."
+                )
+            }
+        } else {
+            baseOrder.forEach { base ->
+                val rows = grouped[base].orEmpty().sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
+                if (rows.isNotEmpty()) {
+                    item(key = "upgrade_base_$base") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                when (base) {
+                                    "home" -> "LÀNG CHÍNH"
+                                    "builder" -> "CĂN CỨ THỢ XÂY"
+                                    else -> base.uppercase()
+                                },
+                                color = CocGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "${rows.size} MỤC",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    items(rows, key = { "upgrade_${it.identity}" }) { item ->
+                        UpgradeCard(item, snapshot.timestamp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BuildingsAndArmyScreen(
     snapshot: VillageSnapshot
 ) {
@@ -2519,22 +2641,32 @@ private fun CategoryScreen(
                 }
             }
 
-            if (baseItems.isEmpty() || (filtered.isEmpty() && !showAnnouncedBlizzardAxe)) {
+            val hasNonUpgradingItems = filtered.any { it.timerSeconds == null }
+            if (baseItems.isEmpty() || (!hasNonUpgradingItems && !showAnnouncedBlizzardAxe)) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    InfoCard("Chưa có dữ liệu", "JSON không có mục thuộc nhóm này.")
+                    if (filtered.any { it.timerSeconds != null }) {
+                        InfoCard(
+                            "Mục đang nâng cấp đã được tách riêng",
+                            "Có ${filtered.count { it.timerSeconds != null }} mục đang nâng cấp. Mở trang Nâng cấp bên dưới để xem tiến độ và thời gian còn lại."
+                        )
+                    } else {
+                        InfoCard("Chưa có dữ liệu", "JSON không có mục thuộc nhóm này.")
+                    }
                 }
             } else {
-                val grouped = filtered.groupBy(::groupKey).toMutableMap().apply {
-                    if (showAnnouncedBlizzardAxe) putIfAbsent("equipment", emptyList())
-                }
+                val grouped = filtered.groupBy(::groupKey)
+                    .filterValues { rows -> rows.any { it.timerSeconds == null } }
+                    .toMutableMap()
+                    .apply {
+                        if (showAnnouncedBlizzardAxe) putIfAbsent("equipment", emptyList())
+                    }
                 grouped.forEach { (key, rows) ->
                     item(key = "led_group_$key", span = { GridItemSpan(maxLineSpan) }) {
                         val ordered = rows.filter { it.timerSeconds == null }.sortedWith(
                             compareBy<VillageItem> { it.count <= 0 }
                                 .thenBy { it.level ?: Int.MAX_VALUE }
                                 .thenBy { it.name.lowercase() }
-                        ) + rows.filter { it.timerSeconds != null }
-                            .sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
+                        )
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -2587,10 +2719,7 @@ private fun CategoryScreen(
                                     }
                                 }
                                 GameCategorySectionTitle(key, groupTitle(key, rows), sectionCount)
-                                ordered.filter { it.timerSeconds != null }.forEach { item ->
-                                    UpgradeCard(item, snapshot.timestamp)
-                                }
-                                val nonUpgradingItems = ordered.filter { it.timerSeconds == null }
+                                val nonUpgradingItems = ordered
                                 if (tab == "army") {
                                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                         val tileGap = 5.dp
