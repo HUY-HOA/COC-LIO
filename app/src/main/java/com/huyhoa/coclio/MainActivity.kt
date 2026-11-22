@@ -760,7 +760,6 @@ private fun CocLioApp(
     var showImportDialog by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
     var googleAuthError by remember { mutableStateOf<String?>(null) }
-    var loginTermsAccepted by rememberSaveable { mutableStateOf(false) }
     var importSummary by remember { mutableStateOf<ImportSummary?>(null) }
     var lastUsedAt by remember(activeProfile) {
         mutableLongStateOf(AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L)
@@ -1092,19 +1091,19 @@ private fun CocLioApp(
         accountProfileReadyForEmail = null
         accountProfileError = null
         runCatching {
-            AccountPrivacyConsent.hasRequiredAccountDataConsent()
+            AccountPrivacyConsent.hasAccountProfile()
         }
-            .onSuccess { ready ->
-                accountProfileReady = ready
+            .onSuccess { exists ->
+                accountProfileReady = exists
                 accountProfileReadyForEmail = email
-                if (!ready) {
-                    accountProfileError = "Bạn cần xác nhận điều khoản và chính sách trước khi đăng nhập Google."
+                if (!exists) {
+                    accountProfileError = "Chưa tìm thấy hồ sơ COC-LIO cho tài khoản Google này. Hãy đăng nhập để tạo hồ sơ."
                 }
             }
             .onFailure { error ->
                 accountProfileReady = false
                 accountProfileReadyForEmail = email
-                accountProfileError = appErrorMessage(error.message, "Không thể thiết lập hồ sơ tài khoản.")
+                accountProfileError = appErrorMessage(error.message, "Không thể kiểm tra hồ sơ tài khoản.")
             }
     }
 
@@ -1200,7 +1199,6 @@ private fun CocLioApp(
     }
 
     suspend fun finishGoogleSignIn(googleAccount: GoogleAccountData) {
-        check(loginTermsAccepted) { "Bạn cần đồng ý với điều khoản và chính sách trước khi đăng nhập." }
         val savedName = AccountProfileStore.preferredName(context, googleAccount.email)
         val profileName = (
             savedName?.takeIf { it.isNotBlank() }
@@ -1211,14 +1209,7 @@ private fun CocLioApp(
             AccountProfileStore.setPreferredName(context, googleAccount.email, profileName)
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
-        val accountProfileExists = AccountPrivacyConsent.hasAccountProfile()
-        if (accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
         GoogleAccountAuth.shareProfile(googleAccount, context)
-        if (!accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         AccountActivityTracker.stopAndWait(context)
         FirebaseAccountAdministration.savePreferredName(profileName)
@@ -1253,12 +1244,6 @@ private fun CocLioApp(
 
     fun signInWithGoogle() {
         if (googleSignInSubmitting || interactiveGoogleSignIn) return
-        if (!loginTermsAccepted) {
-            scope.launch {
-                snackbar.showAppSnackbar(context, "Bạn cần xác nhận Điều khoản sử dụng và Chính sách quyền riêng tư trước khi đăng nhập.")
-            }
-            return
-        }
         scope.launch {
             interactiveGoogleSignIn = true
             googleSignInSubmitting = true
@@ -1401,8 +1386,6 @@ private fun CocLioApp(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     isBusy = googleSignInSubmitting || interactiveGoogleSignIn,
                     readError = accountProfileError,
-                    termsAccepted = loginTermsAccepted,
-                    onTermsAcceptedChange = { loginTermsAccepted = it },
                     onGoogleSignIn = { signInWithGoogle() }
                 )
             }
@@ -1711,11 +1694,8 @@ private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
     isBusy: Boolean,
     readError: String?,
-    termsAccepted: Boolean,
-    onTermsAcceptedChange: (Boolean) -> Unit,
     onGoogleSignIn: () -> Unit
 ) {
-    var showDataDetails by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
     Box(
@@ -1749,36 +1729,14 @@ private fun GoogleLoginStartScreen(
                     )
                 }
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .ledRgbBorder(
-                                cornerRadiusDp = 8f,
-                                strokeWidthDp = if (termsAccepted) 0f else 2f
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Checkbox(
-                            checked = termsAccepted,
-                            onCheckedChange = onTermsAcceptedChange,
-                            modifier = Modifier.size(40.dp)
-                        )
-                    }
-                    Text(
-                        "Tôi đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.",
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onTermsAcceptedChange(!termsAccepted) }
-                            .padding(start = 7.dp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp
-                    )
-                }
+                Text(
+                    "Đăng nhập Google để xác thực và duy trì hồ sơ tài khoản COC-LIO. JSON làng và lịch sử nhập vẫn được lưu trên điện thoại. Chi tiết xử lý thông tin được nêu trong Chính sách quyền riêng tư.",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -1799,50 +1757,15 @@ private fun GoogleLoginStartScreen(
                         Text("CHÍNH SÁCH RIÊNG TƯ", fontSize = 9.sp)
                     }
                 }
-                TextButton(
-                    onClick = { showDataDetails = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("XEM CHI TIẾT DỮ LIỆU TÀI KHOẢN", fontSize = 10.sp)
-                }
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 NeonButton(
                     text = if (isBusy) "ĐANG MỞ GOOGLE..." else "ĐĂNG NHẬP GOOGLE",
                     onClick = onGoogleSignIn,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isBusy && termsAccepted,
-                    showLed = termsAccepted && !isBusy
+                    enabled = !isBusy,
+                    showLed = !isBusy
                 )
             }
-        }
-        if (showDataDetails) {
-            AlertDialog(
-                onDismissRequest = { showDataDetails = false },
-                title = {
-                    Text(
-                        "DỮ LIỆU COC-LIO XỬ LÝ",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                text = {
-                    Text(
-                        "Khi bạn đăng nhập Google, COC-LIO dùng dịch vụ xác thực của Google. Hồ sơ trực tuyến gồm UID, email, tên và ảnh hồ sơ Google, trạng thái xác minh, tên hiển thị, số lần đăng nhập và các mốc tạo/cập nhật/đăng nhập.\n\n" +
-                            "Để quản lý tài khoản, bảo mật phiên và hỗ trợ tương thích, ứng dụng cũng đồng bộ thông tin kỹ thuật cơ bản: hãng/model, thương hiệu, mã thiết bị do Android cung cấp, kiến trúc CPU, phiên bản Android và ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình/mật độ điểm ảnh và loại/trạng thái kết nối mạng tại thời điểm đồng bộ. Các quyền INTERNET và ACCESS_NETWORK_STATE được Android tự cấp khi cài đặt, không hiện hộp thoại xin quyền.\n\n" +
-                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON lên máy chủ. Firebase Analytics, Crashlytics và Performance Monitoring không được bật. Ứng dụng không thu thập IMEI, số sê-ri, MAC, Android ID, vị trí GPS, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
-                            "Thông tin kỹ thuật chỉ được dùng để duy trì tài khoản, bảo mật và hỗ trợ tương thích/kết nối; không theo dõi thao tác chi tiết trên từng màn hình. Những bản JSON từng được đồng bộ từ phiên bản cũ (nếu có) không tự động bị xóa khi cập nhật ứng dụng.",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 11.sp,
-                        lineHeight = 17.sp
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { showDataDetails = false }) {
-                        Text("ĐÃ HIỂU")
-                    }
-                }
-            )
         }
     }
 }
