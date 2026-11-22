@@ -171,11 +171,10 @@ async function verifyGoogleIdToken(idToken, expectedNonce, env) {
   if (!issuerValid || !audiences.includes(env.GOOGLE_CLIENT_ID)) {
     throw new HttpError(401, "invalid_token_audience", "Google ID token không thuộc OAuth Client của COC-LIO.");
   }
-  if (claims.azp) {
-    const allowedParties = new Set([
-      env.GOOGLE_CLIENT_ID,
-      ...String(env.GOOGLE_ALLOWED_AZP || "").split(",").map(value => value.trim()).filter(Boolean)
-    ]);
+  if (claims.azp && env.GOOGLE_ALLOWED_AZP) {
+    const allowedParties = new Set(
+      String(env.GOOGLE_ALLOWED_AZP).split(",").map(value => value.trim()).filter(Boolean)
+    );
     if (!allowedParties.has(claims.azp)) {
       throw new HttpError(401, "invalid_authorized_party", "Nguồn gửi Google ID token không hợp lệ.");
     }
