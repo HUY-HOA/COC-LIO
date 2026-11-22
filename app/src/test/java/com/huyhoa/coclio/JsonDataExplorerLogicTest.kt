@@ -33,10 +33,10 @@ class JsonDataExplorerLogicTest {
     fun sectionOrderShowsHomeVillageThenBuilderBaseThenArmy() {
         assertEquals(
             listOf(
-                "buildings", "traps", "buildings2", "traps2",
+                "buildings", "traps",
+                "buildings2", "traps2", "units2", "heroes2",
                 "units", "siege_machines", "heroes", "spells",
-                "pets", "guardians", "equipment", "squads",
-                "helpers", "units2", "heroes2"
+                "pets", "guardians", "equipment", "squads", "helpers"
             ),
             JSON_EXPLORER_SECTION_ORDER
         )
