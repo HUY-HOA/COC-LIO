@@ -74,9 +74,8 @@ class JsonDataExplorerLogicTest {
             listOf(4),
             filterJsonExplorerItems(items, "all", "all", "", "name").map { it.dataId }
         )
-        assertEquals(
-            listOf(4),
-            filterJsonExplorerItems(items, "all", "idle", "", "name").map { it.dataId }
+        assertTrue(
+            filterJsonExplorerItems(items, "all", "extras", "", "name").isEmpty()
         )
         listOf("running", "upgrading", "gear", "expired").forEach { status ->
             assertTrue(
