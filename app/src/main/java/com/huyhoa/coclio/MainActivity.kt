@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -60,6 +61,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -2489,7 +2492,7 @@ private fun CategoryScreen(
                         }
                         if (tab == "army" && rarityChoices.size > 1) {
                             Text(
-                                "LỌC ĐỘ HIẾM TRANG BỊ",
+                                "PHÂN LOẠI ĐỘ HIẾM",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
@@ -2587,23 +2590,55 @@ private fun CategoryScreen(
                                 ordered.filter { it.timerSeconds != null }.forEach { item ->
                                     UpgradeCard(item, snapshot.timestamp)
                                 }
-                                ordered.filter { it.timerSeconds == null }.chunked(2).forEach { rowItems ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        rowItems.forEach { item ->
-                                            VillageGridItemCard(
-                                                item = item,
-                                                supplemental = supplementalCatalog[item.dataId],
-                                                upgrade = upgradeCatalog[item.dataId],
-                                                modifier = Modifier.weight(1f)
+                                val nonUpgradingItems = ordered.filter { it.timerSeconds == null }
+                                if (tab == "army") {
+                                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                        val tileGap = 5.dp
+                                        val tileColumns = (
+                                            (maxWidth.value + tileGap.value) / (57.dp.value + tileGap.value)
+                                        ).toInt().coerceIn(4, 10)
+                                        nonUpgradingItems.chunked(tileColumns).forEach { rowItems ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(tileGap),
+                                                verticalAlignment = Alignment.Top
                                             ) {
-                                                selectedItem = item
+                                                rowItems.forEach { item ->
+                                                    VillageGridItemCard(
+                                                        item = item,
+                                                        supplemental = supplementalCatalog[item.dataId],
+                                                        upgrade = upgradeCatalog[item.dataId],
+                                                        compact = true,
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        selectedItem = item
+                                                    }
+                                                }
+                                                repeat(tileColumns - rowItems.size) {
+                                                    Spacer(Modifier.weight(1f))
+                                                }
                                             }
                                         }
-                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                } else {
+                                    nonUpgradingItems.chunked(2).forEach { rowItems ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            rowItems.forEach { item ->
+                                                VillageGridItemCard(
+                                                    item = item,
+                                                    supplemental = supplementalCatalog[item.dataId],
+                                                    upgrade = upgradeCatalog[item.dataId],
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    selectedItem = item
+                                                }
+                                            }
+                                            if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                                        }
                                     }
                                 }
                                 if (key == "troops" && showSuperTroops) {
@@ -2946,6 +2981,7 @@ private fun VillageGridItemCard(
     item: VillageItem,
     supplemental: SupplementalCatalogEntry?,
     upgrade: CocUpgradeEntry?,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -2963,6 +2999,118 @@ private fun VillageGridItemCard(
     val heroName = heroId?.let(::equipmentHeroName)
     val cardShape = RoundedCornerShape(13.dp)
     val rarityColor = equipmentRarityColor(rarity)
+
+    if (compact) {
+        val tileShape = RoundedCornerShape(7.dp)
+        val catalogOnly = item.properties["catalogOnly"] == "true"
+        val ownershipUnknown = catalogOnly || (isEquipment && !item.hasConfirmedEquipmentOwnership)
+        val levelLabel = item.level?.toString()
+            ?: if (!catalogOnly && (item.count > 0 || (item.timerSeconds ?: 0L) > 0L)) "?" else null
+        val rarityLabel = when (rarity?.lowercase()) {
+            "common" -> "THƯỜNG"
+            "rare" -> "HIẾM"
+            "epic" -> "SỬ THI"
+            "legendary" -> "HUYỀN THOẠI"
+            else -> null
+        }
+        val accessibilityLabel = buildString {
+            append(itemName)
+            if (rarityLabel != null) append(", độ hiếm $rarityLabel")
+            if (levelLabel != null) append(", cấp $levelLabel")
+            if (ownershipUnknown) append(", chưa xác nhận sở hữu")
+        }
+
+        Column(
+            modifier = modifier.padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(tileShape)
+                    .background(
+                        rarityColor?.copy(alpha = 0.16f)
+                            ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    )
+                    .border(
+                        width = if (rarityColor != null) 2.dp else 1.dp,
+                        color = rarityColor ?: MaterialTheme.colorScheme.outlineVariant,
+                        shape = tileShape
+                    )
+                    .clickable(onClick = onClick)
+                    .semantics { contentDescription = accessibilityLabel },
+                contentAlignment = Alignment.Center
+            ) {
+                if (supplemental?.imageUrl?.isNotBlank() == true) {
+                    AsyncImage(
+                        model = supplemental.imageUrl,
+                        contentDescription = itemName,
+                        modifier = Modifier.fillMaxSize().padding(2.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    CategoryImage(item, 48)
+                }
+
+                if (levelLabel != null) {
+                    Text(
+                        levelLabel,
+                        color = Color.White,
+                        fontSize = 8.sp,
+                        lineHeight = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(2.dp)
+                            .background(Color(0xE6101728), RoundedCornerShape(4.dp))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 3.dp, vertical = 1.dp)
+                    )
+                }
+                if (ownershipUnknown) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                            .size(11.dp)
+                            .background(CocGold, CircleShape)
+                            .border(0.7.dp, Color(0xFF33240A), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "?",
+                            color = Color(0xFF201805),
+                            fontSize = 7.sp,
+                            lineHeight = 7.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+                if (isEquipment && heroId != null) {
+                    val heroImage = CocAssets.heroImageUrl(heroId)
+                    if (heroImage != null) {
+                        AsyncImage(
+                            model = heroImage,
+                            contentDescription = heroName,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(2.dp)
+                                .size(15.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xE6101728))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
+            }
+            if (rarity != null) {
+                ItemRarityBadge(rarity, compact = true)
+            }
+        }
+        return
+    }
 
     Column(
         modifier = modifier
@@ -4105,7 +4253,7 @@ private fun HeroEquipmentCatalogRow(
 }
 
 @Composable
-private fun ItemRarityBadge(rarity: String) {
+private fun ItemRarityBadge(rarity: String, compact: Boolean = false) {
     val normalized = rarity.lowercase()
     val tint = equipmentRarityColor(normalized) ?: MaterialTheme.colorScheme.onSurfaceVariant
     val label = when (normalized) {
@@ -4118,12 +4266,22 @@ private fun ItemRarityBadge(rarity: String) {
     Text(
         label,
         color = tint,
-        fontSize = 9.sp,
+        fontSize = if (compact) 6.sp else 9.sp,
+        lineHeight = if (compact) 7.sp else 11.sp,
         fontWeight = FontWeight.Black,
+        maxLines = 1,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = Modifier
-            .background(tint.copy(alpha = 0.20f), RoundedCornerShape(7.dp))
-            .border(1.4.dp, tint.copy(alpha = 0.92f), RoundedCornerShape(7.dp))
-            .padding(horizontal = 9.dp, vertical = 4.dp)
+            .background(tint.copy(alpha = if (compact) 0.16f else 0.20f), RoundedCornerShape(if (compact) 4.dp else 7.dp))
+            .border(
+                if (compact) 0.8.dp else 1.4.dp,
+                tint.copy(alpha = 0.92f),
+                RoundedCornerShape(if (compact) 4.dp else 7.dp)
+            )
+            .padding(
+                horizontal = if (compact) 2.dp else 9.dp,
+                vertical = if (compact) 1.dp else 4.dp
+            )
     )
 }
 
