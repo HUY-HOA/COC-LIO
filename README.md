@@ -42,7 +42,7 @@ GitHub Actions tạo APK Release có chữ ký khi quy trình build được kí
 - Quy tắc đọc JSON tham khảo hướng dẫn nhập/xuất làng của ClashClock và tài liệu theo dõi nâng cấp cộng đồng.
 - Tên theo ID hiện dùng bảng đối chiếu cộng đồng cho JSON export. ID chưa biết vẫn được giữ lại và hiển thị dưới dạng mã số.
 - Cấp độ, tên và dữ liệu có thể thay đổi khi Supercell cập nhật game; bảng đối chiếu cần được rà soát sau các bản cập nhật.
-- Ảnh công trình theo từng cấp, bẫy, quân đội, anh hùng, thần chú, thú cưng, máy công thành và trang bị được tải từ hai nguồn dữ liệu/CDN cộng đồng `clash-of-clans-data` và `ClashKingAssets`; thông tin giấy phép và nguồn được ghi trong [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Ứng dụng kiểm tra URL ảnh và dùng bộ nhớ đệm Coil để tải mượt hơn; lần đầu cần Internet. Hình ảnh game vẫn thuộc quyền của chủ sở hữu tương ứng và chịu sự điều chỉnh của Supercell Fan Content Policy. Dữ liệu JSON và lịch sử vẫn được lưu trên điện thoại.
+- Dữ liệu game và hình ảnh được đóng gói/đọc từ các nguồn cộng đồng và nguồn đối chiếu được nêu tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Không sử dụng API tra cứu người chơi/bang hội theo ID hoặc tên. Dữ liệu JSON và lịch sử vẫn được lưu trên điện thoại.
 - Viền neon, ánh sáng nền và hiệu ứng chuyển ảnh chỉ áp dụng lên giao diện xung quanh; ảnh game gốc không bị chỉnh màu hay biến đổi.
 - Việc sử dụng hình ảnh Supercell phải tuân thủ Fan Content Policy: không thu phí cho nội dung hoặc tính năng nếu chưa được chấp thuận; chính sách có các ngoại lệ chung cho quảng cáo, quyên góp và huấn luyện theo điều kiện riêng. Không được quảng bá cheat, hack, exploit, automation, bot, mod hoặc công cụ trái phép; phải hiển thị tuyên bố rõ ràng rằng đây là nội dung không chính thức.
 
@@ -51,7 +51,7 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 ## Cài đặt, nhắc nâng cấp và tiện ích
 
 - Có tab **Cài đặt** để chọn hồ sơ Google, quyền thông báo và kiểu nhắc tin nhắn hoặc báo thức.
-- Đăng nhập Google được xác thực bằng tài khoản Google. Hồ sơ tài khoản cần thiết (UID, email, tên/ảnh hồ sơ Google, trạng thái xác minh, metadata đăng nhập và thông tin kỹ thuật cơ bản về thiết bị/kết nối tại thời điểm đồng bộ hồ sơ) được lưu trong Firestore để duy trì tài khoản. Người dùng cần chấp thuận thông tin dữ liệu trước khi sử dụng chức năng trực tuyến. Chỉ chủ sở hữu được liệt kê hồ sơ toàn bộ; mỗi tài khoản thường chỉ đọc hồ sơ của chính UID đó. JSON làng, Player Tag, tên làng và lịch sử nhập được lưu trên thiết bị; phiên bản hiện tại không cung cấp tùy chọn đồng bộ JSON lên máy chủ.
+- Đăng nhập Google được xác thực bằng Cloudflare Worker; hồ sơ tài khoản và phiên được lưu trên Cloudflare D1. Chủ sở hữu có thể xem, khóa/mở khóa hoặc xóa hồ sơ tài khoản. Người dùng phải chấp thuận thông báo dữ liệu trước khi sử dụng chức năng trực tuyến. JSON làng, Player Tag, tên làng và lịch sử nhập chỉ lưu trên thiết bị, không đồng bộ lên đám mây.
 - Nhắc nâng cấp được lập lịch từ timer trong JSON. Android có thể trì hoãn tác vụ do chế độ tiết kiệm pin hoặc chính sách hệ thống.
 - Có tiện ích màn hình chính theo từng hồ sơ và từng làng; bố cục dọc mặc định 2 × 4 ô, danh sách tất cả công trình đang nâng cấp có thể cuộn, mỗi mục có đồng hồ đếm ngược và thanh tiến trình riêng.
 - Trong app, các thẻ công trình có dải LED neon chuyển động quanh viền, có tùy chọn **Ánh sáng lan tỏa**; ảnh công trình giữ nguyên, không phủ hiệu ứng lên artwork. Các thẻ đang nâng có thanh tiến trình cập nhật theo đồng hồ.
@@ -69,12 +69,12 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 
 ## Google và giấy phép
 
-Google Sign-In được dùng để xác thực tài khoản. Hồ sơ Google cơ bản được lưu trong Firestore để duy trì tài khoản và quản lý quyền truy cập. Analytics, Crashlytics, Performance Monitoring, ghi nhận hoạt động/thiết bị và đồng bộ JSON đám mây không được bật trong phiên bản hiện tại. JSON và lịch sử làng chỉ lưu cục bộ. Chủ tài khoản có màn hình quản lý hồ sơ; người dùng thường chỉ xem hồ sơ của chính mình. FCM gửi thông báo từ máy chủ, cấp phép trực tuyến và xuất BigQuery chưa hoàn thiện. Xem [hướng dẫn cấu hình](docs/GOOGLE_SIGN_IN_SETUP.md).
+Google Sign-In được dùng để xác thực tài khoản; Cloudflare Worker kiểm tra token Google và Cloudflare D1 lưu hồ sơ, quyền OWNER/CUSTOMER, trạng thái truy cập và phiên. Firebase SDK không còn là phụ thuộc của APK. JSON và lịch sử làng chỉ lưu cục bộ. Một số workflow và tệp migration Firebase còn được giữ riêng để nhập dữ liệu cũ; không tham gia chạy ứng dụng.
 
 ## Dữ liệu tài khoản và quyền riêng tư
 
 - Trước khi đăng nhập, người dùng xác nhận một lần rằng đã đọc và đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư.
-- Hồ sơ cần thiết gồm UID, email, tên/ảnh hồ sơ Google, trạng thái xác minh email, nhà cung cấp đăng nhập và metadata tài khoản (số lần đăng nhập, thời điểm tạo/cập nhật/đăng nhập gần nhất) được lưu trong Firestore.
-- JSON làng, Player Tag, tên làng và tiến trình được xử lý, lưu cục bộ; phiên bản hiện tại không tải JSON lên Cloud Firestore.
-- Analytics, Crashlytics, Performance Monitoring và ghi nhận hoạt động/thiết bị không được bật. Ứng dụng không đọc hoặc lưu IP, IMEI, số sê-ri, MAC, Android ID, vị trí GPS, SMS, danh bạ hoặc lịch sử cuộc gọi trong hồ sơ tài khoản.
-- Chế độ Firebase Spark không cần thẻ thanh toán, nhưng Firestore có hạn mức miễn phí. Xem [docs/FIREBASE_SPARK_MODE.md](docs/FIREBASE_SPARK_MODE.md) để biết cách thu thập, lưu trữ và giới hạn.
+- Hồ sơ Cloudflare D1 gồm mã tài khoản Google, email xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, thời điểm/số lần đăng nhập và thông tin phiên cần thiết.
+- Thông tin thiết bị được giới hạn ở hãng/model và phiên bản Android/ứng dụng. Không lưu IP, GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, độ phân giải, danh bạ, SMS hoặc lịch sử cuộc gọi.
+- JSON làng, Player Tag, tên làng và lịch sử được xử lý, lưu cục bộ; không tải JSON lên Cloudflare.
+- Người dùng xác nhận một lần trước khi đăng nhập; phiên bản đồng ý được ghi vào hồ sơ máy chủ.
