@@ -746,10 +746,10 @@ private fun CocLioApp(
     }
     var current by remember { mutableStateOf(initialHistory.firstOrNull()) }
     var selectedTab by remember { mutableStateOf(2) }
-    var jsonSection by rememberSaveable { mutableStateOf(0) }
     val navigationItems = listOf(
-        AppNavigationItem("village", "Làng", 2),
-        AppNavigationItem("json-data", "Dữ liệu JSON", 5),
+        AppNavigationItem("overview", "Tổng quan", 2),
+        AppNavigationItem("upgrades", "Nâng cấp", 3),
+        AppNavigationItem("json-data", "JSON", 5),
         AppNavigationItem("settings", "Cài đặt", 4)
     )
     LaunchedEffect(navigationItems, selectedTab) {
@@ -1221,7 +1221,6 @@ private fun CocLioApp(
         activeProfile = googleAccount.email
         interactiveGoogleSignIn = false
         selectedTab = 2
-        jsonSection = 0
         googleAuthError = null
         snackbar.showAppSnackbar(context, "Đăng nhập Google thành công.")
     }
@@ -1235,7 +1234,6 @@ private fun CocLioApp(
             interactiveGoogleSignIn = false
             activeProfile = "local"
             selectedTab = 2
-            jsonSection = 0
             snackbar.showAppSnackbar(context, message)
         }
     }
@@ -1298,10 +1296,12 @@ private fun CocLioApp(
                         maxLines = 1
                     )
                 }
-                NeonButton(
-                    text = if (isGoogleSignedIn) "＋ NHẬP JSON" else "ĐĂNG NHẬP",
-                    onClick = { requestImportJson() }
-                )
+                if (selectedTab == 5) {
+                    NeonButton(
+                        text = "＋ NHẬP JSON",
+                        onClick = { requestImportJson() }
+                    )
+                }
             }
             }
         },
@@ -1315,7 +1315,8 @@ private fun CocLioApp(
                 val navItems = navigationItems
                 navItems.forEach { item ->
                     val navigationIcon = when (item.id) {
-                        "village" -> Icons.Outlined.Home
+                        "overview" -> Icons.Outlined.Home
+                        "upgrades" -> Icons.Outlined.AccountBalanceWallet
                         "json-data" -> Icons.Outlined.Code
                         else -> Icons.Outlined.Settings
                     }
@@ -1407,25 +1408,16 @@ private fun CocLioApp(
                 ) {
                     Crossfade(targetState = selectedTab, label = "navigation-transition") { page ->
                 when (page) {
-                    2 -> Column(Modifier.fillMaxSize()) {
-                        JsonSectionTabs(selected = jsonSection, onSelected = { jsonSection = it })
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            when (jsonSection) {
-                                0 -> current?.let { OverviewScreen(snapshot = it) } ?: EmptyWelcome(
-                                    onImport = { requestImportJson() },
-                                    onOpenGame = { openClashOfClans(context) }
-                                )
-                                else -> current?.let {
-                                    BuildingsAndArmyScreen(
-                                        snapshot = it
-                                    )
-                                } ?: EmptyWelcome(
-                                    onImport = { requestImportJson() },
-                                    onOpenGame = { openClashOfClans(context) }
-                                )
-                            }
-                        }
-                    }
+                    2 -> current?.let { OverviewScreen(snapshot = it) } ?: EmptyWelcome(
+                        onImport = { requestImportJson() },
+                        onOpenGame = { openClashOfClans(context) }
+                    )
+                    3 -> current?.let {
+                        BuildingsAndArmyScreen(snapshot = it)
+                    } ?: EmptyWelcome(
+                        onImport = { requestImportJson() },
+                        onOpenGame = { openClashOfClans(context) }
+                    )
                     5 -> HistoryScreen(
                         history = history,
                         deletedVillages = deletedVillages,
@@ -1435,7 +1427,6 @@ private fun CocLioApp(
                         onSelect = {
                             current = it
                             selectedTab = 2
-                            jsonSection = 0
                         },
                         onTogglePin = { tag ->
                             VillageStore.setPinned(context, tag, tag !in pinnedTags, activeProfile)
@@ -1744,52 +1735,6 @@ private fun GoogleLoginStartScreen(
                     showLed = !isBusy
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun JsonSectionTabs(
-    selected: Int,
-    onSelected: (Int) -> Unit
-) {
-    val labels = listOf("TỔNG QUAN", "THÔNG TIN")
-    val icons = listOf(
-        Icons.Outlined.Home,
-        Icons.Outlined.AccountBalanceWallet
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        labels.forEachIndexed { index, label ->
-            FilterChip(
-                selected = selected == index,
-                onClick = { onSelected(index) },
-                label = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = icons[index],
-                            contentDescription = label,
-                            tint = if (selected == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        MaterialText(
-                            label,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                    }
-                }
-            )
         }
     }
 }
