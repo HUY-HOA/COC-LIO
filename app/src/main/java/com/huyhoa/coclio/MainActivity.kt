@@ -2544,14 +2544,14 @@ private fun CategoryScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = if (tab == "army") 140.dp else 100.dp),
+            columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (baseItems.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "category_filters", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -2608,7 +2608,7 @@ private fun CategoryScreen(
             }
 
             if (baseItems.isEmpty() || (filtered.isEmpty() && !showAnnouncedBlizzardAxe)) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "category_empty_state", span = { GridItemSpan(maxLineSpan) }) {
                     InfoCard("Chưa có dữ liệu", "JSON không có mục thuộc nhóm này.")
                 }
             } else {
@@ -2616,13 +2616,54 @@ private fun CategoryScreen(
                     if (showAnnouncedBlizzardAxe) putIfAbsent("equipment", emptyList())
                 }
                 grouped.forEach { (key, rows) ->
+                    val ordered = rows.filter { it.timerSeconds == null }.sortedWith(
+                        compareBy<VillageItem> { it.count <= 0 }
+                            .thenBy { it.level ?: Int.MAX_VALUE }
+                            .thenBy { it.name.lowercase() }
+                    ) + rows.filter { it.timerSeconds != null }
+                        .sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
+
+                    val sectionCount = when {
+                        tab != "army" -> rows.sumOf { it.count }.toString()
+                        key == "squads" -> {
+                            val confirmedRows = rows.filter { it.properties["catalogOnly"] != "true" }
+                            val confirmedOwned = confirmedRows.count {
+                                it.count > 0 || (it.timerSeconds ?: 0L) > 0L
+                            }
+                            val confirmedMissing = confirmedRows.size - confirmedOwned
+                            val unknown = rows.size - confirmedRows.size
+                            "\${rows.size} ĐỘI HÌNH • ĐÃ CÓ $confirmedOwned • CHƯA CÓ $confirmedMissing • CHƯA XÁC NHẬN $unknown"
+                        }
+                        else -> {
+                            val ownedCount = if (key == "equipment") {
+                                rows.count { it.hasConfirmedEquipmentOwnership }
+                            } else {
+                                rows.count {
+                                    it.properties["catalogOnly"] != "true" &&
+                                        (it.count > 0 || (it.timerSeconds ?: 0L) > 0L)
+                                }
+                            }
+                            val unknownCount = if (key == "equipment") {
+                                rows.size - ownedCount
+                            } else {
+                                rows.count { it.properties["catalogOnly"] == "true" }
+                            }
+                            val countText = if (key == "equipment") {
+                                "$ownedCount/\${rows.size} ĐÃ XÁC NHẬN • $unknownCount CHƯA XÁC NHẬN"
+                            } else if (unknownCount > 0) {
+                                "$ownedCount/\${rows.size} • $unknownCount CHƯA XÁC NHẬN"
+                            } else {
+                                "$ownedCount/\${rows.size}"
+                            }
+                            if (key == "equipment" && showAnnouncedBlizzardAxe) {
+                                "$countText • +1 SẮP RA MẮT"
+                            } else {
+                                countText
+                            }
+                        }
+                    }
+
                     item(key = "led_group_$key", span = { GridItemSpan(maxLineSpan) }) {
-                        val ordered = rows.filter { it.timerSeconds == null }.sortedWith(
-                            compareBy<VillageItem> { it.count <= 0 }
-                                .thenBy { it.level ?: Int.MAX_VALUE }
-                                .thenBy { it.name.lowercase() }
-                        ) + rows.filter { it.timerSeconds != null }
-                            .sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -2632,81 +2673,50 @@ private fun CategoryScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
-                                val sectionCount = when {
-                                    tab != "army" -> rows.sumOf { it.count }.toString()
-                                    key == "squads" -> {
-                                        val confirmedRows = rows.filter { it.properties["catalogOnly"] != "true" }
-                                        val confirmedOwned = confirmedRows.count {
-                                            it.count > 0 || (it.timerSeconds ?: 0L) > 0L
-                                        }
-                                        val confirmedMissing = confirmedRows.size - confirmedOwned
-                                        val unknown = rows.size - confirmedRows.size
-                                        "${rows.size} ĐỘI HÌNH • ĐÃ CÓ $confirmedOwned • CHƯA CÓ $confirmedMissing • CHƯA XÁC NHẬN $unknown"
-                                    }
-                                    else -> {
-                                        val ownedCount = if (key == "equipment") {
-                                            rows.count { it.hasConfirmedEquipmentOwnership }
-                                        } else {
-                                            rows.count {
-                                                it.properties["catalogOnly"] != "true" &&
-                                                    (it.count > 0 || (it.timerSeconds ?: 0L) > 0L)
-                                            }
-                                        }
-                                        val unknownCount = if (key == "equipment") {
-                                            rows.size - ownedCount
-                                        } else {
-                                            rows.count { it.properties["catalogOnly"] == "true" }
-                                        }
-                                        val countText = if (key == "equipment") {
-                                            "$ownedCount/${rows.size} ĐÃ XÁC NHẬN • $unknownCount CHƯA XÁC NHẬN"
-                                        } else if (unknownCount > 0) {
-                                            "$ownedCount/${rows.size} • $unknownCount CHƯA XÁC NHẬN"
-                                        } else {
-                                            "$ownedCount/${rows.size}"
-                                        }
-                                        if (key == "equipment" && showAnnouncedBlizzardAxe) {
-                                            "$countText • +1 SẮP RA MẮT"
-                                        } else {
-                                            countText
-                                        }
-                                    }
-                                }
                                 GameCategorySectionTitle(key, groupTitle(key, rows), sectionCount)
-                                ordered.filter { it.timerSeconds != null }.forEach { item ->
-                                    UpgradeCard(item, snapshot.timestamp)
-                                }
-                                ordered.filter { it.timerSeconds == null }.chunked(2).forEach { rowItems ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        rowItems.forEach { item ->
-                                            VillageGridItemCard(
-                                                item = item,
-                                                supplemental = supplementalCatalog[item.dataId],
-                                                upgrade = upgradeCatalog[item.dataId],
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                selectedItem = item
-                                            }
-                                        }
-                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                                if (key == "troops" && showSuperTroops) {
-                                    SuperTroopsRoster(baseItems, upgradeCatalog)
-                                }
-                                if (key == "equipment") {
-                                    if (showAnnouncedBlizzardAxe) {
-                                        AnnouncedBlizzardAxeCard()
-                                    }
-                                    VillageItemDetailField("LƯU Ý VỀ CHI PHÍ EPIC", EQUIPMENT_COST_DATA_NOTICE)
-                                }
                             }
+                        }
+                    }
+
+                    val runningItems = ordered.filter { it.timerSeconds != null }
+                    gridItems(
+                        runningItems,
+                        key = { "upgrade_\${key}_\${it.identity}_\${it.timerSeconds}" },
+                        span = { GridItemSpan(maxLineSpan) }
+                    ) { item ->
+                        UpgradeCard(item, snapshot.timestamp)
+                    }
+
+                    val catalogueItems = ordered.filter { it.timerSeconds == null }
+                    gridItems(
+                        catalogueItems,
+                        key = { "catalog_\${key}_\${it.identity}_\${it.dataId}" }
+                    ) { item ->
+                        VillageGridItemCard(
+                            item = item,
+                            supplemental = supplementalCatalog[item.dataId],
+                            upgrade = upgradeCatalog[item.dataId],
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            selectedItem = item
+                        }
+                    }
+
+                    if (key == "troops" && showSuperTroops) {
+                        item(key = "super_troops_roster", span = { GridItemSpan(maxLineSpan) }) {
+                            SuperTroopsRoster(baseItems, upgradeCatalog)
+                        }
+                    }
+                    if (key == "equipment") {
+                        if (showAnnouncedBlizzardAxe) {
+                            item(key = "announced_blizzard_axe", span = { GridItemSpan(maxLineSpan) }) {
+                                AnnouncedBlizzardAxeCard()
+                            }
+                        }
+                        item(key = "equipment_cost_notice", span = { GridItemSpan(maxLineSpan) }) {
+                            VillageItemDetailField("LƯU Ý VỀ CHI PHÍ EPIC", EQUIPMENT_COST_DATA_NOTICE)
                         }
                     }
                 }
