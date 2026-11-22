@@ -435,9 +435,7 @@ private suspend fun syncFirebaseUserProfile(
             "screenWidthPx", "screenHeightPx", "densityDpi", "networkType",
             "networkStatus", "networkValidated", "androidVersion", "sdkInt",
             "appVersionName", "appVersionCode", "lastIp", "lastIpCapturedAt",
-            "firstOpenedAt", "lastOpenedAt", "appOpenCount", "lastActiveAt",
-            "lastBackgroundAt", "sessionStartedAt", "activityUpdatedAt",
-            "lastActivityEvent", "lastSessionDurationSeconds", "totalForegroundSeconds",
+            
             "requiredAccountDataConsentVersion", "requiredAccountDataConsentAt",
             "activityDataConsentVersion", "dataSharingConsent", "analyticsConsent",
             "diagnosticsConsent", "villageDataConsent", "activityConsentAt",
@@ -448,6 +446,8 @@ private suspend fun syncFirebaseUserProfile(
     }
     if (!existing.exists()) {
         profile["createdAt"] = FieldValue.serverTimestamp()
+        profile["firstOpenedAt"] = FieldValue.serverTimestamp()
+        profile["appOpenCount"] = 0L
         profile["signInCount"] = 1L
         profile["lastSignInAt"] = FieldValue.serverTimestamp()
     } else if (countAsSignIn) {
@@ -535,9 +535,7 @@ object FirebaseAccountAdministration {
             "screenWidthPx", "screenHeightPx", "densityDpi", "networkType",
             "networkStatus", "networkValidated", "androidVersion", "sdkInt",
             "appVersionName", "appVersionCode", "lastIp", "lastIpCapturedAt",
-            "firstOpenedAt", "lastOpenedAt", "appOpenCount", "lastActiveAt",
-            "lastBackgroundAt", "sessionStartedAt", "activityUpdatedAt",
-            "lastActivityEvent", "lastSessionDurationSeconds", "totalForegroundSeconds",
+            
             "requiredAccountDataConsentVersion", "requiredAccountDataConsentAt",
             "activityDataConsentVersion", "dataSharingConsent", "analyticsConsent",
             "diagnosticsConsent", "villageDataConsent", "activityConsentAt",
@@ -545,12 +543,16 @@ object FirebaseAccountAdministration {
             "lastVillageTownHallLevel", "lastVillageBuilderHallLevel",
             "villageImportCount", "lastVillageSyncedAt", "lastVillageRawJsonBytes"
         )
-        val obsoleteValues = obsoleteFields
+        val updates = obsoleteFields
             .filter(profile::contains)
             .associateWith { FieldValue.delete() }
-        if (obsoleteValues.isNotEmpty()) {
-            reference.update(obsoleteValues).awaitFirebaseResult()
+            .toMutableMap<String, Any>()
+        if (!profile.contains("firstOpenedAt")) {
+            profile.getTimestamp("createdAt")?.let { updates["firstOpenedAt"] = it }
         }
+        updates["lastOpenedAt"] = FieldValue.serverTimestamp()
+        updates["appOpenCount"] = (profile.getLong("appOpenCount") ?: 0L) + 1L
+        reference.set(updates, SetOptions.merge()).awaitFirebaseResult()
         return true
     }
 
@@ -592,6 +594,16 @@ object FirebaseAccountAdministration {
                 lastSignInAt = document.getTimestamp("lastSignInAt")?.toDate()?.time ?: 0L,
                 updatedAt = document.getTimestamp("updatedAt")?.toDate()?.time ?: 0L,
                 isAdmin = isOwner(document.getString("uid") ?: document.id),
+                isOnline = document.getString("lastActivityEvent") == "FOREGROUND" &&
+                    (document.getTimestamp("lastActiveAt")?.toDate()?.time ?: 0L) >=
+                    System.currentTimeMillis() - 7 * 60_000L,
+                lastActiveAt = document.getTimestamp("lastActiveAt")?.toDate()?.time ?: 0L,
+                firstOpenedAt = document.getTimestamp("firstOpenedAt")?.toDate()?.time ?: 0L,
+                lastOpenedAt = document.getTimestamp("lastOpenedAt")?.toDate()?.time ?: 0L,
+                lastBackgroundAt = document.getTimestamp("lastBackgroundAt")?.toDate()?.time ?: 0L,
+                activityUpdatedAt = document.getTimestamp("activityUpdatedAt")?.toDate()?.time ?: 0L,
+                lastActivityEvent = document.getString("lastActivityEvent").orEmpty(),
+                appOpenCount = document.getLong("appOpenCount") ?: 0L,
                 accountDisabled = document.getBoolean("accountDisabled") ?: false
             )
         }.toMutableList()
@@ -710,14 +722,71 @@ object AccountActivityTracker {
     @Volatile var lastWriteError: String? = null
         private set
 
-    @Suppress("UNUSED_PARAMETER")
-    fun start(context: Context) = Unit
+    private const val HEARTBEAT_INTERVAL_MS = 180_000L
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Any()
+    @Volatile private var activeUid: String? = null
+    private var heartbeatJob: Job? = null
 
-    @Suppress("UNUSED_PARAMETER")
-    fun stop(context: Context) = Unit
+    fun start(context: Context) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        synchronized(lock) {
+            if (activeUid == uid && heartbeatJob?.isActive == true) return
+            heartbeatJob?.cancel()
+            activeUid = uid
+            heartbeatJob = scope.launch {
+                while (isActive && activeUid == uid) {
+                    runCatching { writePresence(uid, foreground = true) }
+                        .onFailure { lastWriteError = it.message ?: "Không thể cập nhật trạng thái tài khoản." }
+                    delay(HEARTBEAT_INTERVAL_MS)
+                }
+            }
+        }
+    }
 
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun stopAndWait(context: Context) = Unit
+    fun stop(context: Context) {
+        scope.launch { stopAndWait(context) }
+    }
+
+    suspend fun stopAndWait(context: Context) {
+        val uid: String?
+        val job: Job?
+        synchronized(lock) {
+            uid = activeUid ?: FirebaseAuth.getInstance().currentUser?.uid
+            job = heartbeatJob
+            heartbeatJob = null
+            activeUid = null
+        }
+        job?.cancel()
+        job?.join()
+        if (uid != null) {
+            runCatching { writePresence(uid, foreground = false) }
+                .onFailure { lastWriteError = it.message ?: "Không thể cập nhật trạng thái tài khoản." }
+        }
+    }
+
+    private suspend fun writePresence(uid: String, foreground: Boolean) {
+        val fields: Map<String, Any> = if (foreground) {
+            mapOf(
+                "lastActiveAt" to FieldValue.serverTimestamp(),
+                "lastActivityEvent" to "FOREGROUND",
+                "activityUpdatedAt" to FieldValue.serverTimestamp()
+            )
+        } else {
+            mapOf(
+                "lastBackgroundAt" to FieldValue.serverTimestamp(),
+                "lastActivityEvent" to "BACKGROUND",
+                "activityUpdatedAt" to FieldValue.serverTimestamp()
+            )
+        }
+        FirebaseFirestore.getInstance()
+            .collection("users")
+            .document(uid)
+            .set(fields, SetOptions.merge())
+            .awaitFirebaseResult()
+        lastSuccessfulWriteAt = System.currentTimeMillis()
+        lastWriteError = null
+    }
 }
 object FirebaseVillageDataSync {
     @Suppress("UNUSED_PARAMETER")
@@ -1894,20 +1963,22 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             Text(
                                 when {
                                     account.accountDisabled -> "● ĐÃ VÔ HIỆU HÓA"
-                                    account.signInCount > 0L -> "● ĐÃ ĐĂNG NHẬP GOOGLE"
-                                    else -> "● CHƯA GHI NHẬN ĐĂNG NHẬP"
+                                    account.isOnline -> "● ĐANG TRỰC TUYẾN"
+                                    account.appOpenCount > 0L -> "● ĐÃ TỪNG MỞ ỨNG DỤNG"
+                                    else -> "● CHƯA TỪNG MỞ ỨNG DỤNG"
                                 },
                                 color = when {
                                     account.accountDisabled -> Color(0xFFFF5D91)
-                                    account.signInCount > 0L -> Color(0xFF35D6A3)
+                                    account.isOnline -> Color(0xFF35D6A3)
+                                    account.appOpenCount > 0L -> MaterialTheme.colorScheme.primary
                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                if (account.signInCount > 0L) "Đăng nhập ${account.signInCount} lần · ${formatAdminAccountTime(account.lastSignInAt)}"
-                                else "Lần đăng nhập gần nhất · ${formatAdminAccountTime(account.lastSignInAt)}",
+                                if (account.appOpenCount > 0L) "Mở ứng dụng ${account.appOpenCount} lần · ${formatAdminAccountTime(account.lastOpenedAt)}"
+                                else "Chưa ghi nhận lần mở ứng dụng",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 8.sp
                             )
@@ -1957,14 +2028,17 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             ProfileDataRow("Loại tài khoản", if (account.isAdmin) "QUẢN LÝ / CHỦ SỞ HỮU" else "Người dùng")
                             ProfileDataRow("Trạng thái truy cập", if (account.accountDisabled) "ĐÃ VÔ HIỆU HÓA" else "ĐANG HOẠT ĐỘNG")
-                            ProfileDataRow("Tên người dùng đặt", account.preferredName)
-                            ProfileDataRow("Tên Google", account.displayName)
+                            ProfileDataRow("Tên hiển thị COC-LIO", account.preferredName)
                             ProfileDataRow("Email xác minh", if (account.emailVerified) "Đã xác minh" else "Chưa xác minh")
-                            ProfileDataRow("Nhà cung cấp", account.providerId)
-                            ProfileDataRow(
-                                "Số lần đăng nhập Google",
-                                if (account.signInCount > 0L) account.signInCount.toString() else "Chưa có số liệu thống kê"
-                            )
+                            ProfileDataRow("Trạng thái trực tuyến", when {
+                                account.isOnline -> "ĐANG TRỰC TUYẾN"
+                                account.lastActiveAt > 0L || account.lastBackgroundAt > 0L -> "NGOẠI TUYẾN"
+                                else -> "CHƯA CÓ DỮ LIỆU"
+                            })
+                            ProfileDataRow("Số lần mở ứng dụng", account.appOpenCount.toString())
+                            ProfileDataRow("Mở lần đầu", formatAdminAccountTime(account.firstOpenedAt))
+                            ProfileDataRow("Mở gần nhất", formatAdminAccountTime(account.lastOpenedAt))
+                            ProfileDataRow("Hoạt động gần nhất", formatAdminAccountTime(account.lastActiveAt))
                             ProfileDataRow("Đăng nhập gần nhất", formatAdminAccountTime(account.lastSignInAt))
                             ProfileDataRow("Tạo hồ sơ", formatAdminAccountTime(account.createdAt))
                             ProfileDataRow("Cập nhật hồ sơ", formatAdminAccountTime(account.updatedAt))
