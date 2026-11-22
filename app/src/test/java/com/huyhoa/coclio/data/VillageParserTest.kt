@@ -195,6 +195,106 @@ class VillageParserTest {
     }
 
     @Test
+    fun activeBuildingUpgradeListOnlyContainsBuildingAndTrapTimersInBothBases() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#BUILDING_ONLY","timestamp":1794320000,
+                "buildings":[
+                    {"data":1000008,"lvl":5,"timer":7200},
+                    {"data":1000009,"lvl":8,"gear_up":1,"timer":3600}
+                ],
+                "traps":[{"data":12000005,"lvl":4,"timer":5400}],
+                "units":[{"data":4000000,"lvl":6,"timer":3000}],
+                "heroes":[{"data":28000000,"lvl":50,"timer":2400}],
+                "buildings2":[{"data":1000041,"lvl":7,"timer":1800}],
+                "traps2":[{"data":12000008,"lvl":3,"timer":1200}]
+            }"""
+        )
+
+        val active = snapshot.activeBuildingUpgradesAt(1794320000L)
+
+        assertEquals(
+            listOf("traps2", "buildings2", "buildings", "traps", "buildings"),
+            active.map { it.sectionKey }
+        )
+        assertTrue(active.all { it.isTimerActive(snapshot.timestamp, 1794320000L) })
+        assertTrue(active.none { it.sectionKey == "units" || it.sectionKey == "heroes" })
+    }
+
+    @Test
+    fun reportsResearchAndPetTimersSeparatelyFromBuildingUpgrades() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#RESEARCH_AND_PETS","timestamp":1794320000,
+                "buildings":[
+                    {"data":1000001,"lvl":19},
+                    {"data":1000007,"lvl":17},
+                    {"data":1000015,"lvl":5,"cnt":5},
+                    {"data":1000008,"lvl":14,"timer":7200}
+                ],
+                "units":[{"data":4000000,"lvl":12,"timer":5400}],
+                "spells":[{"data":26000000,"lvl":8,"timer":3600}],
+                "pets":[{"data":73000000,"lvl":5,"timer":2400}],
+                "heroes":[{"data":28000000,"lvl":100,"timer":1800}],
+                "buildings2":[
+                    {"data":1000034,"lvl":10},
+                    {"data":1000046,"lvl":9}
+                ],
+                "units2":[{"data":4000000,"lvl":6,"timer":1200}]
+            }"""
+        )
+
+        assertEquals(2, snapshot.homeLaboratoryResearchAt(1794320100L).size)
+        assertEquals(1, snapshot.starLaboratoryResearchAt(1794320100L).size)
+        assertEquals("pets", snapshot.activePetUpgradesAt(1794320100L).single().sectionKey)
+        assertEquals(
+            setOf("buildings", "units", "spells", "pets", "heroes", "units2"),
+            snapshot.activeUpgradesAt(1794320100L).map { it.sectionKey }.toSet()
+        )
+        assertEquals(3, snapshot.homeBuildersBusyAt(1794320100L))
+    }
+
+    @Test
+    fun tracksEveryUpgradeCategoryAndGearUpTimer() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#ALL_UPGRADES","timestamp":1794320000,
+                "buildings":[
+                    {"data":1000007,"lvl":17},
+                    {"data":1000008,"lvl":14,"timer":7000},
+                    {"data":1000019,"lvl":13,"timer":6000,"gear_up":1}
+                ],
+                "traps":[{"data":12000000,"lvl":9,"timer":5900}],
+                "units":[{"data":4000000,"lvl":12,"timer":5800}],
+                "siege_machines":[{"data":4000087,"lvl":5,"timer":5700}],
+                "heroes":[{"data":28000000,"lvl":100,"timer":5600}],
+                "spells":[{"data":26000000,"lvl":8,"timer":5500}],
+                "pets":[{"data":73000000,"lvl":5,"timer":5400}],
+                "guardians":[{"data":107000000,"lvl":2,"timer":5300}],
+                "equipment":[{"data":90000000,"lvl":18,"timer":5200}],
+                "squads":[{"data":4000195,"lvl":2,"timer":5100}],
+                "buildings2":[
+                    {"data":1000046,"lvl":9},
+                    {"data":1000034,"lvl":10}
+                ],
+                "traps2":[{"data":12000010,"lvl":5,"timer":5000}],
+                "units2":[{"data":4000031,"lvl":20,"timer":4900}],
+                "heroes2":[{"data":28000003,"lvl":40,"timer":4800}]
+            }"""
+        )
+
+        val active = snapshot.activeUpgradesAt(1794320100L)
+        assertEquals(
+            setOf(
+                "buildings", "traps", "units", "siege_machines", "heroes",
+                "spells", "pets", "guardians", "equipment", "squads",
+                "traps2", "units2", "heroes2"
+            ),
+            active.map { it.sectionKey }.toSet()
+        )
+        assertEquals(true, active.single { it.gearUp }.gearUp)
+        assertEquals("Phòng thí nghiệm", CocNames.name(1000007, "buildings"))
+        assertEquals("Phòng thí nghiệm sao", CocNames.name(1000046, "buildings2"))
+    }
+
+    @Test
     fun upgradeProgressMovesFromZeroToOneHundredAsCountdownExpires() {
         val snapshot = VillageParser.parse(
             """{"tag":"#PROGRESS","timestamp":1794320000,"buildings":[

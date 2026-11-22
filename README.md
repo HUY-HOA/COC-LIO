@@ -6,7 +6,7 @@ AILIO là thương hiệu phát triển dự án Android COC-LIO, ứng dụng t
 
 - Không đăng nhập Supercell ID, không yêu cầu API key.
 - Phân tích JSON, lưu lịch sử nhập và theo dõi tiến trình cơ bản được thực hiện cục bộ trên điện thoại.
-- Đăng nhập Google và hồ sơ tài khoản cần Internet; JSON làng và lịch sử nhập được xử lý, lưu cục bộ trên điện thoại. Phiên bản hiện tại không đồng bộ JSON lên đám mây.
+- Đăng nhập Google và hồ sơ tài khoản cần Internet; hồ sơ xác thực và thông tin kỹ thuật tối thiểu được đồng bộ lên Firestore để duy trì tài khoản. JSON làng và lịch sử nhập được xử lý, lưu cục bộ trên điện thoại; không đồng bộ JSON lên đám mây.
 - Không cần kết nối mạng để phân tích JSON đã có và xem dữ liệu đã lưu cục bộ; những nội dung cần tải từ Internet có thể chưa hiển thị khi ngoại tuyến.
 - Mỗi lần nhập là một ảnh chụp dữ liệu tại thời điểm game xuất JSON.
 - Lần nhập đầu tạo mốc ban đầu; lần nhập kế tiếp cùng Player Tag được so sánh để tìm thay đổi.
@@ -42,7 +42,8 @@ GitHub Actions tạo APK Release có chữ ký khi quy trình build được kí
 - Quy tắc đọc JSON tham khảo hướng dẫn nhập/xuất làng của ClashClock và tài liệu theo dõi nâng cấp cộng đồng.
 - Tên theo ID hiện dùng bảng đối chiếu cộng đồng cho JSON export. ID chưa biết vẫn được giữ lại và hiển thị dưới dạng mã số.
 - Cấp độ, tên và dữ liệu có thể thay đổi khi Supercell cập nhật game; bảng đối chiếu cần được rà soát sau các bản cập nhật.
-- Ảnh công trình theo từng cấp, bẫy, quân đội, anh hùng, thần chú, thú cưng, máy công thành và trang bị được tải từ hai nguồn dữ liệu/CDN cộng đồng `clash-of-clans-data` và `ClashKingAssets`; thông tin giấy phép và nguồn được ghi trong [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Ứng dụng kiểm tra URL ảnh và dùng bộ nhớ đệm Coil để tải mượt hơn; lần đầu cần Internet. Hình ảnh game vẫn thuộc quyền của chủ sở hữu tương ứng và chịu sự điều chỉnh của Supercell Fan Content Policy. Dữ liệu JSON và lịch sử vẫn được lưu trên điện thoại.
+- Với mọi nội dung game có icon/hình ảnh gốc do Supercell cung cấp, COC-LIO ưu tiên dùng đúng artwork gốc, khớp vật thể/cấp độ/biến thể và giữ nguyên hình ảnh; không tự vẽ, tạo ảnh AI hoặc thay bằng icon chung/fan-made. Nếu chưa xác minh được ảnh gốc phù hợp thì dùng placeholder trung tính hoặc không hiển thị ảnh. Quy tắc chi tiết nằm trong [docs/IMAGE_ASSET_LOADING.md](docs/IMAGE_ASSET_LOADING.md).
+- Ảnh game hiện được tải qua kho ảnh cộng đồng `clash-of-clans-data` và lưu bộ nhớ đệm trên thiết bị. Đây là nơi lưu trữ/mirror cộng đồng, không phải dịch vụ CDN chính thức do Supercell vận hành; từng ảnh phải được xác minh là artwork gốc, không chỉnh sửa. Ứng dụng không kết nối dịch vụ tra cứu người chơi/hội bên thứ ba; JSON làng và lịch sử vẫn được lưu cục bộ. Nguồn dữ liệu tĩnh kế thừa và giấy phép tương ứng được ghi trong [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Hình ảnh game vẫn thuộc quyền của chủ sở hữu tương ứng và chịu sự điều chỉnh của Supercell Fan Content Policy.
 - Viền neon, ánh sáng nền và hiệu ứng chuyển ảnh chỉ áp dụng lên giao diện xung quanh; ảnh game gốc không bị chỉnh màu hay biến đổi.
 - Việc sử dụng hình ảnh Supercell phải tuân thủ Fan Content Policy: không thu phí cho nội dung hoặc tính năng nếu chưa được chấp thuận; chính sách có các ngoại lệ chung cho quảng cáo, quyên góp và huấn luyện theo điều kiện riêng. Không được quảng bá cheat, hack, exploit, automation, bot, mod hoặc công cụ trái phép; phải hiển thị tuyên bố rõ ràng rằng đây là nội dung không chính thức.
 
@@ -73,7 +74,7 @@ Google Sign-In được dùng để xác thực tài khoản. Hồ sơ Google c�
 
 ## Dữ liệu tài khoản và quyền riêng tư
 
-- Trước khi đăng nhập, người dùng xác nhận một lần rằng đã đọc và đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư.
+- Màn hình đăng nhập không chặn người dùng bằng checkbox hoặc hộp thoại xác nhận dữ liệu; Điều khoản sử dụng và Chính sách quyền riêng tư được đặt thành liên kết để người dùng chủ động mở xem.
 - Hồ sơ cần thiết gồm UID, email, tên/ảnh hồ sơ Google, trạng thái xác minh email, nhà cung cấp đăng nhập và metadata tài khoản (số lần đăng nhập, thời điểm tạo/cập nhật/đăng nhập gần nhất) được lưu trong Firestore.
 - JSON làng, Player Tag, tên làng và tiến trình được xử lý, lưu cục bộ; phiên bản hiện tại không tải JSON lên Cloud Firestore.
 - Analytics, Crashlytics, Performance Monitoring và ghi nhận hoạt động/thiết bị không được bật. Ứng dụng không đọc hoặc lưu IP, IMEI, số sê-ri, MAC, Android ID, vị trí GPS, SMS, danh bạ hoặc lịch sử cuộc gọi trong hồ sơ tài khoản.

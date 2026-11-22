@@ -705,19 +705,6 @@ data class AccountPrivacyChoice(
 )
 
 object AccountPrivacyConsent {
-    const val CURRENT_VERSION = 8L
-    const val REQUIRED_ACCOUNT_DATA_VERSION = 2L
-
-    suspend fun hasRequiredAccountDataConsent(): Boolean {
-        val user = FirebaseAuth.getInstance().currentUser ?: return false
-        val profile = FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .get()
-            .awaitFirebaseResult()
-        return profile.getLong("requiredAccountDataConsentVersion") == REQUIRED_ACCOUNT_DATA_VERSION
-    }
-
     suspend fun hasAccountProfile(): Boolean {
         val user = FirebaseAuth.getInstance().currentUser ?: return false
         return FirebaseFirestore.getInstance()
@@ -726,21 +713,6 @@ object AccountPrivacyConsent {
             .get()
             .awaitFirebaseResult()
             .exists()
-    }
-
-    suspend fun saveRequiredAccountDataConsent() {
-        val user = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("Bạn cần đăng nhập Google để xác nhận dữ liệu tài khoản.")
-        FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(user.uid)
-            .update(
-                mapOf(
-                    "requiredAccountDataConsentVersion" to REQUIRED_ACCOUNT_DATA_VERSION,
-                    "requiredAccountDataConsentAt" to FieldValue.serverTimestamp()
-                )
-            )
-            .awaitFirebaseResult()
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -2500,7 +2472,7 @@ fun SettingsScreen(
         FeaturePanel {
             FeaturePanelTitle(Icons.Filled.Code, "CÁCH LẤY JSON")
             Text(
-                "1. Nhấn MỞ CLASH OF CLANS trong COC-LIO. Lần đầu, bật quyền Hiển thị trên ứng dụng khác để dùng cửa sổ nổi.\n2. Khi game mở, vào làng/tài khoản cần lưu. Nhấn Cài đặt → Cài đặt khác → Xuất dữ liệu làng dưới dạng JSON → Sao chép.\n3. Cửa sổ COC-LIO vẫn nằm trên game. Dán JSON vào đó, nhập tên làng hoặc tên tài khoản để dễ phân biệt rồi nhấn PHÂN TÍCH VÀ LƯU JSON.\n4. Lặp lại với các tài khoản game khác. COC-LIO nhận diện từng làng bằng Player Tag; tối đa 50 bản JSON cho mỗi tài khoản COC-LIO.\nKéo thanh tiêu đề để di chuyển, kéo góc ↘ để thu phóng, nhấn − để thu nhỏ thành nút nổi hoặc × để đóng.",
+                "1. Nhấn MỞ CLASH OF CLANS trong COC-LIO. Lần đầu, bật quyền Hiển thị trên ứng dụng khác để dùng cửa sổ nổi.\n2. Khi game mở, vào làng/tài khoản cần lưu. Nhấn Cài đặt → Cài đặt khác → Xuất dữ liệu làng dưới dạng JSON → Sao chép.\n3. Cửa sổ COC-LIO vẫn nằm trên game. Dán JSON vào đó, nhập tên làng hoặc tên tài khoản để dễ phân biệt rồi nhấn PHÂN TÍCH VÀ LƯU JSON.\n4. Lặp lại với các tài khoản game khác. COC-LIO nhận diện từng làng bằng Player Tag; tối đa 50 bản JSON cho mỗi tài khoản COC-LIO.\nKéo thanh tiêu đề để di chuyển, kéo biểu tượng ⤡ ở góc để thu phóng, nhấn − để thu nhỏ thành nút nổi hoặc × để đóng.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp,
                 lineHeight = 18.sp

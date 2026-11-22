@@ -103,15 +103,23 @@ class CocAssetPrefetchWorker(
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
         val profile = inputData.getString("profile") ?: "local"
-        val urls = VillageStore.loadAll(applicationContext, profile)
+        val catalogueUrls = CocUpgradeCatalog.all(applicationContext)
+            .values
+            .asSequence()
+            .flatMap { CocAssets.imageUrls(it).asSequence() }
+            .toList()
+
+        val villageUrls = VillageStore.loadAll(applicationContext, profile)
             .asSequence()
             .flatMap { it.items.asSequence() }
             .mapNotNull(CocAssets::imageUrl)
-            .distinct()
             .toList()
 
-        val failedCount = CocAssetCache.prefetch(applicationContext, urls)
-        return if (failedCount > 0) Result.retry() else Result.success()
+        val urls = (catalogueUrls + villageUrls).distinct()
+        // Missing upstream images must not block app use or keep the worker retrying
+        // forever. The image loader can still try the URL when an item is displayed.
+        CocAssetCache.prefetch(applicationContext, urls)
+        return Result.success()
     }
 
     companion object {

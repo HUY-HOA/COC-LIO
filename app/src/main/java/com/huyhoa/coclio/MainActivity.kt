@@ -146,7 +146,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.delay
@@ -747,9 +746,11 @@ private fun CocLioApp(
     }
     var current by remember { mutableStateOf(initialHistory.firstOrNull()) }
     var selectedTab by remember { mutableStateOf(2) }
-    var jsonSection by rememberSaveable { mutableStateOf(0) }
     val navigationItems = listOf(
-        AppNavigationItem("history", "JSON", 2),
+        AppNavigationItem("overview", "Tổng quan", 2),
+        AppNavigationItem("catalog", "Danh mục", 6),
+        AppNavigationItem("upgrades", "Nâng cấp", 3),
+        AppNavigationItem("json-data", "JSON", 5),
         AppNavigationItem("settings", "Cài đặt", 4)
     )
     LaunchedEffect(navigationItems, selectedTab) {
@@ -760,7 +761,6 @@ private fun CocLioApp(
     var showImportDialog by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
     var googleAuthError by remember { mutableStateOf<String?>(null) }
-    var loginTermsAccepted by rememberSaveable { mutableStateOf(false) }
     var importSummary by remember { mutableStateOf<ImportSummary?>(null) }
     var lastUsedAt by remember(activeProfile) {
         mutableLongStateOf(AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L)
@@ -1061,9 +1061,14 @@ private fun CocLioApp(
     }
 
     LaunchedEffect(activeProfile, assetUrls) {
-        if (assetUrls.isNotEmpty()) {
-            CocAssetPrefetchWorker.enqueue(context, activeProfile, assetUrls.hashCode())
-        }
+        // Start warming the entire game-art catalogue as soon as COC-LIO opens,
+        // even when the user has not imported a village JSON yet.
+        val catalogueSignature = "coc-game-art-catalog-v2".hashCode()
+        CocAssetPrefetchWorker.enqueue(
+            context,
+            activeProfile,
+            assetUrls.hashCode() xor catalogueSignature
+        )
     }
 
     LaunchedEffect(isGoogleSignedIn) {
@@ -1087,19 +1092,19 @@ private fun CocLioApp(
         accountProfileReadyForEmail = null
         accountProfileError = null
         runCatching {
-            AccountPrivacyConsent.hasRequiredAccountDataConsent()
+            AccountPrivacyConsent.hasAccountProfile()
         }
-            .onSuccess { ready ->
-                accountProfileReady = ready
+            .onSuccess { exists ->
+                accountProfileReady = exists
                 accountProfileReadyForEmail = email
-                if (!ready) {
-                    accountProfileError = "Bạn cần xác nhận điều khoản và chính sách trước khi đăng nhập Google."
+                if (!exists) {
+                    accountProfileError = "Chưa tìm thấy hồ sơ COC-LIO cho tài khoản Google này. Hãy đăng nhập để tạo hồ sơ."
                 }
             }
             .onFailure { error ->
                 accountProfileReady = false
                 accountProfileReadyForEmail = email
-                accountProfileError = appErrorMessage(error.message, "Không thể thiết lập hồ sơ tài khoản.")
+                accountProfileError = appErrorMessage(error.message, "Không thể kiểm tra hồ sơ tài khoản.")
             }
     }
 
@@ -1195,7 +1200,6 @@ private fun CocLioApp(
     }
 
     suspend fun finishGoogleSignIn(googleAccount: GoogleAccountData) {
-        check(loginTermsAccepted) { "Bạn cần đồng ý với điều khoản và chính sách trước khi đăng nhập." }
         val savedName = AccountProfileStore.preferredName(context, googleAccount.email)
         val profileName = (
             savedName?.takeIf { it.isNotBlank() }
@@ -1206,14 +1210,7 @@ private fun CocLioApp(
             AccountProfileStore.setPreferredName(context, googleAccount.email, profileName)
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
-        val accountProfileExists = AccountPrivacyConsent.hasAccountProfile()
-        if (accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
         GoogleAccountAuth.shareProfile(googleAccount, context)
-        if (!accountProfileExists) {
-            AccountPrivacyConsent.saveRequiredAccountDataConsent()
-        }
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         AccountActivityTracker.stopAndWait(context)
         FirebaseAccountAdministration.savePreferredName(profileName)
@@ -1225,7 +1222,6 @@ private fun CocLioApp(
         activeProfile = googleAccount.email
         interactiveGoogleSignIn = false
         selectedTab = 2
-        jsonSection = 0
         googleAuthError = null
         snackbar.showAppSnackbar(context, "Đăng nhập Google thành công.")
     }
@@ -1239,7 +1235,6 @@ private fun CocLioApp(
             interactiveGoogleSignIn = false
             activeProfile = "local"
             selectedTab = 2
-            jsonSection = 0
             snackbar.showAppSnackbar(context, message)
         }
     }
@@ -1248,12 +1243,6 @@ private fun CocLioApp(
 
     fun signInWithGoogle() {
         if (googleSignInSubmitting || interactiveGoogleSignIn) return
-        if (!loginTermsAccepted) {
-            scope.launch {
-                snackbar.showAppSnackbar(context, "Bạn cần xác nhận Điều khoản sử dụng và Chính sách quyền riêng tư trước khi đăng nhập.")
-            }
-            return
-        }
         scope.launch {
             interactiveGoogleSignIn = true
             googleSignInSubmitting = true
@@ -1308,10 +1297,12 @@ private fun CocLioApp(
                         maxLines = 1
                     )
                 }
-                NeonButton(
-                    text = if (isGoogleSignedIn) "＋ NHẬP JSON" else "ĐĂNG NHẬP",
-                    onClick = { requestImportJson() }
-                )
+                if (selectedTab == 5) {
+                    NeonButton(
+                        text = "＋ NHẬP JSON",
+                        onClick = { requestImportJson() }
+                    )
+                }
             }
             }
         },
@@ -1325,9 +1316,10 @@ private fun CocLioApp(
                 val navItems = navigationItems
                 navItems.forEach { item ->
                     val navigationIcon = when (item.id) {
-                        "home" -> Icons.Outlined.Home
-                        "buildings" -> Icons.Outlined.AccountBalanceWallet
-                        "history" -> Icons.Outlined.Code
+                        "overview" -> Icons.Outlined.Home
+                        "catalog" -> Icons.Outlined.Category
+                        "upgrades" -> Icons.Outlined.Build
+                        "json-data" -> Icons.Outlined.Code
                         else -> Icons.Outlined.Settings
                     }
                     NavigationBarItem(
@@ -1353,11 +1345,19 @@ private fun CocLioApp(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = navigationIcon,
-                                    contentDescription = item.title,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                if (item.id == "upgrades") {
+                                    CocGameIcon(
+                                        R.drawable.ic_coc_upgrade_hammer,
+                                        Modifier.size(25.dp),
+                                        item.title
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = navigationIcon,
+                                        contentDescription = item.title,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         },
                         label = {
@@ -1396,8 +1396,6 @@ private fun CocLioApp(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     isBusy = googleSignInSubmitting || interactiveGoogleSignIn,
                     readError = accountProfileError,
-                    termsAccepted = loginTermsAccepted,
-                    onTermsAcceptedChange = { loginTermsAccepted = it },
                     onGoogleSignIn = { signInWithGoogle() }
                 )
             }
@@ -1420,23 +1418,20 @@ private fun CocLioApp(
                 ) {
                     Crossfade(targetState = selectedTab, label = "navigation-transition") { page ->
                 when (page) {
-                    2 -> Column(Modifier.fillMaxSize()) {
-                        JsonSectionTabs(selected = jsonSection, onSelected = { jsonSection = it })
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            when (jsonSection) {
-                                0 -> current?.let { OverviewScreen(snapshot = it) } ?: EmptyWelcome(
-                                    onImport = { requestImportJson() },
-                                    onOpenGame = { openClashOfClans(context) }
-                                )
-                                1 -> current?.let {
-                                    BuildingsAndArmyScreen(
-                                        snapshot = it
-                                    )
-                                } ?: EmptyWelcome(
-                                    onImport = { requestImportJson() },
-                                    onOpenGame = { openClashOfClans(context) }
-                                )
-                                else -> HistoryScreen(
+                    2 -> current?.let { OverviewScreen(snapshot = it) } ?: EmptyWelcome(
+                        onOpenJsonPage = { selectedTab = 5 }
+                    )
+                    6 -> current?.let {
+                        BuildingsAndArmyScreen(snapshot = it)
+                    } ?: EmptyWelcome(
+                        onOpenJsonPage = { selectedTab = 5 }
+                    )
+                    3 -> current?.let {
+                        UpgradeTrackingScreen(snapshot = it)
+                    } ?: EmptyWelcome(
+                        onOpenJsonPage = { selectedTab = 5 }
+                    )
+                    5 -> HistoryScreen(
                         history = history,
                         deletedVillages = deletedVillages,
                         pinnedTags = pinnedTags,
@@ -1445,7 +1440,6 @@ private fun CocLioApp(
                         onSelect = {
                             current = it
                             selectedTab = 2
-                            jsonSection = 0
                         },
                         onTogglePin = { tag ->
                             VillageStore.setPinned(context, tag, tag !in pinnedTags, activeProfile)
@@ -1483,9 +1477,6 @@ private fun CocLioApp(
                             }
                         },
                     )
-                            }
-                        }
-                    }
                     4 -> SettingsScreen(
                         accountEmail = activeProfile.takeUnless { it == "local" },
                         isAdmin = FirebaseAccountAdministration.isOwner(FirebaseAuth.getInstance().currentUser?.uid),
@@ -1701,18 +1692,14 @@ private fun CocLioApp(
 
 }
 
+// Login screen contains only the Google sign-in action; no separate terms or data-consent prompt.
 @Composable
 private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
     isBusy: Boolean,
     readError: String?,
-    termsAccepted: Boolean,
-    onTermsAcceptedChange: (Boolean) -> Unit,
     onGoogleSignIn: () -> Unit
 ) {
-    var showDataDetails by rememberSaveable { mutableStateOf(false) }
-    val uriHandler = LocalUriHandler.current
-
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1744,153 +1731,29 @@ private fun GoogleLoginStartScreen(
                     )
                 }
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .ledRgbBorder(
-                                cornerRadiusDp = 8f,
-                                strokeWidthDp = if (termsAccepted) 0f else 2f
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Checkbox(
-                            checked = termsAccepted,
-                            onCheckedChange = onTermsAcceptedChange,
-                            modifier = Modifier.size(40.dp)
-                        )
-                    }
-                    Text(
-                        "Tôi đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.",
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onTermsAcceptedChange(!termsAccepted) }
-                            .padding(start = 7.dp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = {
-                        runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/terms")
-                        }
-                    }) {
-                        Text("ĐIỀU KHOẢN", fontSize = 9.sp)
-                    }
-                    TextButton(onClick = {
-                        runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/privacy")
-                        }
-                    }) {
-                        Text("CHÍNH SÁCH RIÊNG TƯ", fontSize = 9.sp)
-                    }
-                }
-                TextButton(
-                    onClick = { showDataDetails = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("XEM CHI TIẾT DỮ LIỆU TÀI KHOẢN", fontSize = 10.sp)
-                }
+                Text(
+                    "Đăng nhập Google để sử dụng COC-LIO. JSON làng và lịch sử nhập được lưu trên điện thoại.",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 NeonButton(
                     text = if (isBusy) "ĐANG MỞ GOOGLE..." else "ĐĂNG NHẬP GOOGLE",
                     onClick = onGoogleSignIn,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isBusy && termsAccepted,
-                    showLed = termsAccepted && !isBusy
+                    enabled = !isBusy,
+                    showLed = !isBusy
                 )
             }
         }
-        if (showDataDetails) {
-            AlertDialog(
-                onDismissRequest = { showDataDetails = false },
-                title = {
-                    Text(
-                        "DỮ LIỆU COC-LIO XỬ LÝ",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                text = {
-                    Text(
-                        "Khi bạn đăng nhập Google, COC-LIO dùng dịch vụ xác thực của Google. Hồ sơ trực tuyến gồm UID, email, tên và ảnh hồ sơ Google, trạng thái xác minh, tên hiển thị, số lần đăng nhập và các mốc tạo/cập nhật/đăng nhập.\n\n" +
-                            "Để quản lý tài khoản, bảo mật phiên và hỗ trợ tương thích, ứng dụng cũng đồng bộ thông tin kỹ thuật cơ bản: hãng/model, thương hiệu, mã thiết bị do Android cung cấp, kiến trúc CPU, phiên bản Android và ứng dụng, ngôn ngữ, múi giờ, kích thước màn hình/mật độ điểm ảnh và loại/trạng thái kết nối mạng tại thời điểm đồng bộ. Các quyền INTERNET và ACCESS_NETWORK_STATE được Android tự cấp khi cài đặt, không hiện hộp thoại xin quyền.\n\n" +
-                            "JSON Clash of Clans, Player Tag, tên làng, công trình và tiến trình được xử lý và lưu trên điện thoại; ứng dụng không tải JSON lên máy chủ. Firebase Analytics, Crashlytics và Performance Monitoring không được bật. Ứng dụng không thu thập IMEI, số sê-ri, MAC, Android ID, vị trí GPS, danh bạ, SMS hoặc lịch sử cuộc gọi.\n\n" +
-                            "Thông tin kỹ thuật chỉ được dùng để duy trì tài khoản, bảo mật và hỗ trợ tương thích/kết nối; không theo dõi thao tác chi tiết trên từng màn hình. Những bản JSON từng được đồng bộ từ phiên bản cũ (nếu có) không tự động bị xóa khi cập nhật ứng dụng.",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 11.sp,
-                        lineHeight = 17.sp
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { showDataDetails = false }) {
-                        Text("ĐÃ HIỂU")
-                    }
-                }
-            )
-        }
     }
 }
 
 @Composable
-private fun JsonSectionTabs(
-    selected: Int,
-    onSelected: (Int) -> Unit
-) {
-    val labels = listOf("TỔNG QUAN", "THÔNG TIN", "DỮ LIỆU JSON")
-    val icons = listOf(
-        Icons.Outlined.Home,
-        Icons.Outlined.AccountBalanceWallet,
-        Icons.Outlined.Code
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        labels.forEachIndexed { index, label ->
-            FilterChip(
-                selected = selected == index,
-                onClick = { onSelected(index) },
-                label = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = icons[index],
-                            contentDescription = label,
-                            tint = if (selected == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        MaterialText(
-                            label,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                    }
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyWelcome(onImport: () -> Unit, onOpenGame: () -> Unit) {
+private fun EmptyWelcome(onOpenJsonPage: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1901,18 +1764,20 @@ private fun EmptyWelcome(onImport: () -> Unit, onOpenGame: () -> Unit) {
     ) {
         CocGameIcon(R.drawable.ic_coc_home, Modifier.size(62.dp), "Làng Clash of Clans")
         Spacer(Modifier.height(14.dp))
-        Text("Bắt đầu theo dõi", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text("Chưa có dữ liệu làng", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Sau khi nhập JSON làng, COC-LIO sẽ tổng hợp tiến trình, cấp độ công trình, quân đội và thời gian nâng cấp.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp
+            "Mở trang JSON để nhập hoặc chọn dữ liệu làng. Thông tin làng hiển thị ở Tổng quan; mọi tiến trình nâng cấp có bộ đếm nằm riêng tại trang Nâng cấp.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            lineHeight = 18.sp
         )
         Spacer(Modifier.height(18.dp))
-        NeonButton(text = "MỞ CLASH OF CLANS", onClick = onOpenGame, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        NeonButton(text = "NHẬP JSON ĐẦU TIÊN", onClick = onImport, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        Text("Nút MỞ CLASH OF CLANS đồng thời bật cửa sổ nhập JSON nổi. Cấp quyền Hiển thị trên ứng dụng khác nếu được yêu cầu; kéo tiêu đề để di chuyển và kéo góc ↘ để thu phóng.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
+        NeonButton(
+            text = "MỞ TRANG JSON",
+            onClick = onOpenJsonPage,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -1921,29 +1786,10 @@ private fun OverviewScreen(
     snapshot: VillageSnapshot,
 ) {
     val context = LocalContext.current
-    var nowEpoch by remember(snapshot.tag, snapshot.timestamp) {
-        mutableLongStateOf(System.currentTimeMillis() / 1000L)
-    }
-    LaunchedEffect(snapshot.tag, snapshot.timestamp) {
-        while (true) {
-            delay(1000L)
-            nowEpoch = System.currentTimeMillis() / 1000L
-        }
-    }
-    val activeUpgrades = snapshot.activeUpgradesAt(nowEpoch)
-    val expiredUpgrades = snapshot.expiredUpgradesAt(nowEpoch)
-    val homeRunning = activeUpgrades.filter { it.base == "home" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val builderRunning = activeUpgrades.filter { it.base == "builder" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val homeCompleted = expiredUpgrades.filter { it.base == "home" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val builderCompleted = expiredUpgrades.filter { it.base == "builder" }.sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
-    val completedUpgrades = (homeCompleted + builderCompleted).sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
     val hasHomeBase = snapshot.homeItems.isNotEmpty()
     val hasBuilderBase = snapshot.builderItems.isNotEmpty()
     val homeHall = snapshot.items.firstOrNull { it.sectionKey == "buildings" && it.dataId == 1000001 }
     val builderHall = snapshot.items.firstOrNull { it.sectionKey == "buildings2" && it.dataId == 1000034 }
-    val builderTotal = snapshot.homeBuilderTotal
-    val builderBusy = snapshot.homeBuildersBusyAt(nowEpoch)
-    val builderFree = builderTotal?.let { (it - builderBusy).coerceAtLeast(0) }
     val homeExtras = snapshot.extraItems.filter { it.base == "home" }
     val builderExtras = snapshot.extraItems.filter { it.base == "builder" }
 
@@ -1990,7 +1836,6 @@ private fun OverviewScreen(
                                 levelLabel = "TH",
                                 level = snapshot.townHallLevel,
                                 itemCount = snapshot.homeItems.size,
-                                upgradeCount = homeRunning.size,
                                 hallItem = homeHall,
                                 modifier = Modifier.weight(1f),
                                 glow = CocCyan
@@ -2000,7 +1845,6 @@ private fun OverviewScreen(
                                 levelLabel = "BH",
                                 level = snapshot.builderHallLevel,
                                 itemCount = snapshot.builderItems.size,
-                                upgradeCount = builderRunning.size,
                                 hallItem = builderHall,
                                 modifier = Modifier.weight(1f),
                                 glow = CocMagenta
@@ -2012,7 +1856,6 @@ private fun OverviewScreen(
                         levelLabel = "TH",
                         level = snapshot.townHallLevel,
                         itemCount = snapshot.homeItems.size,
-                        upgradeCount = homeRunning.size,
                         hallItem = homeHall,
                         modifier = Modifier.fillMaxWidth(),
                         glow = CocCyan
@@ -2022,7 +1865,6 @@ private fun OverviewScreen(
                         levelLabel = "BH",
                         level = snapshot.builderHallLevel,
                         itemCount = snapshot.builderItems.size,
-                        upgradeCount = builderRunning.size,
                         hallItem = builderHall,
                         modifier = Modifier.fillMaxWidth(),
                         glow = CocMagenta
@@ -2034,36 +1876,9 @@ private fun OverviewScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatTile("Công trình", snapshot.items.count { it.tab == "buildings" }.toString(), Modifier.weight(1f))
-                StatTile("Đang nâng", (homeRunning.size + builderRunning.size).toString(), Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
-                StatTile("Thợ rảnh", if (builderTotal == null) "—" else "$builderFree/$builderTotal", Modifier.weight(1f), CocGreen)
+                StatTile("Quân đội", snapshot.items.count { it.tab == "army" }.toString(), Modifier.weight(1f), CocCyan)
+                StatTile("Tổng mục", snapshot.items.size.toString(), Modifier.weight(1f), CocGreen)
             }
-        }
-
-        if (completedUpgrades.isNotEmpty()) {
-            item { SectionTitle("HOÀN THÀNH • CHỜ JSON MỚI", completedUpgrades.size.toString()) }
-            items(completedUpgrades, key = { "completed_" + it.base + "_" + it.identity + "_" + it.timerSeconds }) {
-                UpgradeCard(it, snapshot.timestamp, showBase = true)
-            }
-        }
-
-        if (hasHomeBase) {
-            item { SectionTitle("LÀNG CHÍNH • ĐANG NÂNG", homeRunning.size.toString()) }
-            if (homeRunning.isEmpty()) {
-                item { InfoCard("Không có tiến trình", "Các mục đang nâng của Nhà chính sẽ xuất hiện ở đây.") }
-            } else {
-                items(homeRunning, key = { "home_" + it.identity + "_" + it.timerSeconds }) { UpgradeCard(it, snapshot.timestamp) }
-            }
-
-        }
-
-        if (hasBuilderBase) {
-            item { SectionTitle("LÀNG ĐÊM • ĐANG NÂNG", builderRunning.size.toString()) }
-            if (builderRunning.isEmpty()) {
-                item { InfoCard("Không có tiến trình", "Các mục đang nâng của Làng đêm sẽ xuất hiện ở đây.") }
-            } else {
-                items(builderRunning, key = { "builder_" + it.identity + "_" + it.timerSeconds }) { UpgradeCard(it, snapshot.timestamp) }
-            }
-
         }
 
         val helpers = snapshot.items.filter { it.sectionKey == "helpers" }
@@ -2098,7 +1913,6 @@ private fun OverviewScreen(
             }
             item { ExtraEntriesCard(builderExtras) }
         }
-
     }
 }
 
@@ -2108,7 +1922,6 @@ private fun BaseSummaryCard(
     levelLabel: String,
     level: Int?,
     itemCount: Int,
-    upgradeCount: Int,
     hallItem: VillageItem?,
     modifier: Modifier,
     glow: Color
@@ -2118,7 +1931,7 @@ private fun BaseSummaryCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = glow, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 Text("${if (levelLabel == "TH") "Nhà chính" else "Nhà thợ"} ${level ?: "—"}", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                Text("$itemCount mục • $upgradeCount nâng", color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1)
+                Text("$itemCount mục dữ liệu", color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1)
             }
             hallItem?.let { CategoryImage(it, if (levelLabel == "TH") 60 else 52) }
         }
@@ -2287,6 +2100,266 @@ private fun UpgradeCard(item: VillageItem, snapshotTimestamp: Long, showBase: Bo
 }
 
 @Composable
+private fun UpgradeTrackingScreen(
+    snapshot: VillageSnapshot
+) {
+    var nowEpoch by remember(snapshot.tag, snapshot.timestamp) {
+        mutableLongStateOf(System.currentTimeMillis() / 1000L)
+    }
+    LaunchedEffect(snapshot.tag, snapshot.timestamp) {
+        while (true) {
+            delay(1000L)
+            nowEpoch = System.currentTimeMillis() / 1000L
+        }
+    }
+
+    val activeUpgrades = snapshot.activeUpgradesAt(nowEpoch)
+        .sortedBy { it.remainingSecondsAt(snapshot.timestamp, nowEpoch) }
+    val builderTotal = snapshot.homeBuilderTotal
+    val builderBusy = snapshot.homeBuildersBusyAt(nowEpoch)
+        .let { busy -> builderTotal?.let { busy.coerceAtMost(it) } ?: busy }
+    val builderFree = builderTotal?.let { (it - builderBusy).coerceAtLeast(0) }
+
+    val homeLab = snapshot.items.firstOrNull {
+        it.base == "home" && it.sectionKey == "buildings" && it.dataId == 1000007
+    }
+    val starLab = snapshot.items.firstOrNull {
+        it.base == "builder" && it.sectionKey == "buildings2" && it.dataId == 1000046
+    }
+    val homeResearch = snapshot.homeLaboratoryResearchAt(nowEpoch)
+    val starResearch = snapshot.starLaboratoryResearchAt(nowEpoch)
+    val petsUpgrading = snapshot.activePetUpgradesAt(nowEpoch)
+
+    val buildingAndTrapKeys = setOf("buildings", "traps", "buildings2", "traps2")
+    val homeResearchKeys = setOf("units", "spells", "siege_machines", "squads")
+    val heroAndPetKeys = setOf("heroes", "pets", "heroes2", "guardians")
+    val groupedKeys = buildingAndTrapKeys + homeResearchKeys + heroAndPetKeys + setOf("units2")
+    val upgradeGroups = listOf(
+        "CÔNG TRÌNH & BẪY" to activeUpgrades.filter { it.sectionKey in buildingAndTrapKeys },
+        "PHÒNG THÍ NGHIỆM" to activeUpgrades.filter { it.sectionKey in homeResearchKeys },
+        "PHÒNG THÍ NGHIỆM SAO" to activeUpgrades.filter { it.sectionKey == "units2" },
+        "ANH HÙNG & LINH THÚ" to activeUpgrades.filter { it.sectionKey in heroAndPetKeys },
+        "TRANG BỊ & HẠNG MỤC KHÁC" to activeUpgrades.filter { it.sectionKey !in groupedKeys }
+    ).filter { it.second.isNotEmpty() }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        snapshot.villageName?.takeIf { it.isNotBlank() } ?: "Làng chưa đặt tên",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        snapshot.tag.removePrefix("#") + "  •  " + activeUpgrades.size + " tiến trình",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp
+                    )
+                }
+                CocGameIcon(R.drawable.ic_coc_upgrade_hammer, Modifier.size(29.dp), "Nâng cấp")
+            }
+        }
+
+        item {
+            NeonPanel(
+                modifier = Modifier.fillMaxWidth(),
+                glow = CocGreen,
+                innerPadding = 8.dp
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        "THỢ XÂY LÀNG CHÍNH",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.65.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        BuilderStatusValue(
+                            label = "TỔNG THỢ",
+                            value = builderTotal?.toString() ?: "—",
+                            modifier = Modifier.weight(1f),
+                            valueColor = MaterialTheme.colorScheme.onSurface
+                        )
+                        BuilderStatusValue(
+                            label = "ĐANG BẬN",
+                            value = builderBusy.toString(),
+                            modifier = Modifier.weight(1f),
+                            valueColor = CocOrange
+                        )
+                        BuilderStatusValue(
+                            label = "ĐANG RẢNH",
+                            value = builderFree?.toString() ?: "—",
+                            modifier = Modifier.weight(1f),
+                            valueColor = CocGreen
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                UpgradeFacilityStatus(
+                    title = "PHÒNG THÍ NGHIỆM",
+                    facility = homeLab,
+                    activeCount = homeResearch.size,
+                    modifier = Modifier.weight(1f),
+                    accent = CocCyan
+                )
+                UpgradeFacilityStatus(
+                    title = "PHÒNG THÍ NGHIỆM SAO",
+                    facility = starLab,
+                    activeCount = starResearch.size,
+                    modifier = Modifier.weight(1f),
+                    accent = CocViolet
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "LINH THÚ ĐANG NÂNG",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    petsUpgrading.size.toString(),
+                    color = if (petsUpgrading.isNotEmpty()) CocMagenta else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+
+        item {
+            SectionTitle("TẤT CẢ TIẾN TRÌNH ĐANG NÂNG", activeUpgrades.size.toString())
+        }
+
+        if (activeUpgrades.isEmpty()) {
+            item {
+                InfoCard(
+                    "Hiện không có mục nào đang nâng cấp",
+                    "Khi JSON có bộ đếm thời gian còn chạy, công trình, quân, thần chú, anh hùng, linh thú và các hạng mục khác sẽ tự xuất hiện tại đây."
+                )
+            }
+        } else {
+            upgradeGroups.forEach { (title, itemsForGroup) ->
+                item(key = "upgrade_group_$title") {
+                    SectionTitle(title, itemsForGroup.size.toString())
+                }
+                items(
+                    itemsForGroup,
+                    key = { "upgrade_" + it.base + "_" + it.identity + "_" + it.timerSeconds }
+                ) { item ->
+                    UpgradeCard(item, snapshot.timestamp, showBase = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BuilderStatusValue(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color
+) {
+    NeonPanel(
+        modifier = modifier,
+        glow = valueColor,
+        innerPadding = 7.dp
+    ) {
+        Text(
+            value,
+            color = valueColor,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1
+        )
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 8.sp,
+            letterSpacing = 0.25.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun UpgradeFacilityStatus(
+    title: String,
+    facility: VillageItem?,
+    activeCount: Int,
+    modifier: Modifier = Modifier,
+    accent: Color
+) {
+    NeonPanel(
+        modifier = modifier,
+        glow = accent,
+        innerPadding = 7.dp
+    ) {
+        Text(
+            title,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            when {
+                facility == null -> "CHƯA CÓ DỮ LIỆU"
+                activeCount > 0 -> "ĐANG NGHIÊN CỨU"
+                else -> "ĐANG RẢNH"
+            },
+            color = when {
+                facility == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                activeCount > 0 -> CocOrange
+                else -> CocGreen
+            },
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1
+        )
+        Text(
+            when {
+                facility == null -> "Không đọc thấy phòng"
+                activeCount > 0 -> "$activeCount mục có timer"
+                else -> "Không có nghiên cứu chạy"
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 8.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun BuildingsAndArmyScreen(
     snapshot: VillageSnapshot
 ) {
@@ -2300,6 +2373,23 @@ private fun BuildingsAndArmyScreen(
         mutableStateOf(availableBases.firstOrNull() ?: "home")
     }
     Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                "DANH MỤC DỮ LIỆU LÀNG",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.65.sp
+            )
+            Text(
+                "${snapshot.items.size} mục JSON • ${snapshot.extraItems.size} dữ liệu phụ • ${snapshot.extraFields.size} trường khác",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp
+            )
+        }
         if (availableBases.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
@@ -2321,7 +2411,7 @@ private fun BuildingsAndArmyScreen(
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             FilterChip(
                 selected = selectedGroup == "buildings",
@@ -2343,13 +2433,126 @@ private fun BuildingsAndArmyScreen(
                     }
                 }
             )
+            FilterChip(
+                selected = selectedGroup == "other",
+                onClick = { selectedGroup = "other" },
+                modifier = Modifier.weight(1f),
+                label = {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("DỮ LIỆU KHÁC", fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            )
         }
-        CategoryScreen(
-            snapshot = snapshot,
-            tab = selectedGroup,
-            selectedBase = selectedBase,
-            modifier = Modifier.weight(1f)
-        )
+        if (selectedGroup == "other") {
+            OtherVillageDataScreen(snapshot = snapshot, selectedBase = selectedBase, modifier = Modifier.weight(1f))
+        } else {
+            CategoryScreen(
+                snapshot = snapshot,
+                tab = selectedGroup,
+                selectedBase = selectedBase,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun OtherVillageDataScreen(
+    snapshot: VillageSnapshot,
+    selectedBase: String,
+    modifier: Modifier = Modifier
+) {
+    val helpers = snapshot.items.filter { it.base == selectedBase && it.tab == "other" }
+    val extras = snapshot.extraItems.filter { it.base == selectedBase }
+    val showUnknownFields = selectedBase == "home" && snapshot.extraFields.isNotEmpty()
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (helpers.isNotEmpty()) {
+            item { SectionTitle("TRỢ THỦ", helpers.size.toString()) }
+            items(helpers, key = { "helper_" + it.identity }) { helper ->
+                HelperCompactCard(helper, Modifier.fillMaxWidth())
+            }
+        }
+
+        if (extras.isNotEmpty()) {
+            item { SectionTitle("DỮ LIỆU PHỤ TỪ JSON", extras.size.toString()) }
+            items(
+                extras,
+                key = { "extra_" + it.base + "_" + it.sectionKey + "_" + (it.dataId ?: 0) + "_" + it.level + "_" + it.value }
+            ) { entry ->
+                NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocViolet, innerPadding = 7.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                entry.name,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                buildString {
+                                    append(entry.sectionLabel)
+                                    entry.dataId?.let { append(" • ID ").append(it) }
+                                    entry.level?.let { append(" • Cấp ").append(it) }
+                                    if (entry.count > 1) append(" • Số lượng ").append(entry.count)
+                                    entry.value?.takeIf { it.isNotBlank() }?.let { append(" • ").append(it) }
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                                lineHeight = 13.sp
+                            )
+                        }
+                        if (entry.count > 0) {
+                            Text(
+                                "×${entry.count}",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showUnknownFields) {
+            item { SectionTitle("TRƯỜNG JSON KHÁC", snapshot.extraFields.size.toString()) }
+            items(snapshot.extraFields.toList(), key = { "json_field_" + it.first }) { (key, value) ->
+                NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocCyan, innerPadding = 7.dp) {
+                    Text(
+                        key,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        value,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        lineHeight = 13.sp
+                    )
+                }
+            }
+        }
+
+        if (helpers.isEmpty() && extras.isEmpty() && !showUnknownFields) {
+            item {
+                InfoCard(
+                    "JSON không có dữ liệu khác trong mục này",
+                    "Các trợ thủ, vật trang trí, chướng ngại vật, bộ phận nhà, trang phục, phong cảnh, tăng tốc và trường JSON bổ sung sẽ xuất hiện khi dữ liệu xuất có chứa chúng."
+                )
+            }
+        }
     }
 }
 
@@ -2539,14 +2742,14 @@ private fun CategoryScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = if (tab == "army") 140.dp else 100.dp),
+            columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (baseItems.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "category_filters", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -2603,7 +2806,7 @@ private fun CategoryScreen(
             }
 
             if (baseItems.isEmpty() || (filtered.isEmpty() && !showAnnouncedBlizzardAxe)) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "category_empty_state", span = { GridItemSpan(maxLineSpan) }) {
                     InfoCard("Chưa có dữ liệu", "JSON không có mục thuộc nhóm này.")
                 }
             } else {
@@ -2611,13 +2814,54 @@ private fun CategoryScreen(
                     if (showAnnouncedBlizzardAxe) putIfAbsent("equipment", emptyList())
                 }
                 grouped.forEach { (key, rows) ->
+                    val ordered = rows.filter { it.timerSeconds == null }.sortedWith(
+                        compareBy<VillageItem> { it.count <= 0 }
+                            .thenBy { it.level ?: Int.MAX_VALUE }
+                            .thenBy { it.name.lowercase() }
+                    ) + rows.filter { it.timerSeconds != null }
+                        .sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
+
+                    val sectionCount = when {
+                        tab != "army" -> rows.sumOf { it.count }.toString()
+                        key == "squads" -> {
+                            val confirmedRows = rows.filter { it.properties["catalogOnly"] != "true" }
+                            val confirmedOwned = confirmedRows.count {
+                                it.count > 0 || (it.timerSeconds ?: 0L) > 0L
+                            }
+                            val confirmedMissing = confirmedRows.size - confirmedOwned
+                            val unknown = rows.size - confirmedRows.size
+                            "${rows.size} ĐỘI HÌNH • ĐÃ CÓ $confirmedOwned • CHƯA CÓ $confirmedMissing • CHƯA XÁC NHẬN $unknown"
+                        }
+                        else -> {
+                            val ownedCount = if (key == "equipment") {
+                                rows.count { it.hasConfirmedEquipmentOwnership }
+                            } else {
+                                rows.count {
+                                    it.properties["catalogOnly"] != "true" &&
+                                        (it.count > 0 || (it.timerSeconds ?: 0L) > 0L)
+                                }
+                            }
+                            val unknownCount = if (key == "equipment") {
+                                rows.size - ownedCount
+                            } else {
+                                rows.count { it.properties["catalogOnly"] == "true" }
+                            }
+                            val countText = if (key == "equipment") {
+                                "$ownedCount/${rows.size} ĐÃ XÁC NHẬN • $unknownCount CHƯA XÁC NHẬN"
+                            } else if (unknownCount > 0) {
+                                "$ownedCount/${rows.size} • $unknownCount CHƯA XÁC NHẬN"
+                            } else {
+                                "$ownedCount/${rows.size}"
+                            }
+                            if (key == "equipment" && showAnnouncedBlizzardAxe) {
+                                "$countText • +1 SẮP RA MẮT"
+                            } else {
+                                countText
+                            }
+                        }
+                    }
+
                     item(key = "led_group_$key", span = { GridItemSpan(maxLineSpan) }) {
-                        val ordered = rows.filter { it.timerSeconds == null }.sortedWith(
-                            compareBy<VillageItem> { it.count <= 0 }
-                                .thenBy { it.level ?: Int.MAX_VALUE }
-                                .thenBy { it.name.lowercase() }
-                        ) + rows.filter { it.timerSeconds != null }
-                            .sortedBy { it.timerSeconds ?: Long.MAX_VALUE }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -2627,81 +2871,50 @@ private fun CategoryScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
-                                val sectionCount = when {
-                                    tab != "army" -> rows.sumOf { it.count }.toString()
-                                    key == "squads" -> {
-                                        val confirmedRows = rows.filter { it.properties["catalogOnly"] != "true" }
-                                        val confirmedOwned = confirmedRows.count {
-                                            it.count > 0 || (it.timerSeconds ?: 0L) > 0L
-                                        }
-                                        val confirmedMissing = confirmedRows.size - confirmedOwned
-                                        val unknown = rows.size - confirmedRows.size
-                                        "${rows.size} ĐỘI HÌNH • ĐÃ CÓ $confirmedOwned • CHƯA CÓ $confirmedMissing • CHƯA XÁC NHẬN $unknown"
-                                    }
-                                    else -> {
-                                        val ownedCount = if (key == "equipment") {
-                                            rows.count { it.hasConfirmedEquipmentOwnership }
-                                        } else {
-                                            rows.count {
-                                                it.properties["catalogOnly"] != "true" &&
-                                                    (it.count > 0 || (it.timerSeconds ?: 0L) > 0L)
-                                            }
-                                        }
-                                        val unknownCount = if (key == "equipment") {
-                                            rows.size - ownedCount
-                                        } else {
-                                            rows.count { it.properties["catalogOnly"] == "true" }
-                                        }
-                                        val countText = if (key == "equipment") {
-                                            "$ownedCount/${rows.size} ĐÃ XÁC NHẬN • $unknownCount CHƯA XÁC NHẬN"
-                                        } else if (unknownCount > 0) {
-                                            "$ownedCount/${rows.size} • $unknownCount CHƯA XÁC NHẬN"
-                                        } else {
-                                            "$ownedCount/${rows.size}"
-                                        }
-                                        if (key == "equipment" && showAnnouncedBlizzardAxe) {
-                                            "$countText • +1 SẮP RA MẮT"
-                                        } else {
-                                            countText
-                                        }
-                                    }
-                                }
                                 GameCategorySectionTitle(key, groupTitle(key, rows), sectionCount)
-                                ordered.filter { it.timerSeconds != null }.forEach { item ->
-                                    UpgradeCard(item, snapshot.timestamp)
-                                }
-                                ordered.filter { it.timerSeconds == null }.chunked(2).forEach { rowItems ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        rowItems.forEach { item ->
-                                            VillageGridItemCard(
-                                                item = item,
-                                                supplemental = supplementalCatalog[item.dataId],
-                                                upgrade = upgradeCatalog[item.dataId],
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                selectedItem = item
-                                            }
-                                        }
-                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                                if (key == "troops" && showSuperTroops) {
-                                    SuperTroopsRoster(baseItems, upgradeCatalog)
-                                }
-                                if (key == "equipment") {
-                                    if (showAnnouncedBlizzardAxe) {
-                                        AnnouncedBlizzardAxeCard()
-                                    }
-                                    VillageItemDetailField("LƯU Ý VỀ CHI PHÍ EPIC", EQUIPMENT_COST_DATA_NOTICE)
-                                }
                             }
+                        }
+                    }
+
+                    val runningItems = ordered.filter { it.timerSeconds != null }
+                    gridItems(
+                        runningItems,
+                        key = { "upgrade_${key}_${it.identity}_${it.timerSeconds}" },
+                        span = { GridItemSpan(maxLineSpan) }
+                    ) { item ->
+                        UpgradeCard(item, snapshot.timestamp)
+                    }
+
+                    val catalogueItems = ordered.filter { it.timerSeconds == null }
+                    gridItems(
+                        catalogueItems,
+                        key = { "catalog_${key}_${it.identity}_${it.dataId}" }
+                    ) { item ->
+                        VillageGridItemCard(
+                            item = item,
+                            supplemental = supplementalCatalog[item.dataId],
+                            upgrade = upgradeCatalog[item.dataId],
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            selectedItem = item
+                        }
+                    }
+
+                    if (key == "troops" && showSuperTroops) {
+                        item(key = "super_troops_roster", span = { GridItemSpan(maxLineSpan) }) {
+                            SuperTroopsRoster(baseItems, upgradeCatalog)
+                        }
+                    }
+                    if (key == "equipment") {
+                        if (showAnnouncedBlizzardAxe) {
+                            item(key = "announced_blizzard_axe", span = { GridItemSpan(maxLineSpan) }) {
+                                AnnouncedBlizzardAxeCard()
+                            }
+                        }
+                        item(key = "equipment_cost_notice", span = { GridItemSpan(maxLineSpan) }) {
+                            VillageItemDetailField("LƯU Ý VỀ CHI PHÍ EPIC", EQUIPMENT_COST_DATA_NOTICE)
                         }
                     }
                 }
