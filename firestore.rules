@@ -151,9 +151,7 @@ service cloud.firestore {
               'lastActiveAt', 'lastBackgroundAt', 'activityUpdatedAt', 'lastActivityEvent'
             ])
             || (
-              request.resource.data.diff(resource.data).affectedKeys().hasAll([
-                'activityUpdatedAt', 'lastActivityEvent'
-              ])
+              request.resource.data.diff(resource.data).affectedKeys().hasAny(['activityUpdatedAt'])
               && request.resource.data.activityUpdatedAt == request.time
               && (
                 (
