@@ -6,7 +6,7 @@ AILIO là thương hiệu phát triển dự án Android COC-LIO, ứng dụng t
 
 - Không đăng nhập Supercell ID, không yêu cầu API key.
 - Phân tích JSON, lưu lịch sử nhập và theo dõi tiến trình cơ bản được thực hiện cục bộ trên điện thoại.
-- Đăng nhập Google và hồ sơ tài khoản cần Internet; JSON làng và lịch sử nhập được xử lý, lưu cục bộ trên điện thoại. Phiên bản hiện tại không đồng bộ JSON lên đám mây.
+- Đăng nhập Google và hồ sơ tài khoản cần Internet; hồ sơ xác thực và thông tin kỹ thuật tối thiểu được đồng bộ lên Firestore để duy trì tài khoản. JSON làng và lịch sử nhập được xử lý, lưu cục bộ trên điện thoại; không đồng bộ JSON lên đám mây.
 - Không cần kết nối mạng để phân tích JSON đã có và xem dữ liệu đã lưu cục bộ; những nội dung cần tải từ Internet có thể chưa hiển thị khi ngoại tuyến.
 - Mỗi lần nhập là một ảnh chụp dữ liệu tại thời điểm game xuất JSON.
 - Lần nhập đầu tạo mốc ban đầu; lần nhập kế tiếp cùng Player Tag được so sánh để tìm thay đổi.
@@ -74,7 +74,7 @@ Google Sign-In được dùng để xác thực tài khoản. Hồ sơ Google c�
 
 ## Dữ liệu tài khoản và quyền riêng tư
 
-- Trước khi đăng nhập, người dùng xác nhận một lần rằng đã đọc và đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư.
+- Màn hình đăng nhập không chặn người dùng bằng checkbox hoặc hộp thoại xác nhận dữ liệu; Điều khoản sử dụng và Chính sách quyền riêng tư được đặt thành liên kết để người dùng chủ động mở xem.
 - Hồ sơ cần thiết gồm UID, email, tên/ảnh hồ sơ Google, trạng thái xác minh email, nhà cung cấp đăng nhập và metadata tài khoản (số lần đăng nhập, thời điểm tạo/cập nhật/đăng nhập gần nhất) được lưu trong Firestore.
 - JSON làng, Player Tag, tên làng và tiến trình được xử lý, lưu cục bộ; phiên bản hiện tại không tải JSON lên Cloud Firestore.
 - Analytics, Crashlytics, Performance Monitoring và ghi nhận hoạt động/thiết bị không được bật. Ứng dụng không đọc hoặc lưu IP, IMEI, số sê-ri, MAC, Android ID, vị trí GPS, SMS, danh bạ hoặc lịch sử cuộc gọi trong hồ sơ tài khoản.
