@@ -941,6 +941,17 @@ private fun CocLioApp(
         }
     }
 
+    val firstLaunchNotificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        AppPreferences.setNotificationsEnabled(context, activeProfile, granted)
+        notificationsEnabled = granted
+        UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, granted)
+        if (!granted) {
+            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo cho COC-LIO.") }
+        }
+    }
+
 
     val testNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -1048,8 +1059,28 @@ private fun CocLioApp(
     }
 
 
+    LaunchedEffect(Unit) {
+        val permissionPrefs = context.getSharedPreferences("coc_lio_permission_state", android.content.Context.MODE_PRIVATE)
+        if (!permissionPrefs.getBoolean("notification_permission_requested_v1", false)) {
+            permissionPrefs.edit().putBoolean("notification_permission_requested_v1", true).apply()
+            if (
+                Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                delay(800)
+                firstLaunchNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                AppPreferences.setNotificationsEnabled(context, activeProfile, true)
+                notificationsEnabled = true
+                UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, true)
+            }
+        }
+    }
+
     LaunchedEffect(activeProfile) {
-        AppPreferences.ensureNotificationPreferences(context, activeProfile, false)
+        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        AppPreferences.ensureNotificationPreferences(context, activeProfile, notificationPermissionGranted)
         notificationsEnabled = AppPreferences.notificationsEnabled(context, activeProfile)
         history = VillageStore.loadAll(context, activeProfile)
         current = history.firstOrNull()
