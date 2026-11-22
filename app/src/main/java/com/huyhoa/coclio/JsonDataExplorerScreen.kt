@@ -212,7 +212,7 @@ internal fun JsonDataExplorerScreen(snapshot: VillageSnapshot) {
                     letterSpacing = 0.35.sp
                 )
                 Text(
-                    "Các nhóm được xếp theo thứ tự trong game. Chạm vào nhóm để mở chi tiết.",
+                    "Các nhóm hiển thị bằng icon và cấp độ. Chạm vào icon để xem thông tin chi tiết.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 9.sp
                 )
@@ -580,9 +580,11 @@ private fun JsonCatalogIconTile(
                 )
             }
 
-            item.level?.let { level ->
+            val levelLabel = item.level?.takeIf { it > 0 }?.toString()
+                ?: if (item.count > 0) "?" else null
+            levelLabel?.let { level ->
                 Text(
-                    level.toString(),
+                    level,
                     color = Color.White,
                     fontSize = 8.sp,
                     lineHeight = 9.sp,
