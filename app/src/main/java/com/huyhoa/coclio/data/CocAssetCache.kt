@@ -103,15 +103,24 @@ class CocAssetPrefetchWorker(
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
         val profile = inputData.getString("profile") ?: "local"
-        val urls = VillageStore.loadAll(applicationContext, profile)
+        val catalogueUrls = CocUpgradeCatalog.all(applicationContext)
+            .values
+            .asSequence()
+            .flatMap { CocAssets.imageUrls(it).asSequence() }
+            .toList()
+
+        val villageUrls = VillageStore.loadAll(applicationContext, profile)
             .asSequence()
             .flatMap { it.items.asSequence() }
             .mapNotNull(CocAssets::imageUrl)
-            .distinct()
             .toList()
 
+        val urls = (catalogueUrls + villageUrls).distinct()
         val failedCount = CocAssetCache.prefetch(applicationContext, urls)
-        return if (failedCount > 0) Result.retry() else Result.success()
+
+        // Keep the UI usable when an upstream icon is missing; the loader will still
+        // attempt direct URL loading when that item is displayed.
+        return if (isStopped) Result.retry() else Result.success()
     }
 
     companion object {
