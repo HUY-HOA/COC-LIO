@@ -32,18 +32,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## ClashKingAssets supplemental game data and CDN references
+## Legacy third-party data removal note
 
-The supplemental game-data snapshot in `app/src/main/assets/coc_upgrade/supplemental_catalog.json` is based in part on the static game data from:
-
-- Repository: https://github.com/ClashKingInc/ClashKingAssets
-- Snapshot commit: `6da8ce864afe2b4510d3342e1c7374e48d7f5a49`
-- Upstream license: GNU General Public License v3.0 (GPL-3.0)
-- License text: [licenses/GPL-3.0.txt](licenses/GPL-3.0.txt)
-
-The repository also references artwork hosted by the upstream project's CDN at `https://assets.clashk.ing/`; those image files are fetched remotely and are not bundled as binary image files in this repository. The relevant game-data provenance and snapshot dates are recorded in `app/src/main/assets/coc_upgrade/source.json`.
-
-The GPL-3.0 terms apply to the relevant upstream-derived material. This notice does not relicense third-party material or grant rights to Supercell trademarks or game artwork. Review the upstream license and source notices before redistributing modified versions.
+The earlier migration candidate contained supplemental game data and image references attributed to a separate community project. That data has not yet been fully replaced with independently verified records. Do not use or redistribute that legacy-derived material as part of the cleaned release; remaining catalog assets must be re-sourced and validated before release.
 
 ## Clash of Clans marks and game assets
 
