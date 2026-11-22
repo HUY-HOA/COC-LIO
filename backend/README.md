@@ -1,57 +1,74 @@
 # COC-LIO Cloudflare Auth API
 
-COC-LIO backend migration target: Cloudflare Worker + D1 + Google OAuth. The Android app retains local JSON storage and does not upload village JSON to the cloud.
+COC-LIO dùng Cloudflare Worker + D1 làm backend duy nhất cho xác thực Google, hồ sơ tài khoản, phân quyền và phiên đăng nhập. APK Android không tích hợp Firebase SDK. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
 
-## Resources
+## Tài nguyên Cloudflare
 
-- Worker: coc-lio-auth-api
-- D1 database: coc_lio_auth
-- D1 database ID: 124bcbff-c580-4d58-8a4b-1879bfa78b24
-- COC account workers.dev subdomain: coc-lio-huyhoahaikba
-- API base URL: https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev
+- Worker: `coc-lio-auth-api`
+- D1 database: `coc_lio_auth`
+- Database ID: `124bcbff-c580-4d58-8a4b-1879bfa78b24`
+- API base URL: `https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev`
+- D1 binding: `DB`
 
-## Authentication and ownership
+## Đăng nhập và phân quyền
 
-- Android Credential Manager obtains a Google ID token for the existing Web application OAuth Client ID.
-- The Worker verifies Google's RS256 signature, issuer, exact audience, expiration, verified email, and one-time nonce.
-- The Worker issues random opaque bearer sessions. Only the token hash is stored in D1.
-- OWNER_EMAIL is matched only after Google's token signature and verified-email claim have been validated. Configure it to the actual COC-LIO owner email after checking the legacy Firebase owner record. Do not set the owner email based only on the Cloudflare account email.
-- All other Google accounts receive the CUSTOMER role.
-- Admin account listing, disabling, and profile deletion are restricted to OWNER.
+- Android Credential Manager lấy Google ID token từ Web OAuth Client ID.
+- Worker xác minh chữ ký RS256, issuer, audience, hạn token, email đã xác minh và nonce dùng một lần.
+- Worker cấp bearer session ngẫu nhiên; chỉ hash của token được lưu trong D1.
+- Hồ sơ OWNER đã nhập vào D1 được giữ nguyên. Tài khoản Google mới được cấp vai trò CUSTOMER.
+- Chỉ OWNER được xem danh sách tài khoản, khóa/mở khóa và xóa hồ sơ.
+- Không sử dụng access token của Google làm session token của ứng dụng.
 
-## Required Worker configuration
+## Cấu hình Worker
 
-Set these as Worker secrets/variables before enabling production login:
+Bắt buộc:
 
-- Secret GOOGLE_CLIENT_ID: the existing Web application OAuth Client ID currently stored as the GitHub Actions secret GOOGLE_WEB_CLIENT_ID.
-- Variable OWNER_EMAIL: the COC-LIO owner email confirmed from the existing Firebase Authentication user matching the legacy owner UID T0PXzlCfddNZsWZzva2v1NCrWOf2.
-- Optional variable GOOGLE_ALLOWED_AZP: comma-separated Android OAuth Client IDs if Google includes an azp claim separate from the web audience.
-- D1 binding DB: coc_lio_auth.
+- Secret `GOOGLE_CLIENT_ID`: cùng Web OAuth Client ID công khai được lưu trong GitHub Actions secret `GOOGLE_WEB_CLIENT_ID`.
+- D1 binding `DB`: trỏ tới database `coc_lio_auth`.
 
-Never put the Client Secret, Cloudflare API token, service-account JSON, or private keys in the APK or source code.
+Tùy chọn:
+
+- Variable `OWNER_EMAIL`: chỉ dùng khi khởi tạo một hồ sơ OWNER mới. Hồ sơ OWNER hiện tại đã tồn tại trong D1 nên không cần khai báo lại.
+- Variable `GOOGLE_ALLOWED_AZP`: danh sách Android OAuth Client ID, phân tách bằng dấu phẩy, chỉ khi token có claim `azp` riêng.
+- Variable `SESSION_TTL_SECONDS`: thời hạn phiên, mặc định 2592000 giây.
+
+Không đặt Google Client Secret, Cloudflare API token, service-account key hoặc private key vào APK hay mã nguồn.
 
 ## API
 
-- GET /health
-- POST /api/auth/challenge
-- POST /api/auth/google
-- GET /api/auth/me
-- POST /api/auth/logout
-- POST /api/account/consent
-- PATCH /api/account/profile
-- GET /api/admin/accounts
-- PATCH /api/admin/accounts/:googleSub
-- DELETE /api/admin/accounts/:googleSub
+- `GET /health`
+- `GET /terms` — Điều khoản sử dụng
+- `GET /privacy` — Chính sách quyền riêng tư
+- `POST /api/auth/challenge`
+- `POST /api/auth/google`
+- `GET /api/auth/me`
+- `POST /api/auth/logout`
+- `POST /api/account/consent`
+- `PATCH /api/account/profile`
+- `GET /api/admin/accounts`
+- `PATCH /api/admin/accounts/:googleSub`
+- `DELETE /api/admin/accounts/:googleSub`
 
-## Migration and data preservation
+Trang gốc `/` chuyển hướng đến `/terms`. Điều khoản và chính sách quyền riêng tư được Worker phục vụ trực tiếp; không cần một dịch vụ hosting Firebase riêng.
 
-- Existing Firestore users/{firebaseUid} documents must be exported together with Firebase Authentication providerData so the legacy Firebase UID can be mapped to the stable Google OIDC sub.
-- Import existing owner and customer profiles into D1 before moving users to the new APK. Preserve the legacy UID in legacy_firebase_uid; do not use Firebase UID as the new authentication identity.
-- Existing accountDisabled values must become D1 status = DISABLED.
-- Required consent version/timestamp must be preserved where available. Users who have not accepted the current notice must accept it before using the app.
-- Keep Firebase Authentication, Firestore, Firestore Rules and the current public website intact until D1 profile import, owner access, customer login, disable/enable, and update APK tests pass.
-- The app continues to keep village JSON, Player Tag, names, history, reminders, and widget state locally on each device. No cloud-village sync is introduced by this migration.
+## Dữ liệu và quyền riêng tư
 
-## Deployment
+D1 lưu định danh Google, email đã xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, phiên bản đồng ý, thời điểm/số lần đăng nhập và session hash. Thông tin kỹ thuật được giới hạn ở hãng/model thiết bị và phiên bản Android/ứng dụng.
 
-From backend/, run npm run check, apply migrations/0001_identity_and_profiles.sql to the COC account's D1 database, configure the secrets/variables above, then deploy coc-lio-auth-api. Use the API base URL configured above. This repository branch is a migration candidate; Firebase has not been removed from the production APK yet.
+JSON làng, Player Tag, tên làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu trên thiết bị. Worker không nhận nội dung JSON làng.
+
+Các mã định danh từ hệ thống tài khoản cũ được giữ lại dưới dạng metadata lịch sử để bảo toàn liên kết hồ sơ đã nhập; chúng không được sử dụng để xác thực hoặc gọi dịch vụ cũ.
+
+## Kiểm tra và triển khai
+
+Từ thư mục `backend/`:
+
+```bash
+npm run check
+npx wrangler d1 migrations apply coc_lio_auth --remote
+npx wrangler deploy
+```
+
+Sau triển khai, kiểm tra `/health`; cả `googleAuthConfigured` và `databaseConfigured` phải là `true`. Thử đăng nhập một tài khoản OWNER hiện có và một tài khoản CUSTOMER; kiểm tra chấp thuận điều khoản, khóa/mở khóa, đăng xuất, khôi phục phiên và xóa hồ sơ.
+
+Không build APK trong workflow này. APK chỉ được build khi có yêu cầu riêng.
