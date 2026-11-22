@@ -749,7 +749,8 @@ private fun CocLioApp(
     var selectedTab by remember { mutableStateOf(2) }
     var jsonSection by rememberSaveable { mutableStateOf(0) }
     val navigationItems = listOf(
-        AppNavigationItem("history", "JSON", 2),
+        AppNavigationItem("village", "Làng", 2),
+        AppNavigationItem("json-data", "Dữ liệu JSON", 5),
         AppNavigationItem("settings", "Cài đặt", 4)
     )
     LaunchedEffect(navigationItems, selectedTab) {
@@ -1315,9 +1316,8 @@ private fun CocLioApp(
                 val navItems = navigationItems
                 navItems.forEach { item ->
                     val navigationIcon = when (item.id) {
-                        "home" -> Icons.Outlined.Home
-                        "buildings" -> Icons.Outlined.AccountBalanceWallet
-                        "history" -> Icons.Outlined.Code
+                        "village" -> Icons.Outlined.Home
+                        "json-data" -> Icons.Outlined.Code
                         else -> Icons.Outlined.Settings
                     }
                     NavigationBarItem(
@@ -1416,7 +1416,7 @@ private fun CocLioApp(
                                     onImport = { requestImportJson() },
                                     onOpenGame = { openClashOfClans(context) }
                                 )
-                                1 -> current?.let {
+                                else -> current?.let {
                                     BuildingsAndArmyScreen(
                                         snapshot = it
                                     )
@@ -1424,7 +1424,10 @@ private fun CocLioApp(
                                     onImport = { requestImportJson() },
                                     onOpenGame = { openClashOfClans(context) }
                                 )
-                                else -> HistoryScreen(
+                            }
+                        }
+                    }
+                    5 -> HistoryScreen(
                         history = history,
                         deletedVillages = deletedVillages,
                         pinnedTags = pinnedTags,
@@ -1471,9 +1474,6 @@ private fun CocLioApp(
                             }
                         },
                     )
-                            }
-                        }
-                    }
                     4 -> SettingsScreen(
                         accountEmail = activeProfile.takeUnless { it == "local" },
                         isAdmin = FirebaseAccountAdministration.isOwner(FirebaseAuth.getInstance().currentUser?.uid),
@@ -1689,7 +1689,7 @@ private fun CocLioApp(
 
 }
 
-// Login stays non-blocking: users can open the published terms and privacy policy without a data-consent checkbox or modal.
+// Login screen contains only the Google sign-in action; no separate terms or data-consent prompt.
 @Composable
 private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
@@ -1697,8 +1697,6 @@ private fun GoogleLoginStartScreen(
     readError: String?,
     onGoogleSignIn: () -> Unit
 ) {
-    val uriHandler = LocalUriHandler.current
-
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1731,33 +1729,13 @@ private fun GoogleLoginStartScreen(
                 }
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
-                    "Đăng nhập Google để xác thực và duy trì hồ sơ tài khoản COC-LIO. JSON làng và lịch sử nhập vẫn được lưu trên điện thoại. Chi tiết xử lý thông tin được nêu trong Chính sách quyền riêng tư.",
+                    "Đăng nhập Google để sử dụng COC-LIO. JSON làng và lịch sử nhập được lưu trên điện thoại.",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 10.sp,
                     lineHeight = 15.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = {
-                        runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/terms")
-                        }
-                    }) {
-                        Text("ĐIỀU KHOẢN", fontSize = 9.sp)
-                    }
-                    TextButton(onClick = {
-                        runCatching {
-                            uriHandler.openUri("https://coc-lio-73de9.firebaseapp.com/privacy")
-                        }
-                    }) {
-                        Text("CHÍNH SÁCH RIÊNG TƯ", fontSize = 9.sp)
-                    }
-                }
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 NeonButton(
                     text = if (isBusy) "ĐANG MỞ GOOGLE..." else "ĐĂNG NHẬP GOOGLE",
@@ -1776,11 +1754,10 @@ private fun JsonSectionTabs(
     selected: Int,
     onSelected: (Int) -> Unit
 ) {
-    val labels = listOf("TỔNG QUAN", "THÔNG TIN", "DỮ LIỆU JSON")
+    val labels = listOf("TỔNG QUAN", "THÔNG TIN")
     val icons = listOf(
         Icons.Outlined.Home,
-        Icons.Outlined.AccountBalanceWallet,
-        Icons.Outlined.Code
+        Icons.Outlined.AccountBalanceWallet
     )
     Row(
         modifier = Modifier
