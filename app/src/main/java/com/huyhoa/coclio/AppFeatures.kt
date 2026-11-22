@@ -2049,7 +2049,10 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             ProfileDataRow("Số lần mở ứng dụng", account.appOpenCount.toString())
                             ProfileDataRow("Mở lần đầu", formatAdminAccountTime(account.firstOpenedAt))
                             ProfileDataRow("Mở gần nhất", formatAdminAccountTime(account.lastOpenedAt))
-                            ProfileDataRow("Hoạt động gần nhất", formatAdminAccountTime(account.lastActiveAt))
+                            ProfileDataRow(
+                                "Hoạt động gần nhất",
+                                formatAdminAccountTime(maxOf(account.lastActiveAt, account.lastBackgroundAt))
+                            )
                             ProfileDataRow("Đăng nhập gần nhất", formatAdminAccountTime(account.lastSignInAt))
                             ProfileDataRow("Tạo hồ sơ", formatAdminAccountTime(account.createdAt))
                             ProfileDataRow("Cập nhật hồ sơ", formatAdminAccountTime(account.updatedAt))
