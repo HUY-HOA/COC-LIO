@@ -204,7 +204,7 @@ private data class AppNavigationItem(
 
 internal fun previousCocLioNavigationState(selectedTab: Int, jsonSection: Int): Pair<Int, Int>? =
     when {
-        selectedTab != 2 -> 2 to jsonSection
+        selectedTab != 2 -> 2 to jsonSection.coerceIn(0, 1)
         jsonSection != 0 -> 2 to 0
         else -> null
     }
