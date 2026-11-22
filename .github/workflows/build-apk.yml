@@ -65,7 +65,7 @@ jobs:
           value = raw.strip()
           if raw != value:
               sys.exit("::error::GOOGLE_WEB_CLIENT_ID có khoảng trắng ở đầu hoặc cuối.")
-          if not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\\.com", value):
+          if not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", value):
               sys.exit("::error::GOOGLE_WEB_CLIENT_ID thiếu hoặc sai định dạng Web OAuth Client ID.")
           if not value.startswith("854984158580-"):
               sys.exit("::error::GOOGLE_WEB_CLIENT_ID không thuộc dự án OAuth COC-LIO.")
