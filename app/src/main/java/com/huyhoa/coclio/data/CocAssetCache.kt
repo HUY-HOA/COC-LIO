@@ -116,11 +116,10 @@ class CocAssetPrefetchWorker(
             .toList()
 
         val urls = (catalogueUrls + villageUrls).distinct()
-        val failedCount = CocAssetCache.prefetch(applicationContext, urls)
-
-        // Keep the UI usable when an upstream icon is missing; the loader will still
-        // attempt direct URL loading when that item is displayed.
-        return if (isStopped) Result.retry() else Result.success()
+        // Missing upstream images must not block app use or keep the worker retrying
+        // forever. The image loader can still try the URL when an item is displayed.
+        CocAssetCache.prefetch(applicationContext, urls)
+        return Result.success()
     }
 
     companion object {
