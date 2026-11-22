@@ -2345,15 +2345,10 @@ private fun CategoryScreen(
     var upgradeCatalog by remember(context) {
         mutableStateOf<Map<Int, CocUpgradeEntry>>(emptyMap())
     }
-    var supplementalCatalog by remember(context) {
-        mutableStateOf<Map<Int, SupplementalCatalogEntry>>(emptyMap())
-    }
     LaunchedEffect(context) {
-        val catalogs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            CocUpgradeCatalog.all(context) to LocalSupplementalCatalog.load(context)
+        upgradeCatalog = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            CocUpgradeCatalog.all(context)
         }
-        upgradeCatalog = catalogs.first
-        supplementalCatalog = catalogs.second
     }
     var selectedFilter by remember(snapshot.tag, snapshot.timestamp, tab, selectedBase) {
         mutableStateOf("all")
@@ -2407,8 +2402,6 @@ private fun CategoryScreen(
                 else -> null
             }
         }?.takeIf { it in setOf("defense", "resources", "traps", "army", "walls", "other") }
-            ?: supplementalCatalog[item.dataId]?.category
-                ?.takeIf { it in setOf("defense", "resources", "traps", "army", "walls", "other") }
             ?: when {
                 item.sectionKey == "traps" || item.sectionKey == "traps2" -> "traps"
                 item.dataId in resourceIds -> "resources"
@@ -2425,9 +2418,7 @@ private fun CategoryScreen(
             "guardian" -> "guardians"
             "hero-equipment" -> "equipment"
             "squad" -> "squads"
-            else -> supplementalCatalog[item.dataId]?.category
-                ?.takeIf { it in setOf("troops", "heroes", "spells", "pets", "guardians", "equipment", "other") }
-                ?: when (item.sectionKey) {
+            else -> when (item.sectionKey) {
                     "units", "units2", "siege_machines" -> "troops"
                     "heroes", "heroes2" -> "heroes"
                     "spells" -> "spells"
@@ -2464,7 +2455,6 @@ private fun CategoryScreen(
 
     fun rarityFor(item: VillageItem): String? =
         upgradeCatalog[item.dataId]?.rarity?.takeIf { it.isNotBlank() }
-            ?: supplementalCatalog[item.dataId]?.rarity?.takeIf { it.isNotBlank() }
             ?: if (item.sectionKey == "equipment") equipmentRarity(item.dataId) else null
 
     val categoryFiltered = when {
@@ -2663,7 +2653,6 @@ private fun CategoryScreen(
                                         rowItems.forEach { item ->
                                             VillageGridItemCard(
                                                 item = item,
-                                                supplemental = supplementalCatalog[item.dataId],
                                                 upgrade = upgradeCatalog[item.dataId],
                                                 modifier = Modifier.weight(1f)
                                             ) {
@@ -2691,7 +2680,6 @@ private fun CategoryScreen(
         selectedItem?.let { item ->
             VillageItemDetailDialog(
                 item = item,
-                supplemental = supplementalCatalog[item.dataId],
                 blacksmithLevel = blacksmithLevel,
                 hallLevel = hallLevel,
                 upgradeCatalog = upgradeCatalog,
@@ -3011,18 +2999,15 @@ private fun SuperTroopsRoster(
 @Composable
 private fun VillageGridItemCard(
     item: VillageItem,
-    supplemental: SupplementalCatalogEntry?,
     upgrade: CocUpgradeEntry?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val itemName = item.name
     val cardMaxLevel = upgrade?.let { CocUpgradeCatalog.currentMaxLevel(it) }
-        ?: supplemental?.maxLevel
     val isEquipment = upgrade?.category == "hero-equipment" || item.sectionKey == "equipment"
     val isSquad = upgrade?.category == "squad"
     val rarity = upgrade?.rarity?.takeIf { it.isNotBlank() }
-        ?: supplemental?.rarity?.takeIf { it.isNotBlank() }
         ?: if (isEquipment) equipmentRarity(item.dataId) else null
     val heroId = if (isEquipment) {
         upgrade?.hero?.takeIf { it.isNotBlank() } ?: equipmentHeroId(item.dataId)
@@ -3060,16 +3045,7 @@ private fun VillageGridItemCard(
                 .padding(2.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (supplemental?.imageUrl?.isNotBlank() == true) {
-                AsyncImage(
-                    model = supplemental.imageUrl,
-                    contentDescription = itemName,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                CategoryImage(item, 46)
-            }
+            CategoryImage(item, 46)
         }
         Text(
             itemName,
@@ -4118,7 +4094,6 @@ private fun ItemRarityBadge(rarity: String) {
 @Composable
 private fun VillageItemDetailDialog(
     item: VillageItem,
-    supplemental: SupplementalCatalogEntry?,
     blacksmithLevel: Int?,
     hallLevel: Int?,
     upgradeCatalog: Map<Int, CocUpgradeEntry>,
@@ -4127,10 +4102,8 @@ private fun VillageItemDetailDialog(
 ) {
     val upgradeEntry = upgradeCatalog[item.dataId]
     val rarity = upgradeEntry?.rarity?.takeIf { it.isNotBlank() }
-        ?: supplemental?.rarity?.takeIf { it.isNotBlank() }
         ?: if (item.sectionKey == "equipment") equipmentRarity(item.dataId) else null
     val maxLevel = upgradeEntry?.let { CocUpgradeCatalog.currentMaxLevel(it) }
-        ?: supplemental?.maxLevel
     val hallMax = upgradeEntry?.let { CocUpgradeCatalog.maxLevelAtHall(it, hallLevel, upgradeCatalog) }
     val blacksmithMax = upgradeEntry?.let {
         CocUpgradeCatalog.maxEquipmentAtBlacksmithLevel(it, blacksmithLevel, upgradeCatalog)
@@ -4154,8 +4127,7 @@ private fun VillageItemDetailDialog(
     val itemName = item.name
     val description = EquipmentDescriptionsVi[item.dataId]
         ?: CatalogDescriptionsVi[item.dataId]
-        ?: supplemental?.description?.takeIf { it.isNotBlank() }
-    val levelDetails = supplemental?.levelDetails.orEmpty()
+    val levelDetails: Map<Int, List<String>> = emptyMap()
     val availableStatsLevels = (levelDetails.keys + upgradeEntry?.levels.orEmpty().map { it.level })
         .distinct()
         .sorted()
@@ -4188,16 +4160,7 @@ private fun VillageItemDetailDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (supplemental?.imageUrl?.isNotBlank() == true) {
-                        AsyncImage(
-                            model = supplemental.imageUrl,
-                            contentDescription = itemName,
-                            modifier = Modifier.size(70.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    } else {
-                        CategoryImage(item, 70)
-                    }
+                    CategoryImage(item, 70)
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -4606,21 +4569,6 @@ private fun VillageItemDetailDialog(
                     }
                 }
 
-                supplemental?.aliases?.takeIf { it.isNotEmpty() }?.let {
-                    VillageItemDetailField("Tên gọi khác", it.joinToString(", "))
-                }
-                supplemental?.requirements?.takeIf { it.isNotEmpty() }?.let { requirements ->
-                    VillageItemDetailField(
-                        "Yêu cầu mở khóa",
-                        requirements.joinToString("\n") { localizedCatalogText(it) }
-                    )
-                }
-                supplemental?.abilityType?.takeIf { it.isNotBlank() }?.let {
-                    VillageItemDetailField(
-                        "Loại kỹ năng",
-                        if (it == "active") "Chủ động" else "Bị động"
-                    )
-                }
                 if (availableStatsLevels.isNotEmpty()) {
                     Text(
                         "THÔNG SỐ THEO CẤP",
@@ -4669,12 +4617,6 @@ private fun VillageItemDetailDialog(
                         }
                     }
                 }
-                supplemental?.upgradeCost?.takeIf { it.isNotBlank() }?.let {
-                    VillageItemDetailField("Chi phí nâng cấp", it)
-                }
-                supplemental?.upgradeDurationSeconds?.let {
-                    VillageItemDetailField("Thời gian nâng cấp", formatDuration(it))
-                }
                 if (item.details.isNotEmpty()) {
                     Text("THÔNG TIN TỪ DỮ LIỆU LÀNG", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     item.details.forEachIndexed { index, value ->
@@ -4690,7 +4632,7 @@ private fun VillageItemDetailDialog(
                         )
                     }
                 }
-                if (supplemental == null && description == null && item.details.isEmpty() && item.properties.isEmpty() &&
+                if (description == null && item.details.isEmpty() && item.properties.isEmpty() &&
                     item.timerSeconds == null && item.helperCooldownSeconds == null
                 ) {
                     Text(
@@ -4698,16 +4640,6 @@ private fun VillageItemDetailDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp
                     )
-                }
-                if (supplemental?.details?.isNotEmpty() == true) {
-                    Text("THÔNG TIN BỔ SUNG", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    supplemental.details.forEachIndexed { index, value ->
-                        val separator = value.indexOf(':')
-                        val rawLabel = if (separator > 0) value.substring(0, separator).trim() else "Chi tiết ${index + 1}"
-                        val rawValue = if (separator > 0) value.substring(separator + 1).trim() else value
-                        val (label, displayValue) = localizedCatalogField(rawLabel, rawValue)
-                        VillageItemDetailField(label, displayValue)
-                    }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text("ĐÓNG")
