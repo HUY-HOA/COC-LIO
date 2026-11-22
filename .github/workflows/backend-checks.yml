@@ -37,3 +37,6 @@ jobs:
       - name: Run backend checks
         working-directory: backend
         run: npm run check
+      - name: Validate Worker and static asset bundle
+        working-directory: backend
+        run: npx --yes wrangler@4 deploy --dry-run
