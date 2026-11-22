@@ -616,9 +616,11 @@ private fun NeonButton(
 }
 
 class MainActivity : ComponentActivity() {
+    private var resumeGeneration by mutableStateOf(0)
+
     override fun onResume() {
         super.onResume()
-        AccountActivityTracker.start(this)
+        resumeGeneration += 1
         FloatingJsonOverlayController.onHostResume(this)
     }
 
@@ -1155,7 +1157,8 @@ private fun CocLioApp(
             }
     }
 
-    LaunchedEffect(isGoogleSignedIn, activeProfile) {
+    val lifecycleResumeGeneration = resumeGeneration
+    LaunchedEffect(isGoogleSignedIn, activeProfile, lifecycleResumeGeneration) {
         AccountPrivacyConsent.applyCollectionSettings(context, AccountPrivacyChoice())
         if (isGoogleSignedIn) {
             AccountActivityTracker.start(context)
