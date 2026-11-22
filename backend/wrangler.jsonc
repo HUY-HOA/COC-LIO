@@ -4,6 +4,13 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-22",
   "workers_dev": true,
+  "account_id": "15f0ff55def4b599f498beba371333b4",
+  "assets": {
+    "directory": "../website",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": ["/api/*", "/health"]
+  },
   "observability": {
     "enabled": false
   },
