@@ -11,6 +11,7 @@
     <application
         android:name=".CocLioApplication"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="COC-LIO"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
