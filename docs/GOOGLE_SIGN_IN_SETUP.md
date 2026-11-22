@@ -19,19 +19,20 @@ Trong repository COC-LIO → Settings → Secrets and variables → Actions, c�
 
 | Secret | Nội dung |
 |---|---|
-| `GOOGLE_WEB_CLIENT_ID` | Web OAuth Client ID công khai của COC-LIO |
+| `GOOGLE_WEB_CLIENT_ID` | Web OAuth Client ID công khai của COC-LIO; cũng được dùng để cấu hình Worker secret `GOOGLE_CLIENT_ID` |
 | `ANDROID_KEYSTORE_BASE64` | Keystore release mã hóa Base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | Mật khẩu keystore |
 | `ANDROID_KEY_ALIAS` | Alias của khóa ký |
 | `ANDROID_KEY_PASSWORD` | Mật khẩu khóa ký |
+| `CLOUDFLARE_API_TOKEN` | Token Cloudflare có quyền Workers Scripts: Edit trên account COC-LIO để workflow triển khai Worker và website |
 
 Bốn secret ký APK phải tiếp tục giữ nguyên giữa các bản cập nhật để APK mới có thể cài đè bản cũ. Không commit file keystore vào repository.
 
 ## 3. Cloudflare Worker
 
-Trong Cloudflare Dashboard, chọn account COC-LIO → Workers & Pages → `coc-lio-auth-api` → Settings → Variables and Secrets.
+Workflow `.github/workflows/deploy-coclio-website.yml` tự đặt Worker Secret `GOOGLE_CLIENT_ID` bằng cùng giá trị `GOOGLE_WEB_CLIENT_ID` rồi triển khai Worker và website assets. Workflow cần GitHub Actions secret `CLOUDFLARE_API_TOKEN` có quyền triển khai Worker trong account COC-LIO. Không cần chép Client ID vào mã nguồn hoặc APK.
 
-Tạo **Secret** có tên `GOOGLE_CLIENT_ID` và dán chính Web OAuth Client ID ở mục 1. Đây là Client ID công khai, không phải Client Secret.
+Khi cấu hình thủ công, mở Cloudflare → Workers & Pages → `coc-lio-auth-api` → Settings → Variables and Secrets, rồi tạo Secret `GOOGLE_CLIENT_ID` bằng Web OAuth Client ID. Đây là Client ID công khai, không phải Client Secret.
 
 Worker cần D1 binding `DB` trỏ tới `coc_lio_auth`, Secret `GOOGLE_CLIENT_ID` và `SESSION_TTL_SECONDS` mặc định 2592000 giây. `OWNER_EMAIL` chỉ là cấu hình tùy chọn khi khởi tạo một hồ sơ chủ sở hữu mới; hồ sơ OWNER hiện có đã được giữ trong D1 nên không cần khai báo lại.
 
