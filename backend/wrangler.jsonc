@@ -5,8 +5,7 @@
   "compatibility_date": "2026-11-22",
   "workers_dev": true,
   "observability": {
-    "enabled": true,
-    "logs": { "enabled": true, "head_sampling_rate": 0.1 }
+    "enabled": false
   },
   "d1_databases": [
     {
@@ -19,6 +18,6 @@
   "vars": {
     "RUNTIME_ENV": "production",
     "SESSION_TTL_SECONDS": "2592000",
-    "ALLOWED_ORIGINS": "https://coc-lio-73de9.firebaseapp.com,https://coc-lio-73de9.web.app"
+    "ALLOWED_ORIGINS": ""
   }
 }
