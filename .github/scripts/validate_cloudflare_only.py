@@ -16,11 +16,11 @@ FORBIDDEN_PATHS = [
     "backend/migration/export-firebase-users.mjs",
 ]
 PATTERNS = [
-    re.compile(r"com\\.google\\.firebase", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase", re.IGNORECASE),
     re.compile(r"Firebase(?:Auth|Firestore|Messaging|Analytics|Crashlytics|Performance)", re.IGNORECASE),
-    re.compile(r"google-services(?:\\.json)?", re.IGNORECASE),
+    re.compile(r"google-services(?:\.json)?", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
-    re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\\.rules", re.IGNORECASE),
+    re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
 ]
 SCAN_TARGETS = [
     ROOT / "app/src/main/java",
