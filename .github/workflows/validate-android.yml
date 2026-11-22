@@ -8,8 +8,13 @@ on:
       - "app/src/main/**/*.kt"
       - "app/src/main/assets/coc_upgrade/*.json"
       - "app/src/test/**/*.kt"
+      - "app/build.gradle.kts"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "app/src/main/AndroidManifest.xml"
       - ".github/workflows/validate-android.yml"
       - ".github/scripts/validate_coc_catalog.py"
+      - ".github/scripts/validate_cloudflare_only.py"
   push:
     branches:
       - main
