@@ -25,7 +25,6 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
     steps:
       - name: Checkout source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -49,18 +48,7 @@ jobs:
             echo "::error::CLOUDFLARE_ACCOUNT_ID thiếu hoặc sai định dạng."
             exit 1
           fi
-          if [[ ! "$GOOGLE_WEB_CLIENT_ID" =~ ^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$ ]]; then
-            echo "::error::GOOGLE_WEB_CLIENT_ID thiếu hoặc sai định dạng."
-            exit 1
-          fi
           echo "Thông tin triển khai đã được kiểm tra."
-
-      - name: Configure Google OAuth secret on Worker
-        working-directory: backend
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s' "$GOOGLE_WEB_CLIENT_ID" | npx --yes wrangler@4 secret put GOOGLE_CLIENT_ID
 
       - name: Apply D1 migrations
         working-directory: backend
@@ -95,7 +83,6 @@ jobs:
               raise SystemExit("Worker chưa nhận GOOGLE_CLIENT_ID.")
           if health.get("databaseConfigured") is not True:
               raise SystemExit("Worker chưa kết nối D1.")
-          print("Public Google OAuth Client ID (hex): " + str(health.get("googleClientId", "").encode("utf-8").hex()))
 
           checks = {
               "/": "COC-LIO",
