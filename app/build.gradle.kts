@@ -16,8 +16,6 @@ android {
         targetSdk = 35
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
-        val googleWebClientId = System.getenv("GOOGLE_WEB_CLIENT_ID") ?: ""
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"" + googleWebClientId.replace("\"", "") + "\"")
         val cocApiBaseUrl = System.getenv("COC_API_BASE_URL")
             ?: "https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev"
         buildConfigField("String", "COC_API_BASE_URL", "\"" + cocApiBaseUrl.replace("\"", "") + "\"")
