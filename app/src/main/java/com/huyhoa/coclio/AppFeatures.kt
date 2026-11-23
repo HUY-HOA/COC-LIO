@@ -1868,7 +1868,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(52.dp).clip(CircleShape)
                         )
                     } else {
-                        Icon(
+                        ComposeIcon(
                             Icons.Filled.AccountCircle,
                             contentDescription = AppText.translate(context, "Ảnh hồ sơ Google"),
                             modifier = Modifier.size(52.dp),
