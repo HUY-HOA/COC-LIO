@@ -373,6 +373,10 @@ async function googleLogin(request, env) {
 }
 
 async function getMe(request, env, session) {
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    "UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1 WHERE id = ?"
+  ).bind(now, session.user_id).run();
   const user = await env.DB.prepare(
     "SELECT id, email, display_name, preferred_name, role, email_verified, required_consent_version " +
     "FROM users WHERE id = ?"
