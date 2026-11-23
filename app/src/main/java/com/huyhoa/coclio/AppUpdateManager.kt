@@ -279,7 +279,7 @@ object AppUpdateManager {
         DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "Đường tải APK chuyển hướng quá nhiều lần."
         DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "Tệp APK đích đã tồn tại. Hãy thử tải lại."
         DownloadManager.ERROR_FILE_ERROR -> "Android không thể ghi tệp APK vào bộ nhớ."
-        DownloadManager.ERROR_BLOCKED -> "Android chặn tải xuống theo chính sách mạng hoặc thiết bị."
+
         else -> "Tải cập nhật thất bại (mã $reason). Hãy kiểm tra kết nối và dung lượng trống."
     }
 
