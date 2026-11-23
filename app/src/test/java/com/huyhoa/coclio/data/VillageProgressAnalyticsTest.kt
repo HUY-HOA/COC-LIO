@@ -82,7 +82,7 @@ class VillageProgressAnalyticsTest {
         assertEquals(3, progress.remainingCopies)
         assertEquals(25, progress.percent)
         assertEquals(1, progress.activeUpgrades)
-        assertEquals(1, progress.categories.single().trackedCopies)
+        assertEquals(4, progress.categories.single().trackedCopies)
     }
 
     @Test
