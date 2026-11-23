@@ -718,7 +718,7 @@ private fun CocLioApp(
             accountProfileReady = false
             accountProfileError = appErrorMessage(
                 error.message,
-                "Không thể kết nối máy chủ COC-LIO để xác minh phiên đăng nhập."
+                "Không thể kết nối máy chủ xác thực để xác minh phiên đăng nhập."
             )
         }
     }
@@ -880,7 +880,7 @@ private fun CocLioApp(
             AppPreferences.setNotificationsEnabled(context, activeProfile, false)
             notificationsEnabled = false
             UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
-            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo cho COC-LIO.") }
+            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo.") }
         }
     }
 
@@ -891,7 +891,7 @@ private fun CocLioApp(
         notificationsEnabled = granted
         UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, granted)
         if (!granted) {
-            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo cho COC-LIO.") }
+            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo.") }
         }
     }
 
@@ -907,7 +907,7 @@ private fun CocLioApp(
                 )
             }
         } else {
-            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo cho COC-LIO.") }
+            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo.") }
         }
     }
 
@@ -1106,7 +1106,7 @@ private fun CocLioApp(
                     "Đã tạo mốc dữ liệu đầu tiên",
                     listOf(
                         "Đã lưu dữ liệu cho " + (parsed.villageName ?: parsed.tag) + ".",
-                        "Từ lần xuất JSON tiếp theo, COC-LIO sẽ đối chiếu cấp độ và tiến trình nâng cấp."
+                        "Từ lần xuất JSON tiếp theo, ứng dụng sẽ đối chiếu cấp độ và tiến trình nâng cấp."
                     )
                 )
                 isOlderThanLatest -> ImportSummary(
@@ -1242,20 +1242,7 @@ private fun CocLioApp(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            LedBrandTitle(
-                                text = "COC-LIO",
-                                fontSize = 23.sp,
-                                letterSpacing = 2.sp
-                            )
-                            Text(
-                                "THEO DÕI TIẾN TRÌNH NÂNG CẤP VÀ THÔNG BÁO",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 8.sp,
-                                letterSpacing = 0.3.sp,
-                                maxLines = 1
-                            )
-                        }
+                        Spacer(modifier = Modifier.weight(1f))
                         NeonButton(
                             text = "＋ NHẬP JSON",
                             onClick = { requestImportJson() }
@@ -1676,12 +1663,6 @@ private fun GoogleLoginStartScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LedBrandTitle(
-                    text = "COC-LIO",
-                    fontSize = 26.sp,
-                    letterSpacing = 2.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
                 if (!readError.isNullOrBlank()) {
                     Text(
                         readError,
@@ -1690,13 +1671,6 @@ private fun GoogleLoginStartScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
-                Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    "Đăng nhập bằng tài khoản Google để sử dụng COC-LIO.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
                 NeonButton(
                     text = if (isBusy) "ĐANG MỞ GOOGLE..." else "ĐĂNG NHẬP GOOGLE",
                     onClick = onGoogleSignIn,
@@ -1772,7 +1746,7 @@ private fun EmptyWelcome(onImport: () -> Unit, onOpenGame: () -> Unit) {
         Text("Bắt đầu theo dõi", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Sau khi nhập JSON làng, COC-LIO sẽ tổng hợp tiến trình, cấp độ công trình, quân đội và thời gian nâng cấp.",
+            "Sau khi nhập JSON làng, hệ thống sẽ tổng hợp tiến trình, cấp độ công trình, quân đội và thời gian nâng cấp.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp
         )
         Spacer(Modifier.height(18.dp))
@@ -1935,7 +1909,7 @@ private fun OverviewScreen(
             if (previousSnapshot == null) {
                 InfoCard(
                     "Chưa có mốc để so sánh",
-                    "Nhập thêm JSON của cùng Player Tag. COC-LIO sẽ đối chiếu tiến độ MAX, cấp Nhà chính, Căn cứ thợ xây và thay đổi từng mục."
+                    "Nhập thêm JSON của cùng Player Tag. Hệ thống sẽ đối chiếu tiến độ MAX, cấp Nhà chính, Căn cứ thợ xây và thay đổi từng mục."
                 )
             } else {
                 VillageSnapshotComparisonCard(
@@ -2373,7 +2347,7 @@ private fun VillagePlayersCompareScreen(history: List<VillageSnapshot>) {
             item {
                 InfoCard(
                     "Cần chọn thêm một làng",
-                    "Chọn ít nhất hai Player Tag để COC-LIO đối chiếu tiến độ giữa nhiều người chơi."
+                    "Chọn ít nhất hai Player Tag để đối chiếu tiến độ giữa nhiều người chơi."
                 )
             }
         }
@@ -2431,7 +2405,7 @@ private fun VillagePlayersCompareScreen(history: List<VillageSnapshot>) {
             item {
                 InfoCard(
                     "Chưa có dữ liệu để so sánh",
-                    "Nhập JSON từ các Player Tag khác nhau. COC-LIO sẽ tự lấy mốc mới nhất của từng người chơi."
+                    "Nhập JSON từ các Player Tag khác nhau. Hệ thống sẽ tự lấy mốc mới nhất của từng người chơi."
                 )
             }
         }
