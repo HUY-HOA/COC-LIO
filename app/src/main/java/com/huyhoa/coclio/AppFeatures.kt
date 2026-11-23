@@ -562,7 +562,7 @@ private fun installedSigningSha1(context: Context): String = runCatching {
 
 object GoogleAccountAuth {
     suspend fun selectAccount(context: Context): GoogleAccountSelection {
-        val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+        val clientId = context.getString(R.string.default_web_client_id)
         require(clientId.isNotBlank() && clientId.contains(".apps.googleusercontent.com")) {
             "Đăng nhập Google chưa được cấu hình hoàn chỉnh. Vui lòng liên hệ quản lý ứng dụng."
         }
@@ -581,10 +581,10 @@ object GoogleAccountAuth {
             val errorMessage = error.message.orEmpty()
             if (errorMessage.contains("28444", ignoreCase = true)) {
                 val signingSha1 = installedSigningSha1(context)
-                val diagnostic = "packageName=" + context.packageName + "; APK SHA-1=" + signingSha1 + "; GOOGLE_WEB_CLIENT_ID=" + clientId
+                val diagnostic = "packageName=" + context.packageName + "; APK SHA-1=" + signingSha1 + "; Web OAuth Client ID=" + clientId
                 android.util.Log.e("COC-LIO_AUTH", diagnostic, error)
                 throw IllegalStateException(
-                    "Google từ chối cấu hình OAuth [28444]. Web Client ID đang nhúng trong APK: " + clientId + ". Package APK: " + context.packageName + ". SHA-1 thực tế của APK: " + signingSha1 + ". Kiểm tra GOOGLE_WEB_CLIENT_ID phải là OAuth Client loại Web application; Android OAuth Client phải khớp package và SHA-1 thực tế; hai Client phải thuộc cùng dự án Google Cloud.",
+                    "Google từ chối cấu hình OAuth [28444]. Web Client ID đang nhúng trong APK: " + clientId + ". Package APK: " + context.packageName + ". SHA-1 thực tế của APK: " + signingSha1 + ". Kiểm tra Web OAuth Client ID phải là OAuth Client loại Web application; Android OAuth Client phải khớp package và SHA-1 thực tế; hai Client phải thuộc cùng dự án Google Cloud.",
                     error
                 )
             } else if (errorMessage.contains("[16] Account reauth failed", ignoreCase = true)) {
