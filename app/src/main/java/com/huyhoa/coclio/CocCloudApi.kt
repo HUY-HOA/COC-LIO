@@ -191,6 +191,7 @@ internal object CocCloudApi {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "COC-LIO-Android/" + BuildConfig.VERSION_NAME)
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
