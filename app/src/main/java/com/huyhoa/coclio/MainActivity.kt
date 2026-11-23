@@ -153,6 +153,8 @@ import com.huyhoa.coclio.data.DeletedVillageRecord
 import com.huyhoa.coclio.data.VillageItem
 import com.huyhoa.coclio.data.VillageExtraItem
 import com.huyhoa.coclio.data.VillageParser
+import com.huyhoa.coclio.data.VillageProgressAnalytics
+import com.huyhoa.coclio.data.VillageBaseProgress
 import com.huyhoa.coclio.data.VillageSnapshot
 import com.huyhoa.coclio.data.VillageStore
 import java.time.Instant
@@ -1418,7 +1420,7 @@ private fun CocLioApp(
                         JsonSectionTabs(selected = jsonSection, onSelected = { jsonSection = it })
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             when (jsonSection) {
-                                0 -> current?.let { OverviewScreen(snapshot = it) } ?: EmptyWelcome(
+                                0 -> current?.let { OverviewScreen(snapshot = it, history = history) } ?: EmptyWelcome(
                                     onImport = { requestImportJson() },
                                     onOpenGame = { openClashOfClans(context) }
                                 )
@@ -1926,6 +1928,7 @@ private fun EmptyWelcome(onImport: () -> Unit, onOpenGame: () -> Unit) {
 @Composable
 private fun OverviewScreen(
     snapshot: VillageSnapshot,
+    history: List<VillageSnapshot>
 ) {
     val context = LocalContext.current
     var nowEpoch by remember(snapshot.tag, snapshot.timestamp) {
@@ -1953,6 +1956,19 @@ private fun OverviewScreen(
     val builderFree = builderTotal?.let { (it - builderBusy).coerceAtLeast(0) }
     val homeExtras = snapshot.extraItems.filter { it.base == "home" }
     val builderExtras = snapshot.extraItems.filter { it.base == "builder" }
+    val upgradeCatalog = remember(context) { CocUpgradeCatalog.all(context) }
+    val analyticsMinute = nowEpoch / 60L
+    val homeProgress = remember(snapshot, upgradeCatalog, analyticsMinute) {
+        if (hasHomeBase) VillageProgressAnalytics.calculate(snapshot, "home", upgradeCatalog, nowEpoch) else null
+    }
+    val builderProgress = remember(snapshot, upgradeCatalog, analyticsMinute) {
+        if (hasBuilderBase) VillageProgressAnalytics.calculate(snapshot, "builder", upgradeCatalog, nowEpoch) else null
+    }
+    val previousSnapshot = remember(snapshot.tag, snapshot.timestamp, history) {
+        history.asSequence()
+            .filter { it.tag == snapshot.tag && it.timestamp < snapshot.timestamp }
+            .maxByOrNull { it.timestamp }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2046,6 +2062,32 @@ private fun OverviewScreen(
             }
         }
 
+        if (homeProgress != null || builderProgress != null) {
+            item {
+                VillageProgressDashboard(
+                    homeProgress = homeProgress,
+                    builderProgress = builderProgress,
+                    snapshotTimestamp = snapshot.timestamp
+                )
+            }
+        }
+
+        item {
+            if (previousSnapshot == null) {
+                InfoCard(
+                    "Chưa có mốc để so sánh",
+                    "Nhập thêm JSON của cùng Player Tag. COC-LIO sẽ đối chiếu tiến độ MAX, cấp Nhà chính, Căn cứ thợ xây và thay đổi từng mục."
+                )
+            } else {
+                VillageSnapshotComparisonCard(
+                    previous = previousSnapshot,
+                    current = snapshot,
+                    catalog = upgradeCatalog,
+                    nowSeconds = nowEpoch
+                )
+            }
+        }
+
         if (completedUpgrades.isNotEmpty()) {
             item { SectionTitle("HOÀN THÀNH • CHỜ JSON MỚI", completedUpgrades.size.toString()) }
             items(completedUpgrades, key = { "completed_" + it.base + "_" + it.identity + "_" + it.timerSeconds }) {
@@ -2106,6 +2148,248 @@ private fun OverviewScreen(
             item { ExtraEntriesCard(builderExtras) }
         }
 
+    }
+}
+
+
+@Composable
+private fun VillageProgressDashboard(
+    homeProgress: VillageBaseProgress?,
+    builderProgress: VillageBaseProgress?,
+    snapshotTimestamp: Long
+) {
+    NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocGreen) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "TIẾN ĐỘ LÀNG",
+                    color = CocGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "JSON ${formatTimestamp(snapshotTimestamp)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 8.sp
+                )
+            }
+            homeProgress?.let {
+                VillageProgressBaseCard("LÀNG CHÍNH", "Nhà chính", it, CocCyan)
+            }
+            builderProgress?.let {
+                VillageProgressBaseCard("LÀNG ĐÊM", "Nhà thợ xây", it, CocMagenta)
+            }
+            Text(
+                "Phần trăm MAX chỉ tính các mục được xác nhận sở hữu và có dữ liệu cấp tối đa trong danh mục. Mục chưa rõ hoặc thiếu dữ liệu được tách riêng, không tự tính là đã MAX.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp,
+                lineHeight = 13.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun VillageProgressBaseCard(
+    title: String,
+    hallLabel: String,
+    progress: VillageBaseProgress,
+    accent: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f), RoundedCornerShape(12.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text(
+                if (progress.trackedCopies > 0) "${progress.percent}%" else "Chưa đủ dữ liệu",
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            if (progress.trackedCopies > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.percent / 100f)
+                        .fillMaxHeight()
+                        .background(accent, CircleShape)
+                )
+            }
+        }
+        Text(
+            "Đã MAX ${progress.maxedCopies}/${progress.trackedCopies} • Còn ${progress.remainingCopies} mục",
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "${progress.activeUpgrades} đang nâng • Thời gian cộng dồn còn: ${formatDuration(progress.cumulativeTimeLeftSeconds)}",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 9.sp
+        )
+        if (progress.categories.isNotEmpty()) {
+            Text("TIẾN ĐỘ THEO NHÓM", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            progress.categories.forEach { category ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        category.label,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${category.maxedCopies}/${category.trackedCopies} • ${category.percent}%",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 8.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(category.percent / 100f)
+                            .fillMaxHeight()
+                            .background(accent.copy(alpha = 0.8f), CircleShape)
+                    )
+                }
+            }
+        }
+        val warnings = buildList {
+            if (progress.unknownCatalogItems > 0) add("${progress.unknownCatalogItems} mục chưa có trong danh mục")
+            if (progress.unconfirmedItems > 0) add("${progress.unconfirmedItems} mục chưa xác nhận sở hữu")
+            if (progress.incompleteItems > 0) add("${progress.incompleteItems} mục thiếu dữ liệu cấp nâng")
+        }
+        if (warnings.isNotEmpty()) {
+            Text(
+                "Cần bổ sung dữ liệu: " + warnings.joinToString(" • "),
+                color = CocOrange,
+                fontSize = 8.sp,
+                lineHeight = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun VillageSnapshotComparisonCard(
+    previous: VillageSnapshot,
+    current: VillageSnapshot,
+    catalog: Map<Int, CocUpgradeEntry>,
+    nowSeconds: Long
+) {
+    val events = remember(previous, current) { VillageParser.compare(previous, current) }
+    val previousHome = remember(previous, catalog) {
+        VillageProgressAnalytics.calculate(previous, "home", catalog, previous.timestamp)
+    }
+    val currentHome = remember(current, catalog, nowSeconds) {
+        VillageProgressAnalytics.calculate(current, "home", catalog, nowSeconds)
+    }
+    val previousBuilder = remember(previous, catalog) {
+        VillageProgressAnalytics.calculate(previous, "builder", catalog, previous.timestamp)
+    }
+    val currentBuilder = remember(current, catalog, nowSeconds) {
+        VillageProgressAnalytics.calculate(current, "builder", catalog, nowSeconds)
+    }
+    val elapsedSeconds = (current.timestamp - previous.timestamp).coerceAtLeast(0L)
+
+    NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocViolet) {
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("SO SÁNH VỚI MỐC TRƯỚC", color = CocViolet, fontSize = 11.sp, fontWeight = FontWeight.Black)
+            Text(
+                "${formatTimestamp(previous.timestamp)}  →  ${formatTimestamp(current.timestamp)}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp
+            )
+            Text("Khoảng cách giữa hai lần xuất: ${formatDuration(elapsedSeconds)}", color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
+            val hallChanges = buildList {
+                if (previous.townHallLevel != current.townHallLevel) {
+                    add("Nhà chính ${previous.townHallLevel ?: "—"} → ${current.townHallLevel ?: "—"}")
+                }
+                if (previous.builderHallLevel != current.builderHallLevel) {
+                    add("Nhà thợ ${previous.builderHallLevel ?: "—"} → ${current.builderHallLevel ?: "—"}")
+                }
+            }
+            if (hallChanges.isNotEmpty()) {
+                hallChanges.forEach { Text(it, color = CocGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            }
+            VillageProgressDeltaRow("Làng chính", previousHome.percent, currentHome.percent)
+            if (previous.builderItems.isNotEmpty() || current.builderItems.isNotEmpty()) {
+                VillageProgressDeltaRow("Làng đêm", previousBuilder.percent, currentBuilder.percent)
+            }
+            Divider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
+                "${events.size} thay đổi được phát hiện",
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (events.isEmpty()) {
+                Text(
+                    "Chưa phát hiện thay đổi cấp độ hoặc trạng thái nâng cấp trong các mục mà bộ so sánh hỗ trợ.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+            } else {
+                events.take(7).forEach { event ->
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            event.title,
+                            color = if (event.completed) CocGreen else MaterialTheme.colorScheme.primary,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(event.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                    }
+                }
+                if (events.size > 7) {
+                    Text("Còn ${events.size - 7} thay đổi khác.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VillageProgressDeltaRow(label: String, before: Int, after: Int) {
+    val delta = after - before
+    val deltaText = when {
+        delta > 0 -> "+$delta điểm %"
+        delta < 0 -> "$delta điểm %"
+        else -> "Không đổi"
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, modifier = Modifier.weight(1f))
+        Text(
+            "$before% → $after%  ($deltaText)",
+            color = when {
+                delta > 0 -> CocGreen
+                delta < 0 -> CocOrange
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
