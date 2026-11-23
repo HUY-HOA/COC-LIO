@@ -1900,30 +1900,6 @@ fun SettingsScreen(
                     onDismissRequest = { showSettingsMenu = false }
                 ) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Điều khoản sử dụng") },
-                        onClick = {
-                            showSettingsMenu = false
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")
-                                )
-                            )
-                        }
-                    )
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Quyền riêng tư") },
-                        onClick = {
-                            showSettingsMenu = false
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")
-                                )
-                            )
-                        }
-                    )
-                    androidx.compose.material3.DropdownMenuItem(
                         text = { Text("Kiểm tra cập nhật") },
                         onClick = {
                             showSettingsMenu = false
@@ -1967,6 +1943,30 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Điều khoản sử dụng") },
+                        onClick = {
+                            showSettingsMenu = false
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")
+                                )
+                            )
+                        }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Quyền riêng tư") },
+                        onClick = {
+                            showSettingsMenu = false
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")
+                                )
+                            )
+                        }
+                    )
                 }
             }
         }
