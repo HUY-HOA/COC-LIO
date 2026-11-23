@@ -517,7 +517,6 @@ export default {
           ok: true,
           service: "coc-lio-auth-api",
           googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
-          googleClientId: env.GOOGLE_CLIENT_ID || "",
           databaseConfigured: Boolean(env.DB)
         }, 200, env);
       }
