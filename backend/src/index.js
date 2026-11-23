@@ -511,7 +511,7 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
-      const path = url.pathname.replace(/\\/+$/, "") || "/";
+      const path = url.pathname.replace(/\/+$/, "") || "/";
       if (path === "/health" && request.method === "GET") {
         return jsonResponse(request, {
           ok: true,
