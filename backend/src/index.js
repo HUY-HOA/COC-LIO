@@ -226,13 +226,13 @@ async function requireSession(request, env) {
   const tokenHash = await sha256(match[1]);
   const now = Math.floor(Date.now() / 1000);
   const session = await env.DB.prepare(
-    "SELECT s.id AS session_id, s.user_id, s.expires_at, u.email, u.display_name, u.preferred_name, " +
+    "SELECT s.id AS session_id, s.user_id, u.email, u.display_name, u.preferred_name, " +
     "u.role, u.status, u.email_verified, u.required_consent_version " +
     "FROM sessions s JOIN users u ON u.id = s.user_id " +
-    "WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?"
-  ).bind(tokenHash, now).first();
+    "WHERE s.token_hash = ? AND s.revoked_at IS NULL"
+  ).bind(tokenHash).first();
   if (!session || session.status !== "ACTIVE" || session.email_verified !== 1) {
-    throw new HttpError(401, "invalid_session", "Phiên đăng nhập đã hết hạn hoặc tài khoản đã bị khóa.");
+    throw new HttpError(401, "invalid_session", "Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa.");
   }
   await env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ?")
     .bind(now, session.session_id).run();
@@ -355,8 +355,7 @@ async function googleLogin(request, env) {
 
   const rawToken = randomToken(48);
   const sessionId = crypto.randomUUID();
-  const ttl = Math.min(2592000, Math.max(300, Number(env.SESSION_TTL_SECONDS || 2592000)));
-  const expiresAt = now + ttl;
+  const expiresAt = 253402300799; // Storage sentinel only; sessions do not expire by time.
   await env.DB.prepare(
     "INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at, device_label) VALUES (?, ?, ?, ?, ?, ?, ?)"
   ).bind(sessionId, user.id, await sha256(rawToken), now, expiresAt, now, deviceLabel).run();
@@ -367,7 +366,7 @@ async function googleLogin(request, env) {
   return {
     accessToken: rawToken,
     tokenType: "Bearer",
-    expiresAt,
+    expiresAt: null,
     user: publicUser(fresh)
   };
 }
@@ -444,14 +443,13 @@ function mapAdminAccount(row) {
 
 async function listAdminAccounts(request, env, session) {
   requireOwner(session);
-  const now = Math.floor(Date.now() / 1000);
   const result = await env.DB.prepare(
     "SELECT users.id, users.email, users.preferred_name, users.display_name, users.photo_url, users.email_verified, users.role, users.status, " +
     "users.sign_in_count, users.created_at, users.updated_at, users.last_login_at, users.first_opened_at, users.last_opened_at, users.app_open_count, " +
     "users.device_info_json, users.last_sign_in_details_json, " +
-    "EXISTS(SELECT 1 FROM sessions s WHERE s.user_id = users.id AND s.revoked_at IS NULL AND s.expires_at > ? AND s.last_seen_at >= ?) AS is_online " +
+    "EXISTS(SELECT 1 FROM sessions s WHERE s.user_id = users.id AND s.revoked_at IS NULL AND s.last_seen_at >= ?) AS is_online " +
     "FROM users ORDER BY users.role DESC, users.last_login_at DESC"
-  ).bind(now, now - 600).all();
+  ).bind(now - 600).all();
   return { accounts: (result.results || []).map(mapAdminAccount) };
 }
 
