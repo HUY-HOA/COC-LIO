@@ -7,6 +7,8 @@ local.properties
 captures/
 *.apk
 *.aab
+coverage/
+*.log
 
 # Android signing material and private credentials
 *.jks
@@ -16,21 +18,33 @@ captures/
 *.pem
 *.key
 *.base64
+*.asc
+*.gpg
+*.mobileprovision
 service-account*.json
 *-service-account*.json
 firebase-adminsdk*.json
+client_secret*.json
 .env
 .env.*
 !.env.example
+.envrc
+.netrc
+.npmrc
+
+# Cloudflare local state and development secrets
+**/.wrangler/
+**/.dev.vars
+**/.dev.vars.*
+**/.wrangler-dry-run/
 .firebase/
 firebase-debug.log
 firebase-debug.*.log
 ui-debug.log
 
-# Local tooling
+# Local tooling and Node dependencies
 .DS_Store
 Thumbs.db
-
-# Node dependencies
 node_modules/
+**/node_modules/
 functions/node_modules/
