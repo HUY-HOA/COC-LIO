@@ -32,12 +32,12 @@ Repository COC-LIO chỉ cần các giá trị bảo mật sau:
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Triển khai Worker và áp dụng D1 migrations |
 | `CLOUDFLARE_ACCOUNT_ID` | Chọn đúng tài khoản Cloudflare khi chạy Wrangler |
-| `ANDROID_KEYSTORE_BASE64` | Keystore ký APK Release |
-| `ANDROID_KEYSTORE_PASSWORD` | Mật khẩu keystore |
-| `ANDROID_KEY_ALIAS` | Alias khóa ký |
-| `ANDROID_KEY_PASSWORD` | Mật khẩu khóa ký |
+| `AILIO_KEYSTORE_BASE64` | Keystore ký APK Release |
+| `AILIO_KEYSTORE_PASSWORD` | Mật khẩu keystore |
+| `AILIO_KEY_ALIAS` | Alias khóa ký |
+| `AILIO_KEY_PASSWORD` | Mật khẩu khóa ký |
 
-Bốn secret ký APK phải tiếp tục được giữ nguyên giữa các bản cập nhật để APK mới có thể cài đè bản cũ. Không commit file keystore vào repository.
+Bốn secret ký APK `AILIO_*` phải có trong Repository secrets của từng kho GitHub. AUTU-LIO, COC-LIO và GPS-LIO đang dùng chung bộ tên secret và keystore AILIO; các bản cập nhật phải tiếp tục dùng đúng chứng thư này để cài đè bản cũ. Không commit file keystore vào repository.
 
 ## 4. Cloudflare Worker và D1
 
