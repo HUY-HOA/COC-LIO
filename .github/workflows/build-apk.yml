@@ -131,3 +131,5 @@ jobs:
           APK_PATH="artifacts/COC-LIO-v${VERSION_NAME}.apk"
           test -s "$APK_PATH"
           gh release create "v${VERSION_NAME}" "$APK_PATH#COC-LIO.apk" --target "$GITHUB_SHA" --title "COC-LIO v${VERSION_NAME}" --notes "Bản phát hành COC-LIO Android. Tải APK chính thức tại mục Assets. Đây là ứng dụng không chính thức, không liên kết với Supercell. Mã nguồn: ${GITHUB_SHA}."
+
+# Owner-triggered build marker: BUILD APK (2026-11-24).
