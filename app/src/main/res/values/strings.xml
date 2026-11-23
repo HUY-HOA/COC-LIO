@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">COC-LIO</string>
-    <string name="default_web_client_id">854984158580-k89cblmhdhsu29ref5bl4f08ugmp124f.apps.googleusercontent.com</string>
+    <string name="default_web_client_id">854984158580-k89cblmhdhsu29ref4f08ugmp124f.apps.googleusercontent.com</string>
     <string name="api_base_url">https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev</string>
 </resources>
