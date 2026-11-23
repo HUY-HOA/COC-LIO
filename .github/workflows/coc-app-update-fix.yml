@@ -1,0 +1,53 @@
+name: Fix COC-LIO safeDrawing import and compile
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/coc-app-update-fix.yml"
+permissions:
+  contents: write
+jobs:
+  fix-and-compile:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Add safeDrawing import and validate
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("app/src/main/java/com/huyhoa/coclio/MainActivity.kt")
+          text=p.read_text()
+          target="import androidx.compose.foundation.layout.WindowInsets\\n"
+          addition="import androidx.compose.foundation.layout.safeDrawing\\n"
+          if addition not in text:
+              if target not in text:
+                  raise SystemExit("WindowInsets import anchor missing")
+              text=text.replace(target,target+addition,1)
+              p.write_text(text)
+          assert "import androidx.compose.foundation.layout.safeDrawing" in text
+          print("safeDrawing import is present.")
+          PY
+      - name: Commit import correction
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/java/com/huyhoa/coclio/MainActivity.kt
+            git commit -m "Fix missing safeDrawing import"
+            git push origin HEAD:main
+          fi
+      - name: Compile Kotlin sources only (no APK)
+        run: gradle --no-daemon --build-cache --parallel --console=plain lintDebug testDebugUnitTest compileReleaseKotlin processReleaseResources
