@@ -154,6 +154,7 @@ import com.huyhoa.coclio.data.VillageItem
 import com.huyhoa.coclio.data.VillageExtraItem
 import com.huyhoa.coclio.data.VillageParser
 import com.huyhoa.coclio.data.VillageProgressAnalytics
+import com.huyhoa.coclio.data.VillagePlayerComparisonAnalytics
 import com.huyhoa.coclio.data.VillageBaseProgress
 import com.huyhoa.coclio.data.VillageSnapshot
 import com.huyhoa.coclio.data.VillageStore
@@ -1432,6 +1433,7 @@ private fun CocLioApp(
                                     onImport = { requestImportJson() },
                                     onOpenGame = { openClashOfClans(context) }
                                 )
+                                3 -> VillagePlayersCompareScreen(history = history)
                                 else -> HistoryScreen(
                         history = history,
                         deletedVillages = deletedVillages,
@@ -1856,11 +1858,12 @@ private fun JsonSectionTabs(
     selected: Int,
     onSelected: (Int) -> Unit
 ) {
-    val labels = listOf("TỔNG QUAN", "THÔNG TIN", "DỮ LIỆU JSON")
+    val labels = listOf("TỔNG QUAN", "THÔNG TIN", "DỮ LIỆU JSON", "SO SÁNH")
     val icons = listOf(
         Icons.Outlined.Home,
         Icons.Outlined.AccountBalanceWallet,
-        Icons.Outlined.Code
+        Icons.Outlined.Code,
+        Icons.Outlined.GridView
     )
     Row(
         modifier = Modifier
@@ -2197,6 +2200,7 @@ private fun VillageProgressBaseCard(
     progress: VillageBaseProgress,
     accent: Color
 ) {
+    var showCategoryDetails by remember(title, progress.base) { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2241,36 +2245,47 @@ private fun VillageProgressBaseCard(
             fontSize = 9.sp
         )
         if (progress.categories.isNotEmpty()) {
-            Text("TIẾN ĐỘ THEO NHÓM", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Black)
-            progress.categories.forEach { category ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(
-                        category.label,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 9.sp,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "${category.maxedCopies}/${category.trackedCopies} • ${category.percent}%",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 8.sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                ) {
+            Text(
+                if (showCategoryDetails) "ẨN TIẾN ĐỘ THEO NHÓM" else "CHI TIẾT THEO NHÓM (${progress.categories.size})",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showCategoryDetails = !showCategoryDetails }
+                    .padding(vertical = 3.dp)
+            )
+            if (showCategoryDetails) {
+                progress.categories.forEach { category ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(
+                            category.label,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 9.sp,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${category.maxedCopies}/${category.trackedCopies} • ${category.percent}%",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 8.sp
+                        )
+                    }
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(category.percent / 100f)
-                            .fillMaxHeight()
-                            .background(accent.copy(alpha = 0.8f), CircleShape)
-                    )
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(category.percent / 100f)
+                                .fillMaxHeight()
+                                .background(accent.copy(alpha = 0.8f), CircleShape)
+                        )
+                    }
                 }
             }
         }
@@ -2365,6 +2380,254 @@ private fun VillageSnapshotComparisonCard(
                 if (events.size > 7) {
                     Text("Còn ${events.size - 7} thay đổi khác.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun VillagePlayersCompareScreen(history: List<VillageSnapshot>) {
+    val context = LocalContext.current
+    val catalog = remember(context) { CocUpgradeCatalog.all(context) }
+    var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            nowSeconds = System.currentTimeMillis() / 1000L
+        }
+    }
+    val comparisons = remember(history, catalog, nowSeconds / 60L) {
+        VillagePlayerComparisonAnalytics.compare(history, catalog, nowSeconds)
+    }
+    val availableTags = comparisons.map { it.snapshot.tag }
+    var selectedTags by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(availableTags) {
+        val validSelection = selectedTags.filter { it in availableTags }.distinct().take(4)
+        selectedTags = if (validSelection.isEmpty()) availableTags.take(2) else validSelection
+    }
+    val selected = comparisons.filter { it.snapshot.tag in selectedTags }
+    val homeLeader = selected.mapNotNull { comparison ->
+        comparison.homeProgress
+            ?.takeIf { it.trackedCopies > 0 }
+            ?.let { comparison to it.percent }
+    }.maxByOrNull { it.second }
+    val builderLeader = selected.mapNotNull { comparison ->
+        comparison.builderProgress
+            ?.takeIf { it.trackedCopies > 0 }
+            ?.let { comparison to it.percent }
+    }.maxByOrNull { it.second }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("SO SÁNH NHIỀU NGƯỜI CHƠI", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                Text(
+                    "Mỗi Player Tag dùng bản JSON mới nhất đã lưu. Có thể chọn tối đa 4 làng để xem cạnh nhau.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
+                )
+            }
+        }
+
+        item {
+            NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocViolet) {
+                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("CHỌN LÀNG", color = CocViolet, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        Text("${selectedTags.size}/4 đã chọn", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                    }
+                    if (comparisons.isEmpty()) {
+                        Text(
+                            "Chưa có JSON làng. Hãy lưu JSON của ít nhất hai Player Tag để so sánh.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            lineHeight = 15.sp
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            comparisons.forEach { comparison ->
+                                val tag = comparison.snapshot.tag
+                                val isSelected = tag in selectedTags
+                                val canSelect = isSelected || selectedTags.size < 4
+                                FilterChip(
+                                    selected = isSelected,
+                                    enabled = canSelect,
+                                    onClick = {
+                                        selectedTags = if (isSelected) selectedTags - tag else (selectedTags + tag).take(4)
+                                    },
+                                    label = {
+                                        Text(
+                                            comparison.snapshot.villageName?.takeIf { it.isNotBlank() } ?: tag,
+                                            fontSize = 9.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        Text(
+                            "Dữ liệu được lấy theo Player Tag, không gộp các bản JSON của những người chơi khác nhau.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 8.sp,
+                            lineHeight = 12.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        if (selected.size >= 2) {
+            item {
+                NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocGreen) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("TIẾN ĐỘ ĐANG DẪN ĐẦU", color = CocGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        homeLeader?.let { (comparison, percent) ->
+                            Text(
+                                "Làng chính: ${comparison.snapshot.villageName?.takeIf { it.isNotBlank() } ?: comparison.snapshot.tag} • $percent%",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 10.sp
+                            )
+                        }
+                        builderLeader?.let { (comparison, percent) ->
+                            Text(
+                                "Làng đêm: ${comparison.snapshot.villageName?.takeIf { it.isNotBlank() } ?: comparison.snapshot.tag} • $percent%",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 10.sp
+                            )
+                        }
+                        Text(
+                            "Xếp hạng chỉ dựa trên các mục đã xác nhận và có dữ liệu MAX trong danh mục.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 8.sp,
+                            lineHeight = 12.sp
+                        )
+                    }
+                }
+            }
+        } else if (selected.size == 1) {
+            item {
+                InfoCard(
+                    "Cần chọn thêm một làng",
+                    "Chọn ít nhất hai Player Tag để COC-LIO đối chiếu tiến độ giữa nhiều người chơi."
+                )
+            }
+        }
+
+        if (selected.isNotEmpty()) {
+            items(selected, key = { it.snapshot.tag }) { comparison ->
+                val snapshot = comparison.snapshot
+                NeonPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    glow = if (snapshot.tag == selected.firstOrNull()?.snapshot?.tag) CocCyan else CocMagenta
+                ) {
+                    Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                snapshot.villageName?.takeIf { it.isNotBlank() } ?: "Làng chưa đặt tên",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                "ĐANG NÂNG ${comparison.activeUpgradeCount}",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            "${snapshot.tag.removePrefix("#")} • Nhà chính ${snapshot.townHallLevel ?: "—"} • Nhà thợ ${snapshot.builderHallLevel ?: "—"}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 9.sp
+                        )
+                        Text("JSON mới nhất: ${formatTimestamp(snapshot.timestamp)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+                        VillagePlayerProgressLine("LÀNG CHÍNH", comparison.homeProgress, CocCyan)
+                        VillagePlayerProgressLine("LÀNG ĐÊM", comparison.builderProgress, CocMagenta)
+                        val warnings = (comparison.homeProgress?.let {
+                            it.unknownCatalogItems + it.unconfirmedItems + it.incompleteItems
+                        } ?: 0) + (comparison.builderProgress?.let {
+                            it.unknownCatalogItems + it.unconfirmedItems + it.incompleteItems
+                        } ?: 0)
+                        if (warnings > 0) {
+                            Text(
+                                "Còn $warnings mục cần xác minh hoặc bổ sung dữ liệu danh mục.",
+                                color = CocOrange,
+                                fontSize = 8.sp,
+                                lineHeight = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (comparisons.isEmpty()) {
+            item {
+                InfoCard(
+                    "Chưa có dữ liệu để so sánh",
+                    "Nhập JSON từ các Player Tag khác nhau. COC-LIO sẽ tự lấy mốc mới nhất của từng người chơi."
+                )
+            }
+        }
+
+        if (selected.isNotEmpty()) {
+            item {
+                Text(
+                    "Lưu ý: phần trăm MAX không đại diện cho toàn bộ tài khoản nếu JSON hoặc danh mục còn thiếu mục. Tài nguyên hiện có trong kho không được suy đoán từ JSON.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VillagePlayerProgressLine(
+    label: String,
+    progress: com.huyhoa.coclio.data.VillageBaseProgress?,
+    accent: Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text(
+                if (progress == null || progress.trackedCopies <= 0) {
+                    "Chưa đủ dữ liệu"
+                } else {
+                    "${progress.percent}% • MAX ${progress.maxedCopies}/${progress.trackedCopies}"
+                },
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        if (progress != null && progress.trackedCopies > 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.percent / 100f)
+                        .fillMaxHeight()
+                        .background(accent, CircleShape)
+                )
             }
         }
     }
@@ -5154,6 +5417,14 @@ private fun HistoryScreen(
     onDeletePermanently: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var newestFirst by rememberSaveable { mutableStateOf(true) }
+    val normalizedSearch = searchQuery.trim()
+    val matchesSearch: (String?, String) -> Boolean = { name, tag ->
+        normalizedSearch.isBlank() ||
+            name?.contains(normalizedSearch, ignoreCase = true) == true ||
+            tag.contains(normalizedSearch, ignoreCase = true)
+    }
     var selectedSection by remember { mutableStateOf("villages") }
     var pendingDelete by remember { mutableStateOf<VillageSnapshot?>(null) }
     var pendingPermanentDelete by remember { mutableStateOf<DeletedVillageRecord?>(null) }
@@ -5179,10 +5450,23 @@ private fun HistoryScreen(
         }
     }
     val nowSeconds = System.currentTimeMillis() / 1000L
-    val villages = history.distinctBy { it.tag }.sortedWith(
-        compareBy<VillageSnapshot> { pinnedTags.indexOf(it.tag).let { index -> if (index < 0) Int.MAX_VALUE else index } }
-            .thenByDescending { it.timestamp }
-    )
+    val latestVillages = history.groupBy { it.tag }
+        .values
+        .mapNotNull { snapshots -> snapshots.maxByOrNull { it.timestamp } }
+        .filter { matchesSearch(it.villageName, it.tag) }
+    val pinPriority: (VillageSnapshot) -> Int = { snapshot ->
+        pinnedTags.indexOf(snapshot.tag).let { index -> if (index < 0) Int.MAX_VALUE else index }
+    }
+    val villages = if (newestFirst) {
+        latestVillages.sortedWith(compareBy<VillageSnapshot> { pinPriority(it) }.thenByDescending { it.timestamp })
+    } else {
+        latestVillages.sortedWith(compareBy<VillageSnapshot> { pinPriority(it) }.thenBy { it.timestamp })
+    }
+    val visibleDeletedVillages = if (newestFirst) {
+        deletedVillages.filter { matchesSearch(it.villageName, it.tag) }.sortedByDescending { it.deletedAt }
+    } else {
+        deletedVillages.filter { matchesSearch(it.villageName, it.tag) }.sortedBy { it.deletedAt }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -5222,6 +5506,44 @@ private fun HistoryScreen(
                                 Text("(${deletedVillages.size})", fontSize = 9.sp, maxLines = 1)
                             }
                         }
+                    )
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 11.sp),
+                    label = { Text("Tìm tên làng hoặc Player Tag", fontSize = 10.sp) }
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = newestFirst,
+                        onClick = { newestFirst = true },
+                        label = { Text("MỚI NHẤT", fontSize = 9.sp) }
+                    )
+                    FilterChip(
+                        selected = !newestFirst,
+                        onClick = { newestFirst = false },
+                        label = { Text("CŨ NHẤT", fontSize = 9.sp) }
+                    )
+                    Text(
+                        when (selectedSection) {
+                            "villages" -> "${villages.size} làng"
+                            "history" -> "${history.size + deletedVillages.sumOf { it.snapshots.size }} mốc"
+                            else -> "${visibleDeletedVillages.size} mục đã xóa"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp
                     )
                 }
             }
@@ -5284,9 +5606,14 @@ private fun HistoryScreen(
                 val deletedSnapshotKeys = deletedVillages.flatMap { record ->
                     record.snapshots.map { it.tag to it.timestamp }
                 }.toSet()
-                val chronologicalHistory = (history + deletedVillages.flatMap { it.snapshots })
+                val matchingHistory = (history + deletedVillages.flatMap { it.snapshots })
                     .distinctBy { it.tag to it.timestamp }
-                    .sortedByDescending { it.timestamp }
+                    .filter { matchesSearch(it.villageName, it.tag) }
+                val chronologicalHistory = if (newestFirst) {
+                    matchingHistory.sortedByDescending { it.timestamp }
+                } else {
+                    matchingHistory.sortedBy { it.timestamp }
+                }
                 items(chronologicalHistory, key = { it.tag + "_" + it.timestamp }) { snapshot ->
                     NeonPanel(
                         modifier = Modifier.fillMaxWidth().clickable { onSelect(snapshot) },
@@ -5313,7 +5640,7 @@ private fun HistoryScreen(
             if (deletedVillages.isEmpty()) {
                 item { InfoCard("Chưa có JSON nào bị xóa", "Những làng bạn xóa khỏi mục ĐANG LƯU sẽ xuất hiện tại đây để xem, lưu hoặc khôi phục.") }
             } else {
-                items(deletedVillages, key = { "deleted_village_" + it.id }) { record ->
+                items(visibleDeletedVillages, key = { "deleted_village_" + it.id }) { record ->
                     val expanded = expandedDeletedRecordId == record.id
                     NeonPanel(
                         modifier = Modifier.fillMaxWidth(),
