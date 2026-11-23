@@ -15,7 +15,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: "npm"
-    directory: "/functions"
+    directory: "/backend"
     schedule:
       interval: "weekly"
       day: "monday"
