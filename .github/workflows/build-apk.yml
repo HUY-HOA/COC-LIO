@@ -1,5 +1,5 @@
 # Build trigger requested by owner; only the exact commit message BUILD APK starts this workflow.
-# Owner-requested build trigger: 2026-11-23
+# Owner-requested build trigger: 2026-11-23 (owner-requested run)
 name: Build COC-LIO APK
 
 on:
