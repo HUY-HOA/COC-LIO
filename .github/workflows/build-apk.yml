@@ -1,4 +1,5 @@
 # Build trigger requested by owner; only the exact commit message BUILD APK starts this workflow.
+# Build request: rebuild APK with the corrected Web OAuth Client ID and updater fixes.
 # Owner-requested build: 2026-11-24.
 name: Build COC-LIO APK
 
