@@ -1747,7 +1747,7 @@ private fun AccountDataDetailsDialog(
                     lineHeight = 16.sp
                 )
                 Text(
-                    "Thông tin phiên: thời điểm tạo, hết hạn, lần gọi API gần nhất và mã phiên đã được băm để xác thực; mã truy cập thô không được lưu trong cơ sở dữ liệu. Khi ứng dụng đang mở ở foreground, tín hiệu phiên được gửi khoảng 3 phút/lần để cập nhật trạng thái online/offline; khi ứng dụng rời foreground, tín hiệu dừng.",
+                    "Thông tin phiên: ID phiên, thời điểm tạo, hết hạn và lần hoạt động gần nhất. Token truy cập được lưu dạng SHA-256 hash, token gốc không được lưu trong cơ sở dữ liệu. Khi ứng dụng đang mở ở foreground, tín hiệu phiên được gửi khoảng 3 phút/lần để cập nhật trạng thái online/offline; khi ứng dụng rời foreground, tín hiệu dừng.",
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
