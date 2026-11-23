@@ -131,6 +131,41 @@ async function bearerToken() {
   return { token, hash };
 }
 
+test("OWNER update announcements are always voluntary and never set a required version", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "owner-1",
+    email: "owner@example.com",
+    display_name: "Owner",
+    preferred_name: "Owner",
+    role: "OWNER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/app-update-policy", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ announcement: true })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.updated, true);
+  assert.equal(body.announcementSent, true);
+  assert.equal(body.mandatory, false);
+  assert.equal(body.requiredVersion, null);
+  assert.ok(body.updatedAt > 0);
+  assert.ok(db.calls.some(call =>
+    call.sql.includes("INSERT INTO app_update_policy") &&
+    call.sql.includes("VALUES (1, 0, NULL, ?, ?)")
+  ));
+});
+
 test("authenticated presence ping refreshes session activity without requesting Android permissions", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
