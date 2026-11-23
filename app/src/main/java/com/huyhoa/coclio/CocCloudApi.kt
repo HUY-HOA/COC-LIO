@@ -273,6 +273,16 @@ internal object CocCloudApi {
         return user
     }
 
+    suspend fun pingPresence(context: Context) {
+        request(
+            context,
+            "/api/auth/ping",
+            "POST",
+            JSONObject(),
+            authenticated = true
+        )
+    }
+
     suspend fun restoreSession(context: Context): CocCloudUser? {
         if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return null
         return try {
