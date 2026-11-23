@@ -68,7 +68,8 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   const termsHtml = await terms.text();
   const privacyHtml = await privacy.text();
   assert.match(termsHtml, /Điều khoản sử dụng/);
-  assert.match(privacyHtml, /COC-LIO không đặt thêm ô tích xác nhận riêng/);
+  assert.match(privacyHtml, /Thông tin kỹ thuật thiết bị/);
+  assert.match(privacyHtml, /Chủ sở hữu đã được xác thực/);
   assert.match(privacyHtml, /Cloudflare Worker\/D1/);
 });
 
