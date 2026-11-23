@@ -49,10 +49,6 @@ Thêm bốn secret ký APK:
 | `ANDROID_KEY_ALIAS` | Alias, ví dụ `coclio` |
 | `ANDROID_KEY_PASSWORD` | Mật khẩu khóa |
 
-Thêm `GOOGLE_WEB_CLIENT_ID` bằng Web OAuth Client ID công khai cho quy trình build Android. Cùng Client ID này phải được cấu hình dưới dạng Secret `GOOGLE_CLIENT_ID` trong Cloudflare Worker. Đây là Client ID công khai, không phải Google Client Secret.
-
-## 5. Cấu hình Worker riêng
-
-GitHub Actions Secret không tự động chuyển thành Cloudflare Secret. Trong Worker `coc-lio-auth-api`, tạo Secret `GOOGLE_CLIENT_ID` với cùng Web OAuth Client ID để máy chủ xác minh Google ID token. Không đặt Google Client Secret vào APK hoặc source code.
+Web OAuth Client ID là mã định danh công khai, không phải Client Secret. Đặt cùng một giá trị trong Android resource `app/src/main/res/values/strings.xml` với tên `default_web_client_id` và trong `backend/wrangler.jsonc` ở `vars.GOOGLE_CLIENT_ID`. Không cần GitHub Secret `GOOGLE_WEB_CLIENT_ID` và không tạo Worker Secret `GOOGLE_CLIENT_ID`.
 
 Dùng cùng một keystore release cho các bản cập nhật để cài đè phiên bản cũ. Chỉ build APK khi có yêu cầu build rõ ràng.
