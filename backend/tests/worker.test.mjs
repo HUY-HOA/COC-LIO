@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { normalizeEmail, sanitizeDeviceInfo, hasRequiredAccountConsent } from "../src/index.js";
+import worker, { normalizeEmail, sanitizeDeviceInfo } from "../src/index.js";
 
 test("normalizeEmail trims and lowercases addresses", () => {
   assert.equal(normalizeEmail("  Owner@Example.COM "), "owner@example.com");
@@ -42,14 +42,6 @@ test("sanitizeDeviceInfo bounds untrusted values", () => {
   assert.equal(result.androidVersion.length, 40);
 });
 
-test("required account consent gates account data access", () => {
-  assert.equal(hasRequiredAccountConsent({ required_consent_version: 3 }), true);
-  assert.equal(hasRequiredAccountConsent({ required_consent_version: 2 }), false);
-  assert.equal(hasRequiredAccountConsent({ required_consent_version: 1 }), false);
-  assert.equal(hasRequiredAccountConsent({ required_consent_version: 0 }), false);
-  assert.equal(hasRequiredAccountConsent({}), false);
-});
-
 test("Worker hosts updated legal pages on Cloudflare", async () => {
   const base = "https://coc-lio-auth-api.example.workers.dev";
   const terms = await worker.fetch(new Request(base + "/terms"), {});
@@ -59,7 +51,8 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   assert.match(terms.headers.get("content-type"), /text\/html/);
   assert.match(privacy.headers.get("content-type"), /text\/html/);
   assert.match(await terms.text(), /Điều khoản sử dụng/);
-  assert.match(await privacy.text(), /Cloudflare D1/);
+  assert.match(await privacy.text(), /COC-LIO không đặt thêm ô tích xác nhận riêng/);
+  assert.match(await privacy.text(), /Cloudflare Worker\/D1/);
 });
 
 test("Worker returns a structured OAuth configuration error when the secret is absent", async () => {
