@@ -120,8 +120,19 @@ export function sanitizeDeviceInfo(value) {
   return {
     deviceManufacturer: textField(value.deviceManufacturer, 80),
     deviceModel: textField(value.deviceModel, 100),
+    deviceBrand: textField(value.deviceBrand, 80),
+    deviceProduct: textField(value.deviceProduct, 100),
+    deviceCodeName: textField(value.deviceCodeName, 100),
+    supportedAbis: textField(value.supportedAbis, 300),
     androidVersion: textField(value.androidVersion, 40),
-    appVersionName: textField(value.appVersionName, 40)
+    sdkInt: integerField(value.sdkInt, 1000),
+    appVersionName: textField(value.appVersionName, 40),
+    appVersionCode: integerField(value.appVersionCode, 2147483647),
+    localeTag: textField(value.localeTag, 40),
+    timeZoneId: textField(value.timeZoneId, 80),
+    screenWidthPx: integerField(value.screenWidthPx, 20000),
+    screenHeightPx: integerField(value.screenHeightPx, 20000),
+    densityDpi: integerField(value.densityDpi, 2000)
   };
 }
 
@@ -433,8 +444,19 @@ function mapAdminAccount(row) {
     appOpenCount: Number(row.app_open_count || 0),
     deviceManufacturer: device.deviceManufacturer || "",
     deviceModel: device.deviceModel || "",
+    deviceBrand: device.deviceBrand || "",
+    deviceProduct: device.deviceProduct || "",
+    deviceCodeName: device.deviceCodeName || "",
+    supportedAbis: device.supportedAbis || "",
     androidVersion: device.androidVersion || "",
+    sdkInt: Number(device.sdkInt || 0),
     appVersionName: device.appVersionName || "",
+    appVersionCode: Number(device.appVersionCode || 0),
+    localeTag: device.localeTag || "",
+    timeZoneId: device.timeZoneId || "",
+    screenWidthPx: Number(device.screenWidthPx || 0),
+    screenHeightPx: Number(device.screenHeightPx || 0),
+    densityDpi: Number(device.densityDpi || 0),
     accountDisabled: row.status !== "ACTIVE",
     signedInAt: Number(signIn.signedInAt || 0) * 1000,
     deviceLabel: signIn.deviceLabel || ""
