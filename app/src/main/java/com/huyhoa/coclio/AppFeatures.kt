@@ -1820,12 +1820,6 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             if (accountEmail.isNullOrBlank()) {
                 Text("Chưa đăng nhập", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                Text(
-                    "Hồ sơ COC-LIO lưu email, tên/ảnh Google, trạng thái xác minh, thời điểm và số lần đăng nhập; chỉ lưu thêm hãng/model thiết bị cùng phiên bản Android/ứng dụng để hỗ trợ nhận diện phiên. Không thu IP, vị trí GPS, IMEI, số sê-ri, mã thiết bị phần cứng, dữ liệu JSON làng hoặc lịch sử thao tác chi tiết.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
                 Button(
                     onClick = onGoogleSignIn,
                     modifier = Modifier.fillMaxWidth(),
