@@ -79,11 +79,11 @@ jobs:
           base_headers="$RUNNER_TEMP/coc-update-headers.txt"
           head_status="$(curl --silent --show-error --output /dev/null --dump-header "$base_headers" --write-out '%{http_code}' --head "$DOWNLOAD_URL")"
           echo "HEAD status: $head_status"
-          if [[ "$head_status" == "200" ]]; then
-            echo "HEAD is supported."
-          else
-            echo "HEAD is not supported; Android DownloadManager normally starts the actual transfer with GET. Keep this as a compatibility finding."
-          fi
+          test "$head_status" = "200"
+          grep -Eiq '^content-type: application/vnd.android.package-archive' "$base_headers"
+          grep -Eiq '^content-length: [1-9][0-9]*' "$base_headers"
+          grep -Eiq '^accept-ranges: bytes' "$base_headers"
+          echo "HEAD metadata: OK"
 
           range_headers="$RUNNER_TEMP/coc-range-headers.txt"
           range_body="$RUNNER_TEMP/coc-range.bin"
