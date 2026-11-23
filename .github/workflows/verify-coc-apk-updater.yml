@@ -67,6 +67,7 @@ jobs:
           assert manifest.get("downloadUrl") == expected_url, f"unexpected download URL: {manifest.get('downloadUrl')}"
           assert re.fullmatch(r"[a-fA-F0-9]{64}", digest), f"invalid APK SHA-256: {digest}"
           assert manifest.get("prerelease") is False, "latest release is marked prerelease"
+          assert isinstance(manifest.get("mandatory"), bool), "missing mandatory-update policy flag"
           assert manifest.get("publishedAt"), "missing release publication time"
 
           with output.open("a") as f:
