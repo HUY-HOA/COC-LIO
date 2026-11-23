@@ -51,9 +51,11 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   assert.equal(privacy.status, 200);
   assert.match(terms.headers.get("content-type"), /text\/html/);
   assert.match(privacy.headers.get("content-type"), /text\/html/);
-  assert.match(await terms.text(), /Điều khoản sử dụng/);
-  assert.match(await privacy.text(), /COC-LIO không đặt thêm ô tích xác nhận riêng/);
-  assert.match(await privacy.text(), /Cloudflare Worker\/D1/);
+  const termsHtml = await terms.text();
+  const privacyHtml = await privacy.text();
+  assert.match(termsHtml, /Điều khoản sử dụng/);
+  assert.match(privacyHtml, /COC-LIO không đặt thêm ô tích xác nhận riêng/);
+  assert.match(privacyHtml, /Cloudflare Worker\/D1/);
 });
 
 test("Worker returns a structured OAuth configuration error when the secret is absent", async () => {
