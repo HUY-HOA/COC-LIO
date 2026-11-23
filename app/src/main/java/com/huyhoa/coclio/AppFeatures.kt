@@ -1895,6 +1895,41 @@ fun SettingsScreen(
                             )
                         }
                     )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Kiểm tra cập nhật") },
+                        onClick = {
+                            showSettingsMenu = false
+                            (context as? android.app.Activity)?.let { AppUpdateManager.check(it, forceCheck = true) }
+                        }
+                    )
+                    if (isAdmin) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Yêu cầu cập nhật bắt buộc") },
+                            onClick = {
+                                showSettingsMenu = false
+                                (context as? android.app.Activity)?.let {
+                                    AppUpdateManager.setMandatoryUpdate(
+                                        it,
+                                        CocCloudSessionStore.accessToken(context),
+                                        true
+                                    )
+                                }
+                            }
+                        )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Tắt yêu cầu cập nhật bắt buộc") },
+                            onClick = {
+                                showSettingsMenu = false
+                                (context as? android.app.Activity)?.let {
+                                    AppUpdateManager.setMandatoryUpdate(
+                                        it,
+                                        CocCloudSessionStore.accessToken(context),
+                                        false
+                                    )
+                                }
+                            }
+                        )
+                    }
                     if (isAdmin) {
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text("Danh sách người dùng") },
