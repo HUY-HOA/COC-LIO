@@ -14,6 +14,9 @@ FORBIDDEN_PATHS = [
     ".github/workflows/deploy-firestore-rules.yml",
     ".github/workflows/export-coc-firebase-profiles.yml",
     "backend/migration/export-firebase-users.mjs",
+    "functions",
+    "storage.rules",
+    "docs/APP_CHECK_SETUP.md",
 ]
 PATTERNS = [
     re.compile(r"com\.google\.firebase", re.IGNORECASE),
