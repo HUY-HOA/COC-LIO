@@ -508,14 +508,48 @@ object AccountActivityTracker {
     @Volatile var lastWriteError: String? = null
         private set
 
-    @Suppress("UNUSED_PARAMETER")
-    fun start(context: Context) = Unit
+    private const val PRESENCE_INTERVAL_MILLIS = 3 * 60 * 1000L
+    private val lock = Any()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var presenceJob: Job? = null
+
+    fun start(context: Context) {
+        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        synchronized(lock) {
+            if (presenceJob?.isActive == true) return
+            val appContext = context.applicationContext
+            presenceJob = scope.launch {
+                while (isActive) {
+                    runCatching {
+                        CocCloudApi.pingPresence(appContext)
+                    }.onSuccess {
+                        lastSuccessfulWriteAt = System.currentTimeMillis()
+                        lastWriteError = null
+                    }.onFailure { error ->
+                        lastWriteError = error.message?.take(240) ?: error.javaClass.simpleName
+                    }
+                    delay(PRESENCE_INTERVAL_MILLIS)
+                }
+            }
+        }
+    }
 
     @Suppress("UNUSED_PARAMETER")
-    fun stop(context: Context) = Unit
+    fun stop(context: Context) {
+        val current = synchronized(lock) {
+            presenceJob.also { presenceJob = null }
+        }
+        current?.cancel()
+    }
 
     @Suppress("UNUSED_PARAMETER")
-    suspend fun stopAndWait(context: Context) = Unit
+    suspend fun stopAndWait(context: Context) {
+        val current = synchronized(lock) {
+            presenceJob.also { presenceJob = null }
+        }
+        current?.cancel()
+        current?.join()
+    }
 }
 object CocVillageDataSync {
     @Suppress("UNUSED_PARAMETER")
