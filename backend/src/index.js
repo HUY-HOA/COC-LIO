@@ -311,8 +311,8 @@ async function googleLogin(request, env) {
     throw new HttpError(409, "challenge_already_used", "Yêu cầu đăng nhập này đã được sử dụng.");
   }
 
-  const ownerEmail = normalizeEmail(env.OWNER_EMAIL);
-  const ownerCandidate = ownerEmail && identity.email === ownerEmail;
+  const ownerGoogleSub = typeof env.OWNER_GOOGLE_SUB === "string" ? env.OWNER_GOOGLE_SUB.trim() : "";
+  const ownerCandidate = ownerGoogleSub.length > 0 && identity.sub === ownerGoogleSub;
   let user = await env.DB.prepare(
     "SELECT id, email, display_name, preferred_name, role, status, email_verified, sign_in_count, app_open_count " +
     "FROM users WHERE google_sub = ?"
