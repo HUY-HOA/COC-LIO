@@ -13,13 +13,20 @@ test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
     deviceModel: "Pixel",
     androidVersion: "16",
     appVersionName: "1.0.0",
+    deviceBrand: "Google",
+    deviceProduct: "Pixel",
+    deviceCodeName: "oriole",
+    supportedAbis: "arm64-v8a",
+    sdkInt: 36,
+    appVersionCode: 365,
+    localeTag: "vi-VN",
+    timeZoneId: "Asia/Ho_Chi_Minh",
+    screenWidthPx: 1080,
+    screenHeightPx: 2400,
+    densityDpi: 420,
     networkType: "WIFI",
     networkStatus: "CONNECTED",
     networkValidated: true,
-    screenWidthPx: 1080,
-    screenHeightPx: 2400,
-    supportedAbis: "arm64-v8a",
-    timeZoneId: "Asia/Ho_Chi_Minh",
     unexpectedIpAddress: "192.0.2.1",
     imei: "not-allowed"
   });
@@ -27,9 +34,16 @@ test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
   assert.equal(result.deviceModel, "Pixel");
   assert.equal(result.androidVersion, "16");
   assert.equal(result.appVersionName, "1.0.0");
+  assert.equal(result.deviceBrand, "Google");
+  assert.equal(result.deviceCodeName, "oriole");
+  assert.equal(result.supportedAbis, "arm64-v8a");
+  assert.equal(result.sdkInt, 36);
+  assert.equal(result.appVersionCode, 365);
+  assert.equal(result.localeTag, "vi-VN");
+  assert.equal(result.screenWidthPx, 1080);
+  assert.equal(result.screenHeightPx, 2400);
+  assert.equal(result.densityDpi, 420);
   assert.equal("networkType" in result, false);
-  assert.equal("screenWidthPx" in result, false);
-  assert.equal("supportedAbis" in result, false);
   assert.equal("unexpectedIpAddress" in result, false);
   assert.equal("imei" in result, false);
 });
