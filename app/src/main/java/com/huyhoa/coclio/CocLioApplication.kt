@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 
 class CocLioApplication : Application() {
-    private var updateCheckScheduled = false
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
@@ -18,12 +17,13 @@ class CocLioApplication : Application() {
             override fun onActivityResumed(activity: Activity) {
                 if (activity !is MainActivity) return
                 AppUpdateManager.resume(activity)
-                if (!updateCheckScheduled) {
-                    updateCheckScheduled = true
-                    handler.postDelayed({
-                        if (!activity.isFinishing && !activity.isDestroyed) AppUpdateManager.check(activity)
-                    }, 2_500L)
-                }
+                // Recheck the server's mandatory-update policy whenever the app returns
+                // to foreground; AppUpdateManager throttles duplicate forced checks.
+                handler.postDelayed({
+                    if (!activity.isFinishing && !activity.isDestroyed) {
+                        AppUpdateManager.check(activity, forceCheck = true)
+                    }
+                }, 1_000L)
             }
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
