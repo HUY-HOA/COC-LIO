@@ -73,8 +73,19 @@ jobs:
           import urllib.request
 
           base = "https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev"
-          with urllib.request.urlopen(base + "/health", timeout=20) as response:
-              health = json.loads(response.read().decode("utf-8"))
+
+          def fetch(path):
+              request = urllib.request.Request(
+                  base + path,
+                  headers={
+                      "User-Agent": "COC-LIO-Deployment-Health-Check/1.0",
+                      "Accept": "application/json, text/html, */*"
+                  }
+              )
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  return response.read()
+
+          health = json.loads(fetch("/health").decode("utf-8"))
           if health.get("googleAuthConfigured") is not True:
               raise SystemExit("Worker chưa nhận GOOGLE_CLIENT_ID.")
           if health.get("databaseConfigured") is not True:
@@ -91,8 +102,7 @@ jobs:
               "/gps-lio/terms": "Điều khoản sử dụng GPS-LIO"
           }
           for path, expected in checks.items():
-              with urllib.request.urlopen(base + path, timeout=20) as response:
-                  body = response.read().decode("utf-8", errors="replace")
+              body = fetch(path).decode("utf-8", errors="replace")
               if expected.lower() not in body.lower():
                   raise SystemExit(f"Nội dung không đúng tại {path}.")
           print("Cloudflare Worker, D1, Google OAuth và các trang website đã được xác minh.")
