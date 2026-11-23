@@ -1861,9 +1861,10 @@ fun SettingsScreen(
             )
             Box {
                 androidx.compose.material3.IconButton(onClick = { showSettingsMenu = true }) {
-                    ComposeIcon(
-                        androidx.compose.material.icons.filled.MoreVert,
-                        contentDescription = "Tùy chọn cài đặt"
+                    Text(
+                        "⋮",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 24.sp
                     )
                 }
                 androidx.compose.material3.DropdownMenu(
