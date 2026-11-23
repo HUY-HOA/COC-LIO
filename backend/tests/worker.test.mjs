@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import worker, { normalizeEmail, sanitizeDeviceInfo } from "../src/index.js";
 
 test("normalizeEmail trims and lowercases addresses", () => {
@@ -68,3 +69,98 @@ test("Worker returns a structured OAuth configuration error when the secret is a
   const body = await response.json();
   assert.equal(body.error, "google_auth_not_configured");
 });
+
+
+function authenticatedDb(user) {
+  const calls = [];
+  const session = {
+    session_id: "session-1",
+    user_id: "user-1",
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    email: user.email,
+    display_name: user.display_name,
+    preferred_name: user.preferred_name,
+    role: user.role,
+    status: "ACTIVE",
+    email_verified: 1,
+    required_consent_version: 0
+  };
+  return {
+    calls,
+    prepare(sql) {
+      return {
+        bind(...params) {
+          return {
+            async first() {
+              calls.push({ operation: "first", sql, params });
+              if (sql.includes("SELECT s.id AS session_id")) return session;
+              if (sql.includes("SELECT id, email, display_name")) return user;
+              return null;
+            },
+            async run() {
+              calls.push({ operation: "run", sql, params });
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    }
+  };
+}
+
+async function bearerToken() {
+  const token = "COCLIO_TEST_SESSION_TOKEN_123456789012345678";
+  const hash = createHash("sha256").update(token).digest("hex");
+  return { token, hash };
+}
+
+test("authenticated presence ping refreshes session activity without requesting Android permissions", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/ping", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: "{}"
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).active, true);
+  assert.ok(db.calls.some(call => call.sql.includes("UPDATE sessions SET last_seen_at = ?")));
+});
+
+test("restoring an authenticated session updates last opened time and app-open count", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/me", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.user.email, "player@example.com");
+  assert.ok(db.calls.some(call =>
+    call.sql.includes("UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1")
+  ));
+});
+
