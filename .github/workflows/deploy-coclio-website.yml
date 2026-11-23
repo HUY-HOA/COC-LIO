@@ -95,6 +95,7 @@ jobs:
               raise SystemExit("Worker chưa nhận GOOGLE_CLIENT_ID.")
           if health.get("databaseConfigured") is not True:
               raise SystemExit("Worker chưa kết nối D1.")
+          print("Public Google OAuth Client ID: " + str(health.get("googleClientId", "")))
 
           checks = {
               "/": "COC-LIO",
