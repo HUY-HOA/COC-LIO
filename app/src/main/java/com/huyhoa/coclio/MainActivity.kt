@@ -1663,6 +1663,12 @@ private fun GoogleLoginStartScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                LedBrandTitle(
+                    text = "COC-LIO",
+                    fontSize = 27.sp,
+                    letterSpacing = 2.2.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 if (!readError.isNullOrBlank()) {
                     Text(
                         readError,
