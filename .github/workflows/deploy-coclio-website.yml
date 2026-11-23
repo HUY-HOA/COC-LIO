@@ -86,9 +86,9 @@ jobs:
               "/terms": "Điều khoản sử dụng",
               "/robots.txt": "Sitemap:",
               "/sitemap.xml": "sitemap",
-    "/gps-lio/": "GPS-LIO",
-    "/gps-lio/privacy": "Chính sách quyền riêng tư GPS-LIO",
-    "/gps-lio/terms": "Điều khoản sử dụng GPS-LIO"
+              "/gps-lio/": "GPS-LIO",
+              "/gps-lio/privacy": "Chính sách quyền riêng tư GPS-LIO",
+              "/gps-lio/terms": "Điều khoản sử dụng GPS-LIO"
           }
           for path, expected in checks.items():
               with urllib.request.urlopen(base + path, timeout=20) as response:
