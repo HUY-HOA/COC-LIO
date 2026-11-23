@@ -490,6 +490,36 @@ async function logout(request, env, session) {
   return { signedOut: true };
 }
 
+async function readAppUpdatePolicy(env) {
+  const row = await env.DB.prepare(
+    "SELECT mandatory, required_version, updated_at FROM app_update_policy WHERE id = 1"
+  ).first();
+  return {
+    mandatory: Number(row?.mandatory || 0) === 1,
+    requiredVersion: row?.required_version || null,
+    updatedAt: Number(row?.updated_at || 0)
+  };
+}
+
+async function updateAppUpdatePolicy(request, env, session) {
+  requireOwner(session);
+  const body = await readBody(request, 4000);
+  const mandatory = body.mandatory === true;
+  const requiredVersion = mandatory ? String(body.requiredVersion || "").trim() : null;
+  if (mandatory && !/^\\d+(?:\\.\\d+){1,3}$/.test(requiredVersion || "")) {
+    throw new HttpError(400, "invalid_required_version", "Phiên bản bắt buộc không hợp lệ.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    "INSERT INTO app_update_policy (id, mandatory, required_version, updated_at, updated_by_user_id) " +
+    "VALUES (1, ?, ?, ?, ?) " +
+    "ON CONFLICT(id) DO UPDATE SET mandatory = excluded.mandatory, " +
+    "required_version = excluded.required_version, updated_at = excluded.updated_at, " +
+    "updated_by_user_id = excluded.updated_by_user_id"
+  ).bind(mandatory ? 1 : 0, requiredVersion, now, session.user_id).run();
+  return { updated: true, mandatory, requiredVersion, updatedAt: now };
+}
+
 export default {
   async fetch(request, env) {
     try {
@@ -505,6 +535,9 @@ export default {
       }
       validateOrigin(request, env);
       if (request.method === "OPTIONS") return jsonResponse(request, {}, 204, env);
+      if (request.method === "GET" && path === "/api/app-update-policy") {
+        return jsonResponse(request, await readAppUpdatePolicy(env), 200, env);
+      }
       if (request.method === "GET" && path === "/gps-lio") {
         return htmlResponse(GPS_LIO_HOME_HTML);
       }
@@ -551,6 +584,10 @@ export default {
       if (path === "/api/account/profile" && (request.method === "POST" || request.method === "PATCH")) {
         const session = await requireSession(request, env);
         return jsonResponse(request, await savePreferredName(request, env, session), 200, env);
+      }
+      if (path === "/api/admin/app-update-policy" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await updateAppUpdatePolicy(request, env, session), 200, env);
       }
       if (path === "/api/admin/accounts" && request.method === "GET") {
         const session = await requireSession(request, env);
