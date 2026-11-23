@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail CI if Firebase runtime, build plugins, or deployment configuration returns."""
+"""Reject Firebase data/auth runtimes and deployment config while allowing FCM as push transport."""
 
 from pathlib import Path
 import re
@@ -19,8 +19,8 @@ FORBIDDEN_PATHS = [
     "docs/APP_CHECK_SETUP.md",
 ]
 PATTERNS = [
-    re.compile(r"com\.google\.firebase", re.IGNORECASE),
-    re.compile(r"Firebase(?:Auth|Firestore|Messaging|Analytics|Crashlytics|Performance)", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase\.(?!messaging(?:\.|$)|FirebaseApp(?:$|\\b)|FirebaseOptions(?:$|\\b))", re.IGNORECASE),
+    re.compile(r"Firebase(?:Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
     re.compile(r"google-services(?:\.json)?", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
     re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
@@ -62,4 +62,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print("Cloudflare-only validation passed: no Firebase runtime, build plugin, or deployment configuration found.")
+print("Cloudflare-only validation passed: Firebase data/auth services and deployment config are absent; FCM is allowed only as push transport.")
