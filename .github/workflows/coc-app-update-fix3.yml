@@ -1,0 +1,67 @@
+name: Restore COC-LIO source and compile
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/coc-app-update-fix3.yml"
+permissions:
+  contents: write
+jobs:
+  restore-and-compile:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Restore uncorrupted source and add import
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          path = "app/src/main/java/com/huyhoa/coclio/MainActivity.kt"
+          parent = "4e350c41c0369167d011eed37504ca29da0d2a38"
+          original = subprocess.check_output(["git", "show", f"{parent}:{path}"]).decode("utf-8")
+          lines = original.splitlines()
+          required = "import androidx.compose.foundation.layout.safeDrawing"
+          if required not in lines:
+              anchor = "import androidx.compose.foundation.layout.WindowInsets"
+              if anchor not in lines:
+                  raise SystemExit("WindowInsets import missing in restored source")
+              lines.insert(lines.index(anchor) + 1, required)
+          restored = chr(10).join(lines) + chr(10)
+          Path(path).write_text(restored, encoding="utf-8")
+          check = Path(path).read_text(encoding="utf-8")
+          if chr(10) not in check or r"\n" not in check[:500]:
+              pass
+          if not check.startswith("package com.huyhoa.coclio" + chr(10)):
+              raise SystemExit("Source line endings were not restored")
+          if required not in check.splitlines():
+              raise SystemExit("safeDrawing import was not restored")
+          print("Restored original Kotlin source and inserted safeDrawing import.")
+          PY
+      - name: Commit restored source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/java/com/huyhoa/coclio/MainActivity.kt
+            git commit -m "Restore COC-LIO source line endings"
+            git push origin HEAD:main
+          fi
+      - name: Compile Kotlin sources only (no APK)
+        run: gradle --no-daemon --build-cache --parallel --console=plain lintDebug testDebugUnitTest compileReleaseKotlin processReleaseResources
