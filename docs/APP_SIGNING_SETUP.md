@@ -11,7 +11,7 @@ COC-LIO dùng cùng keystore ký Release AILIO với AUTU-LIO và GPS-LIO theo c
 Chạy:
 
 ```bash
-keytool -list -v -keystore coclio-release.jks -alias coclio
+keytool -list -v -keystore <AILIO_KEYSTORE_FILE> -alias <AILIO_KEY_ALIAS>
 ```
 
 Dùng SHA-1 để tạo Android OAuth Client cho package `com.huyhoa.coclio` trong cùng dự án Google Cloud với Web OAuth Client. Với bản release do GitHub Actions ký, ưu tiên SHA-1 in ra ở bước kiểm tra chứng thư release trong log build.
@@ -27,7 +27,7 @@ PowerShell:
 Linux/macOS/Termux:
 
 ```bash
-base64 -w 0 coclio-release.jks > coclio-release.base64
+base64 -w 0 <AILIO_KEYSTORE_FILE> > ailio-release.base64
 ```
 
 File Base64 vẫn là dữ liệu bí mật vì có thể khôi phục keystore.
@@ -40,7 +40,7 @@ Thêm bốn secret ký APK:
 |---|---|
 | `AILIO_KEYSTORE_BASE64` | Nội dung file Base64 |
 | `AILIO_KEYSTORE_PASSWORD` | Mật khẩu keystore |
-| `AILIO_KEY_ALIAS` | Alias, ví dụ `coclio` |
+| `AILIO_KEY_ALIAS` | Alias chính xác của keystore AILIO đang dùng |
 | `AILIO_KEY_PASSWORD` | Mật khẩu khóa |
 
 Web OAuth Client ID là mã định danh công khai, không phải Client Secret. Đặt cùng một giá trị trong Android resource `app/src/main/res/values/strings.xml` với tên `default_web_client_id` và trong `backend/wrangler.jsonc` ở `vars.GOOGLE_CLIENT_ID`. Không cần GitHub Secret `GOOGLE_WEB_CLIENT_ID` và không tạo Worker Secret `GOOGLE_CLIENT_ID`.
