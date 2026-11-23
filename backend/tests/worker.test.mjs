@@ -149,7 +149,7 @@ test("OWNER update announcements fail closed until Firebase push credentials are
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ announcement: true, version: "2.0.0" })
+      body: JSON.stringify({ announcement: true, version: "2.0.0", manifest: { applicationId: "com.huyhoa.coclio", versionName: "2.0.0", tag: "v2.0.0", downloadUrl: "https://coc-lio-updates.coc-lio-huyhoahaikba.workers.dev/v1/download/v2.0.0", sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", releaseNotes: "Test release" } })
     }),
     { DB: db, ALLOWED_ORIGINS: "" }
   );
