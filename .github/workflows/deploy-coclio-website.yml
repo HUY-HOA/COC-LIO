@@ -117,5 +117,15 @@ jobs:
               body = fetch(path).decode("utf-8", errors="replace")
               if expected.lower() not in body.lower():
                   raise SystemExit(f"Nội dung không đúng tại {path}.")
-          print("Cloudflare Worker, D1, Google OAuth và các trang website đã được xác minh.")
+
+          security_policy_checks = {
+              "/terms": "Nghiên cứu, phát triển và kiểm thử bảo mật",
+              "/privacy": "Nghiên cứu, chẩn đoán và xử lý lỗi bảo mật"
+          }
+          for path, expected in security_policy_checks.items():
+              body = fetch(path).decode("utf-8", errors="replace")
+              if expected.lower() not in body.lower():
+                  raise SystemExit(f"Thiếu nội dung nghiên cứu/bảo mật tại {path}.")
+
+          print("Cloudflare Worker, D1, Google OAuth, điều khoản, quyền riêng tư và nội dung bảo mật đã được xác minh.")
           PY
