@@ -11,7 +11,7 @@ COC-LIO dùng cùng keystore ký Release AILIO với AUTU-LIO và GPS-LIO theo c
 Chạy:
 
 ```bash
-keytool -list -v -keystore <AILIO_KEYSTORE_FILE> -alias <AILIO_KEY_ALIAS>
+keytool -list -v -keystore "<đường-dẫn-file-keystore- AILIO>" -alias "<giá-trị-AILIO_KEY_ALIAS>"
 ```
 
 Dùng SHA-1 để tạo Android OAuth Client cho package `com.huyhoa.coclio` trong cùng dự án Google Cloud với Web OAuth Client. Với bản release do GitHub Actions ký, ưu tiên SHA-1 in ra ở bước kiểm tra chứng thư release trong log build.
