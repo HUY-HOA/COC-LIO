@@ -1908,27 +1908,13 @@ fun SettingsScreen(
                     )
                     if (isAdmin) {
                         androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Yêu cầu cập nhật bắt buộc") },
+                            text = { Text("Thông báo cập nhật") },
                             onClick = {
                                 showSettingsMenu = false
                                 (context as? android.app.Activity)?.let {
-                                    AppUpdateManager.setMandatoryUpdate(
+                                    AppUpdateManager.announceUpdate(
                                         it,
-                                        CocCloudSessionStore.accessToken(context),
-                                        true
-                                    )
-                                }
-                            }
-                        )
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Tắt yêu cầu cập nhật bắt buộc") },
-                            onClick = {
-                                showSettingsMenu = false
-                                (context as? android.app.Activity)?.let {
-                                    AppUpdateManager.setMandatoryUpdate(
-                                        it,
-                                        CocCloudSessionStore.accessToken(context),
-                                        false
+                                        CocCloudSessionStore.accessToken(context)
                                     )
                                 }
                             }
