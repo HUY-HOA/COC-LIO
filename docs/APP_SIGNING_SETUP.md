@@ -2,15 +2,9 @@
 
 Khóa ký là định danh lâu dài của ứng dụng Android. Giữ an toàn file keystore và các mật khẩu. Không tải keystore lên GitHub, không commit vào kho mã và không gửi khóa hoặc mật khẩu qua cuộc trò chuyện.
 
-## 1. Tạo keystore một lần
+## 1. Dùng keystore AILIO dùng chung
 
-Cần Java JDK 17 trở lên. Chạy:
-
-```bash
-keytool -genkeypair -v -keystore coclio-release.jks -alias coclio -keyalg RSA -keysize 4096 -validity 10000
-```
-
-Lưu file keystore và mật khẩu an toàn, có bản sao dự phòng ngoại tuyến. Không tạo khóa mới cho mỗi phiên bản.
+COC-LIO dùng cùng keystore ký Release AILIO với AUTU-LIO và GPS-LIO theo cấu hình đã chọn. Không tạo keystore COC-LIO mới hoặc tự đổi khóa giữa các phiên bản. Lưu file keystore và mật khẩu ở nơi an toàn, có bản sao dự phòng ngoại tuyến. Việc dùng chung chứng thư ký khiến cả ba ứng dụng cùng chịu ảnh hưởng nếu khóa bị lộ; không đưa file keystore hoặc mật khẩu vào repository.
 
 ## 2. Lấy SHA-1
 
@@ -44,10 +38,10 @@ Thêm bốn secret ký APK:
 
 | Name | Giá trị |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | Nội dung file Base64 |
-| `ANDROID_KEYSTORE_PASSWORD` | Mật khẩu keystore |
-| `ANDROID_KEY_ALIAS` | Alias, ví dụ `coclio` |
-| `ANDROID_KEY_PASSWORD` | Mật khẩu khóa |
+| `AILIO_KEYSTORE_BASE64` | Nội dung file Base64 |
+| `AILIO_KEYSTORE_PASSWORD` | Mật khẩu keystore |
+| `AILIO_KEY_ALIAS` | Alias, ví dụ `coclio` |
+| `AILIO_KEY_PASSWORD` | Mật khẩu khóa |
 
 Web OAuth Client ID là mã định danh công khai, không phải Client Secret. Đặt cùng một giá trị trong Android resource `app/src/main/res/values/strings.xml` với tên `default_web_client_id` và trong `backend/wrangler.jsonc` ở `vars.GOOGLE_CLIENT_ID`. Không cần GitHub Secret `GOOGLE_WEB_CLIENT_ID` và không tạo Worker Secret `GOOGLE_CLIENT_ID`.
 
