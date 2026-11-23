@@ -1809,9 +1809,6 @@ fun SettingsScreen(
     accountEmail: String?,
     isAdmin: Boolean,
     accountData: GoogleAccountData?,
-    preferredName: String?,
-    lastUsedLabel: String?,
-    knownProfiles: List<LocalProfileSummary>,
     themeMode: String,
     onThemeModeChanged: (String) -> Unit,
     textScale: Float,
@@ -1862,23 +1859,6 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color(0xFF04101D))
                 ) { Text("ĐĂNG NHẬP GOOGLE", fontWeight = FontWeight.Black) }
-                if (isAdmin && knownProfiles.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("CÁC HỒ SƠ ĐÃ ĐĂNG NHẬP TRÊN MÁY NÀY", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    knownProfiles.forEach { profile ->
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(profile.preferredName?.takeIf { it.isNotBlank() } ?: profile.displayName ?: profile.email,
-                                color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text(profile.email, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
-                            Text(
-                                if (profile.lastUsedAt > 0L) "Mở lần cuối: " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochMilli(profile.lastUsedAt))
-                                else "Chưa ghi nhận lần mở gần nhất",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 9.sp
-                            )
-                        }
-                    }
-                }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!accountData?.profilePictureUri.isNullOrBlank()) {
@@ -1887,18 +1867,21 @@ fun SettingsScreen(
                             contentDescription = AppText.translate(context, "Ảnh hồ sơ Google"),
                             modifier = Modifier.size(52.dp).clip(CircleShape)
                         )
+                    } else {
+                        Icon(
+                            Icons.Filled.AccountCircle,
+                            contentDescription = AppText.translate(context, "Ảnh hồ sơ Google"),
+                            modifier = Modifier.size(52.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            if (isAdmin) preferredName?.takeIf { it.isNotBlank() } ?: accountData?.displayName ?: accountEmail
-                            else accountData?.displayName ?: accountEmail,
+                            accountData?.displayName?.takeIf { it.isNotBlank() } ?: accountEmail,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
                         )
                         Text(accountEmail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                        if (isAdmin) {
-                            Text("CHỦ SỞ HỮU / QUẢN LÝ", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
                     }
                 }
                 if (isAdmin) {
