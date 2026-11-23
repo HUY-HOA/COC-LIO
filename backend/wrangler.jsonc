@@ -22,8 +22,6 @@
     }
   ],
   "vars": {
-    "GOOGLE_CLIENT_ID": "854984158580-k89cblmhdhsu29ref5bl4f08ugmp124f.apps.googleusercontent.com",
-    "RUNTIME_ENV": "production",
-    "ALLOWED_ORIGINS": ""
+    "GOOGLE_CLIENT_ID": "854984158580-k89cblmhdhsu29ref4f08ugmp124f.apps.googleusercontent.com"
   }
 }
