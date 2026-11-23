@@ -717,6 +717,7 @@ private fun CocLioApp(
         googleAccountEmail?.equals(activeProfile, ignoreCase = true) == true &&
         accountProfileReadyForEmail?.equals(googleAccountEmail, ignoreCase = true) == true &&
         accountProfileReady
+    val headerAccountData = AccountProfileStore.googleData(context, activeProfile)
     val isPreparingGoogleAccount = googleAccountEmail != null &&
         accountProfileReadyForEmail == null &&
         !googleSignInSubmitting
