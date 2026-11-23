@@ -1839,6 +1839,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showAdminAccounts by remember(accountEmail, isAdmin) { mutableStateOf(false) }
+    var showSettingsMenu by remember { mutableStateOf(false) }
     var selectedSizeSetting by remember { mutableStateOf(0) }
     Column(
         modifier = Modifier
@@ -1847,7 +1848,64 @@ fun SettingsScreen(
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("CÀI ĐẶT", color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "CÀI ĐẶT",
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black
+            )
+            Box {
+                androidx.compose.material3.IconButton(onClick = { showSettingsMenu = true }) {
+                    ComposeIcon(
+                        androidx.compose.material.icons.filled.MoreVert,
+                        contentDescription = "Tùy chọn cài đặt"
+                    )
+                }
+                androidx.compose.material3.DropdownMenu(
+                    expanded = showSettingsMenu,
+                    onDismissRequest = { showSettingsMenu = false }
+                ) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Điều khoản sử dụng") },
+                        onClick = {
+                            showSettingsMenu = false
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")
+                                )
+                            )
+                        }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Quyền riêng tư") },
+                        onClick = {
+                            showSettingsMenu = false
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")
+                                )
+                            )
+                        }
+                    )
+                    if (isAdmin) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Danh sách người dùng") },
+                            onClick = {
+                                showSettingsMenu = false
+                                showAdminAccounts = true
+                            }
+                        )
+                    }
+                }
+            }
+        }
 
         FeaturePanel {
             FeaturePanelTitle(Icons.Filled.AccountCircle, "TÀI KHOẢN GOOGLE")
@@ -1884,29 +1942,22 @@ fun SettingsScreen(
                         Text(accountEmail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     }
                 }
-                if (isAdmin) {
-                    Button(
-                        onClick = { showAdminAccounts = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = Color(0xFF04101D)
-                        )
-                    ) {
-                        Text("MỞ DANH SÁCH QUẢN LÝ NGƯỜI DÙNG", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = onGoogleSwitchAccount,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color(0xFF04101D))
                     ) { Text("ĐỔI TÀI KHOẢN", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                    Button(
-                        onClick = onGoogleSignOut,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)
-                    ) { Text("ĐĂNG XUẤT", fontSize = 10.sp) }
+                }
+                Button(
+                    onClick = onGoogleSignOut,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Text("ĐĂNG XUẤT", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
