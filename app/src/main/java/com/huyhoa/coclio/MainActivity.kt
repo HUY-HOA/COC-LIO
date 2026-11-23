@@ -605,9 +605,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         FloatingJsonOverlayController.onHostResume(this)
+        AccountActivityTracker.start(this)
     }
 
     override fun onPause() {
+        AccountActivityTracker.stop(this)
         super.onPause()
     }
 
@@ -1154,6 +1156,7 @@ private fun CocLioApp(
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
         CocAccountAdministration.savePreferredName(context, profileName)
+        AccountActivityTracker.start(context)
         AccountProfileStore.setActive(context, googleAccount.email)
         googleAccountEmail = googleAccount.email
         accountProfileReady = true
@@ -1170,6 +1173,7 @@ private fun CocLioApp(
 
     fun leaveGoogleAccount(message: String) {
         scope.launch {
+            AccountActivityTracker.stopAndWait(context)
             GoogleAccountAuth.signOut(context)
             AccountProfileStore.setActive(context, null)
             googleAccountEmail = null
@@ -1743,7 +1747,7 @@ private fun AccountDataDetailsDialog(
                     lineHeight = 16.sp
                 )
                 Text(
-                    "Thông tin phiên: thời điểm tạo, hết hạn, lần gọi API gần nhất và mã phiên đã được băm để xác thực; mã truy cập thô không được lưu trong cơ sở dữ liệu.",
+                    "Thông tin phiên: thời điểm tạo, hết hạn, lần gọi API gần nhất và mã phiên đã được băm để xác thực; mã truy cập thô không được lưu trong cơ sở dữ liệu. Khi ứng dụng đang mở ở foreground, tín hiệu phiên được gửi khoảng 3 phút/lần để cập nhật trạng thái online/offline; khi ứng dụng rời foreground, tín hiệu dừng.",
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
