@@ -726,7 +726,6 @@ private fun CocLioApp(
         googleAccountEmail?.equals(activeProfile, ignoreCase = true) == true &&
         accountProfileReadyForEmail?.equals(googleAccountEmail, ignoreCase = true) == true &&
         accountProfileReady
-    val headerAccountData = AccountProfileStore.googleData(context, activeProfile)
     val isPreparingGoogleAccount = googleAccountEmail != null &&
         accountProfileReadyForEmail == null &&
         !googleSignInSubmitting
@@ -755,7 +754,6 @@ private fun CocLioApp(
     var showImportDialog by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
     var googleAuthError by remember { mutableStateOf<String?>(null) }
-    var showAccountDataDetails by rememberSaveable { mutableStateOf(false) }
     var importSummary by remember { mutableStateOf<ImportSummary?>(null) }
     var lastUsedAt by remember(activeProfile) {
         mutableLongStateOf(AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L)
@@ -1263,62 +1261,7 @@ private fun CocLioApp(
                             onClick = { requestImportJson() }
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showAccountDataDetails = true }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        if (!headerAccountData?.profilePictureUri.isNullOrBlank()) {
-                            AsyncImage(
-                                model = headerAccountData?.profilePictureUri,
-                                contentDescription = "Ảnh đại diện Google",
-                                modifier = Modifier.size(36.dp).clip(CircleShape),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                headerAccountData?.displayName?.takeIf { it.isNotBlank() } ?: activeProfile,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                activeProfile,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = "Xem thông tin dữ liệu tài khoản",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clickable { showAccountDataDetails = true }
-                        )
-                    }
+
                 }
             }
         },
@@ -1502,9 +1445,6 @@ private fun CocLioApp(
                         accountEmail = activeProfile.takeUnless { it == "local" },
                         isAdmin = CocAccountAdministration.isOwner(null),
                         accountData = AccountProfileStore.googleData(context, activeProfile),
-                        preferredName = AccountProfileStore.preferredName(context, activeProfile),
-                        lastUsedLabel = lastUsedAt.takeIf { it > 0L }?.let { formatTimestamp(it / 1000L) },
-                        knownProfiles = AccountProfileStore.knownProfiles(context, activeProfile),
                         themeMode = themeMode,
                         onThemeModeChanged = onThemeModeChanged,
                         textScale = appFontScale,
@@ -1691,14 +1631,6 @@ private fun CocLioApp(
     }
 
 
-    if (showAccountDataDetails && isGoogleSignedIn) {
-        AccountDataDetailsDialog(
-            accountData = headerAccountData,
-            accountEmail = activeProfile,
-            onDismiss = { showAccountDataDetails = false }
-        )
-    }
-
     if (showImportDialog && isGoogleSignedIn) {
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density * appDisplayScale, baseDensity.fontScale * appFontScale)
@@ -1719,96 +1651,6 @@ private fun CocLioApp(
     }
 }
 
-}
-
-@Composable
-private fun AccountDataDetailsDialog(
-    accountData: GoogleAccountData?,
-    accountEmail: String,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                "THÔNG TIN DỮ LIỆU TÀI KHOẢN",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text("TÀI KHOẢN GOOGLE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("Email: $accountEmail", color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
-                Text("Tên hiển thị: " + (accountData?.displayName ?: "Không được Google cung cấp"), color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
-                Text("Ảnh đại diện: " + if (accountData?.profilePictureUri.isNullOrBlank()) "Không có URL ảnh" else "URL ảnh hồ sơ Google", color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
-                Text("Mã định danh Google (sub), trạng thái xác minh email và vai trò tài khoản được lưu trong hồ sơ máy chủ.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 16.sp)
-
-                Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text("THÔNG TIN QUẢN LÝ TRÊN CLOUDFLARE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Tên hiển thị trong COC-LIO, trạng thái tài khoản, ngày tạo/cập nhật, thời điểm đăng nhập và lần hoạt động API gần nhất, số lần đăng nhập. Bộ đếm mở ứng dụng được cập nhật khi đăng nhập Google thành công và khi ứng dụng khởi chạy rồi khôi phục phiên đăng nhập.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
-                Text(
-                    "Thông tin thiết bị được lưu: hãng sản xuất, model, phiên bản Android, phiên bản ứng dụng và nhãn thiết bị tạo từ hãng/model.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
-                Text(
-                    "Thông tin phiên: ID phiên, thời điểm tạo, hết hạn và lần hoạt động gần nhất. Token truy cập được lưu dạng SHA-256 hash, token gốc không được lưu trong cơ sở dữ liệu. Khi ứng dụng đang mở ở foreground, tín hiệu phiên được gửi khoảng 3 phút/lần để cập nhật trạng thái online/offline; khi ứng dụng rời foreground, tín hiệu dừng.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
-
-                Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text("DỮ LIỆU CHỈ LƯU TRÊN ĐIỆN THOẠI", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Thông tin hồ sơ Google trong bộ nhớ ứng dụng; JSON Clash of Clans do bạn nhập, Player Tag, tên làng, cấp công trình, tiến trình nâng cấp, lịch sử JSON và cài đặt giao diện/thông báo.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
-                Text(
-                    "JSON làng và lịch sử này không được gửi lên Cloudflare COC-LIO.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text("DỮ LIỆU KHÔNG ĐƯỢC LƯU TRONG HỒ SƠ COC-LIO", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Ứng dụng không yêu cầu quyền vị trí, danh bạ, SMS hoặc lịch sử cuộc gọi; hồ sơ tài khoản không lưu GPS, IMEI, số sê-ri, MAC hoặc Android ID. Worker COC-LIO không ghi IP vào hồ sơ D1. Hạ tầng Cloudflare có thể xử lý metadata kết nối cần thiết để định tuyến và bảo vệ dịch vụ.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
-                Text(
-                    "COC-LIO không bật Analytics, Crashlytics, Performance Monitoring, quảng cáo theo dõi hoặc ghi nhật ký thao tác chi tiết trên từng màn hình.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("ĐÓNG") }
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-        titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = MaterialTheme.colorScheme.onSurface
-    )
 }
 
 @Composable
