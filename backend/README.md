@@ -29,7 +29,7 @@ Bắt buộc:
 
 Tùy chọn:
 
-- Variable `OWNER_EMAIL`: chỉ dùng khi khởi tạo một hồ sơ OWNER mới trên D1 chưa có OWNER.
+- Secret `OWNER_GOOGLE_SUB`: Google ID (`sub`) của chủ sở hữu; Worker chỉ dùng giá trị này để cấp hoặc khôi phục vai trò OWNER, không dùng email để phân quyền.
 - Variable `GOOGLE_ALLOWED_AZP`: danh sách Android OAuth Client ID, phân tách bằng dấu phẩy, chỉ khi token có claim `azp` riêng.
 - Variable `SESSION_TTL_SECONDS`: thời hạn phiên, mặc định 2592000 giây.
 
