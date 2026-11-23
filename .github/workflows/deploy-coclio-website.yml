@@ -55,7 +55,7 @@ jobs:
           with open("backend/wrangler.jsonc", encoding="utf-8") as config_file:
               config = json.load(config_file)
           client_id = config.get("vars", {}).get("GOOGLE_CLIENT_ID", "")
-          if not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com", client_id):
+          if not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", client_id):
               raise SystemExit("::error::Thiếu hoặc sai định dạng vars.GOOGLE_CLIENT_ID trong backend/wrangler.jsonc.")
           if config.get("account_id"):
               raise SystemExit("::error::Không ghi cứng account_id trong wrangler.jsonc; dùng CLOUDFLARE_ACCOUNT_ID từ GitHub Secrets.")
