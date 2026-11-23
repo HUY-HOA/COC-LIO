@@ -61,7 +61,7 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 - Trong app, các thẻ công trình có dải LED neon chuyển động quanh viền, có tùy chọn **Ánh sáng lan tỏa**; ảnh công trình giữ nguyên, không phủ hiệu ứng lên artwork. Các thẻ đang nâng có thanh tiến trình cập nhật theo đồng hồ.
 - Thông báo nâng cấp được đặt thời hạn tự đóng 25 giây; thời gian banner nổi và âm thanh thực tế vẫn do Android, kênh thông báo và thiết bị quyết định.
 
-Để bật đăng nhập Google, xem [docs/GOOGLE_SIGN_IN_SETUP.md](docs/GOOGLE_SIGN_IN_SETUP.md) và cấu hình secret `GOOGLE_WEB_CLIENT_ID`.
+Đăng nhập Google dùng Web Client ID công khai được cấu hình trực tiếp trong Android resource `default_web_client_id` và Cloudflare Worker `vars.GOOGLE_CLIENT_ID`; xem [hướng dẫn cấu hình Google Sign-In](docs/GOOGLE_SIGN_IN_SETUP.md). GitHub Secrets chỉ giữ thông tin triển khai Cloudflare và khóa ký APK.
 
 ## Cập nhật giao diện và nhập JSON
 
