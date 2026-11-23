@@ -1903,7 +1903,7 @@ fun SettingsScreen(
                         text = { Text("Kiểm tra cập nhật") },
                         onClick = {
                             showSettingsMenu = false
-                            (context as? android.app.Activity)?.let { AppUpdateManager.check(it, forceCheck = true) }
+                            (context as? android.app.Activity)?.let { AppUpdateManager.check(it) }
                         }
                     )
                     if (isAdmin) {

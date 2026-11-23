@@ -4,6 +4,7 @@
 # Build request: rebuild APK with the corrected Web OAuth Client ID and updater fixes.
 # Owner-requested build: 2026-11-24.
 # BUILD APK trigger marker: exact owner command received on 2026-11-24.
+# Update discovery is manual only; no periodic background polling.
 name: Build COC-LIO APK
 
 on:

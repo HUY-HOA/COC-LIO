@@ -13,11 +13,8 @@ class CocLioApplication : Application() {
             override fun onActivityResumed(activity: Activity) {
                 if (activity !is MainActivity) return
                 AppUpdateManager.resume(activity)
-                AppUpdateManager.startAnnouncementPolling(activity)
             }
-            override fun onActivityPaused(activity: Activity) {
-                if (activity is MainActivity) AppUpdateManager.stopAnnouncementPolling(activity)
-            }
+            override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
