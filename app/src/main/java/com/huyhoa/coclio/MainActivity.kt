@@ -1671,12 +1671,11 @@ private fun GoogleLoginStartScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
-                NeonButton(
-                    text = if (isBusy) "ĐANG MỞ GOOGLE..." else "ĐĂNG NHẬP GOOGLE",
+                GoogleSignInButton(
                     onClick = onGoogleSignIn,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isBusy,
-                    showLed = !isBusy
+                    loading = isBusy
                 )
             }
         }
