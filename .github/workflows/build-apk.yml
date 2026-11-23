@@ -51,27 +51,6 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Verify Google OAuth configuration
-        shell: bash
-        env:
-          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          import sys
-
-          raw = os.environ.get("GOOGLE_WEB_CLIENT_ID", "")
-          value = raw.strip()
-          if raw != value:
-              sys.exit("::error::GOOGLE_WEB_CLIENT_ID có khoảng trắng ở đầu hoặc cuối.")
-          if not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", value):
-              sys.exit("::error::GOOGLE_WEB_CLIENT_ID thiếu hoặc sai định dạng Web OAuth Client ID.")
-          if not value.startswith("854984158580-"):
-              sys.exit("::error::GOOGLE_WEB_CLIENT_ID không thuộc dự án OAuth COC-LIO.")
-          print("Google Web OAuth Client ID đã đúng định dạng và project number.")
-          PY
-
       - name: Prepare Android signing key
         id: signing
         shell: bash
@@ -112,7 +91,6 @@ jobs:
 
       - name: Validate and build signed release APK
         env:
-          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
