@@ -510,10 +510,18 @@ async function logout(request, env, session) {
 export default {
   async fetch(request, env) {
     try {
+      const url = new URL(request.url);
+      const path = url.pathname.replace(/\\/+$/, "") || "/";
+      if (path === "/health" && request.method === "GET") {
+        return jsonResponse(request, {
+          ok: true,
+          service: "coc-lio-auth-api",
+          googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
+          databaseConfigured: Boolean(env.DB)
+        }, 200, env);
+      }
       validateOrigin(request, env);
       if (request.method === "OPTIONS") return jsonResponse(request, {}, 204, env);
-      const url = new URL(request.url);
-      const path = url.pathname.replace(/\/+$/, "") || "/";
       if (request.method === "GET" && path === "/gps-lio") {
         return htmlResponse(GPS_LIO_HOME_HTML);
       }
@@ -531,14 +539,6 @@ export default {
       }
       if (request.method === "GET" && path === "/privacy") {
         return htmlResponse(PRIVACY_HTML);
-      }
-      if (path === "/health" && request.method === "GET") {
-        return jsonResponse(request, {
-          ok: true,
-          service: "coc-lio-auth-api",
-          googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
-          databaseConfigured: Boolean(env.DB)
-        }, 200, env);
       }
       if (path === "/api/auth/challenge" && request.method === "POST") {
         return jsonResponse(request, await createChallenge(request, env), 200, env);
