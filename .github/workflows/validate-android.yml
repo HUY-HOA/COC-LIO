@@ -21,6 +21,7 @@ on:
       - main
     paths:
       - "app/src/main/**/*.kt"
+      - "app/src/main/res/**/*.xml"
       - "app/src/main/assets/coc_upgrade/*.json"
       - "app/src/test/**/*.kt"
       - "app/build.gradle.kts"
