@@ -1731,7 +1731,7 @@ private fun AccountDataDetailsDialog(
                 Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text("THÔNG TIN QUẢN LÝ TRÊN CLOUDFLARE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Tên hiển thị trong COC-LIO, trạng thái tài khoản, ngày tạo/cập nhật, lần đăng nhập gần nhất, lần mở ứng dụng được ghi nhận, số lần đăng nhập và số lần mở được ghi nhận.",
+                    "Tên hiển thị trong COC-LIO, trạng thái tài khoản, ngày tạo/cập nhật, thời điểm đăng nhập và lần hoạt động API gần nhất, số lần đăng nhập. Bộ đếm mở ứng dụng hiện được tăng khi xác thực Google, không phải mỗi lần khởi chạy ứng dụng.",
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
