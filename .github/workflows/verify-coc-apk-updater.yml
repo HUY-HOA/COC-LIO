@@ -72,6 +72,41 @@ jobs:
           print(f"Published at: {manifest['publishedAt']}")
           PY
 
+      - name: Probe HTTP HEAD and byte-range compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_headers="$RUNNER_TEMP/coc-update-headers.txt"
+          head_status="$(curl --silent --show-error --output /dev/null --dump-header "$base_headers" --write-out '%{http_code}' --head "$DOWNLOAD_URL")"
+          echo "HEAD status: $head_status"
+          if [[ "$head_status" == "200" ]]; then
+            echo "HEAD is supported."
+          else
+            echo "HEAD is not supported; Android DownloadManager normally starts the actual transfer with GET. Keep this as a compatibility finding."
+          fi
+
+          range_headers="$RUNNER_TEMP/coc-range-headers.txt"
+          range_body="$RUNNER_TEMP/coc-range.bin"
+          range_status="$(curl --retry 2 --retry-all-errors --silent --show-error --output "$range_body" --dump-header "$range_headers" --write-out '%{http_code}' --header 'Range: bytes=0-0' "$DOWNLOAD_URL")"
+          echo "Range GET status: $range_status"
+          cat "$range_headers"
+          test "$range_status" = "206"
+          test "$(stat -c '%s' "$range_body")" = "1"
+          grep -Eiq '^content-range: bytes 0-0/[0-9]+' "$range_headers"
+          grep -Eiq '^content-type: application/vnd.android.package-archive' "$range_headers"
+          echo "Single-byte Range request: OK"
+
+          middle_headers="$RUNNER_TEMP/coc-range-middle-headers.txt"
+          middle_body="$RUNNER_TEMP/coc-range-middle.bin"
+          middle_status="$(curl --retry 2 --retry-all-errors --silent --show-error --output "$middle_body" --dump-header "$middle_headers" --write-out '%{http_code}' --header 'Range: bytes=1048576-1049599' "$DOWNLOAD_URL")"
+          echo "Middle Range GET status: $middle_status"
+          test "$middle_status" = "206"
+          test "$(stat -c '%s' "$middle_body")" = "1024"
+          grep -Eiq '^content-range: bytes 1048576-1049599/[0-9]+' "$middle_headers"
+          echo "Resumable Range request: OK"
+        env:
+          DOWNLOAD_URL: ${{ steps.manifest.outputs.download_url }}
+
       - name: Download APK through updater and verify integrity
         shell: bash
         run: |
