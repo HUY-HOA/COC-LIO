@@ -9,22 +9,22 @@ Use GitHub's private vulnerability reporting for this repository:
 2. Select Report a vulnerability.
 3. Include the affected version, reproduction steps, impact, and a safe proof of concept.
 
-If private vulnerability reporting is unavailable, contact the maintainer through the support address on the official COC-LIO website. Do not attach passwords, signing keys, OAuth secrets, Firebase service-account files, or user data.
+If private vulnerability reporting is unavailable, contact the maintainer through the support address on the official COC-LIO website. Never attach passwords, signing keys, Google OAuth Client Secrets, Google service-account files, Cloudflare API tokens, Worker secrets, or user data.
 
-## Supported code
+## Runtime security boundary
 
-Security fixes are applied to the main branch. Releases should use the latest reviewed source and a newly validated signed APK.
+- Google Credential Manager is used only to authenticate the user's Google identity.
+- The Android app sends a Google ID token to the Cloudflare Worker. The Worker verifies the token's signature, issuer, audience, expiry, verified email and one-time nonce.
+- Cloudflare Worker enforces account authorization and issues a separate random application session. Only a hash of the session token is stored in Cloudflare D1.
+- Cloudflare D1 stores account profiles, OWNER/CUSTOMER roles, account status, consent version, session metadata and the minimum audit data required by the application.
+- The Cloudflare Worker serves the API and static website assets, including the terms and privacy pages. GitHub Actions deploys the Worker and applies D1 migrations.
+- The Web OAuth Client ID is a public identifier and may be present in Android resources and Worker configuration. Never put a Google Client Secret, Cloudflare API token, Worker secret, private signing key or keystore password in the APK or repository.
+- Village JSON, Player Tags, village names and JSON history stay on the Android device. The app does not upload village JSON to Cloudflare.
 
-## Current Firebase deployment boundary
-
-- `app/google-services.json` is Firebase client configuration. Its project identifiers and Firebase client API key are public identifiers, not server credentials. Do not replace it with a service-account JSON file. Authorization remains the responsibility of Firebase Authentication, Firestore Rules and App Check.
-- Play Integrity App Check initialization is present in the Android app. Do not enable Firebase App Check enforcement until the actual stable Release signing certificate is registered and legitimate sideloaded devices appear in App Check metrics.
-- The current project is kept on Firebase Spark. Firestore Rules are deployed by the repository workflow. Current client rules reject writes to legacy activity/device metadata and cloud village snapshots; village JSON remains local in the current app. Existing historical snapshots remain readable/deletable only by their owner or the COC-LIO owner account. Cloud Storage and Cloud Functions are not used by the current app and are not deployed on Spark; `storage.rules` is deny-all so an accidental future Storage deployment remains closed.
-- The Firebase API key's API allowlist and any application restrictions must be checked in Google Cloud Console. Do not delete or replace the key without verifying the Android app configuration and required Firebase API allowlist.
+COC-LIO uses Cloudflare Worker and D1 as its application backend. It does not use Firebase Authentication, Firestore, Firebase Storage, Firebase Cloud Functions or Firebase Hosting.
 
 ## Scope and limits
 
-- The Android client is untrusted. Authorization must be enforced by Firebase Authentication, Firestore/Storage Security Rules, App Check, and server-side code.
-- Firebase client configuration and Firebase API keys are not server credentials. Never put service-account keys, private signing keys, OAuth client secrets, access tokens, or passwords in the repository or APK.
-- Public source code and Git history can be copied. Do not store confidential source, production data, user exports, or operational secrets in this public repository.
-- A security fix is not considered deployed until its corresponding Firebase rules, Functions, or client release have been deployed and verified.
+- Treat the Android client as untrusted. Enforce authorization, account status, consent and session validation in the Worker, not only in the app.
+- Public source code and Git history can be copied. Do not store confidential source, production data, user exports or operational secrets in this public repository.
+- A security fix is not deployed until the relevant Worker version and any associated D1 migration have been deployed and verified.
