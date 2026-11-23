@@ -1,0 +1,98 @@
+name: Verify COC-LIO APK updater
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/verify-coc-apk-updater.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  updater-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      UPDATE_BASE_URL: https://coc-lio-updates.coc-lio-huyhoahaikba.workers.dev
+    steps:
+      - name: Verify updater health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --retry 2 --retry-all-errors --fail --silent --show-error "$UPDATE_BASE_URL/health")"
+          python3 - "$response" <<'PY'
+          import json
+          import sys
+
+          data = json.loads(sys.argv[1])
+          assert data.get("ok") is True, f"health check failed: {data}"
+          assert data.get("appId") == "coc-lio", f"unexpected appId: {data}"
+          print("Updater health: OK")
+          PY
+
+      - name: Validate latest update manifest
+        id: manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 2 --retry-all-errors --fail --silent --show-error \
+            "$UPDATE_BASE_URL/v1/latest" -o "$RUNNER_TEMP/coc-lio-update.json"
+          python3 - "$RUNNER_TEMP/coc-lio-update.json" "$GITHUB_OUTPUT" "$UPDATE_BASE_URL" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+          from urllib.parse import quote
+
+          manifest = json.loads(Path(sys.argv[1]).read_text())
+          output = Path(sys.argv[2])
+          base = sys.argv[3].rstrip("/")
+          tag = manifest.get("tag", "")
+          version = manifest.get("versionName", "")
+          digest = manifest.get("sha256", "")
+          expected_url = f"{base}/v1/download/{quote(tag, safe='')}"
+
+          assert manifest.get("appId") == "coc-lio", manifest
+          assert manifest.get("applicationId") == "com.huyhoa.coclio", manifest
+          assert re.fullmatch(r"v\d+\.\d+\.\d+", tag), f"invalid release tag: {tag}"
+          assert version == tag.removeprefix("v"), f"version/tag mismatch: {version} vs {tag}"
+          assert manifest.get("downloadUrl") == expected_url, f"unexpected download URL: {manifest.get('downloadUrl')}"
+          assert re.fullmatch(r"[a-fA-F0-9]{64}", digest), f"invalid APK SHA-256: {digest}"
+          assert manifest.get("prerelease") is False, "latest release is marked prerelease"
+          assert manifest.get("publishedAt"), "missing release publication time"
+
+          with output.open("a") as f:
+              f.write(f"download_url={manifest['downloadUrl']}\n")
+              f.write(f"expected_sha256={digest.lower()}\n")
+              f.write(f"version={version}\n")
+          print(f"Manifest OK: COC-LIO {version} ({tag})")
+          print(f"Application ID: {manifest['applicationId']}")
+          print(f"Published at: {manifest['publishedAt']}")
+          PY
+
+      - name: Download APK through updater and verify integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/COC-LIO-update.apk"
+          curl --retry 2 --retry-all-errors --fail --location --silent --show-error \
+            "$DOWNLOAD_URL" -o "$apk"
+          actual_sha256="$(sha256sum "$apk" | awk '{print $1}')"
+          actual_size="$(stat -c '%s' "$apk")"
+          if [[ "$actual_sha256" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::APK SHA-256 mismatch. Expected $EXPECTED_SHA256, got $actual_sha256"
+            exit 1
+          fi
+          if (( actual_size < 100000 )); then
+            echo "::error::Downloaded APK is unexpectedly small: $actual_size bytes"
+            exit 1
+          fi
+          file "$apk"
+          echo "Updater download OK: $VERSION ($actual_size bytes)"
+          echo "SHA-256: $actual_sha256"
+        env:
+          DOWNLOAD_URL: ${{ steps.manifest.outputs.download_url }}
+          EXPECTED_SHA256: ${{ steps.manifest.outputs.expected_sha256 }}
+          VERSION: ${{ steps.manifest.outputs.version }}
