@@ -1,0 +1,63 @@
+name: Fix COC-LIO WindowInsets.only import and compile
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/coc-app-update-fix4.yml"
+permissions:
+  contents: write
+jobs:
+  fix-and-compile:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Add missing WindowInsets.only import
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("app/src/main/java/com/huyhoa/coclio/MainActivity.kt")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          additions = [
+              "import androidx.compose.foundation.layout.safeDrawing",
+              "import androidx.compose.foundation.layout.only",
+          ]
+          anchor = "import androidx.compose.foundation.layout.WindowInsets"
+          if anchor not in lines:
+              raise SystemExit("WindowInsets import missing")
+          index = lines.index(anchor) + 1
+          for item in additions:
+              if item not in lines:
+                  lines.insert(index, item)
+                  index += 1
+          path.write_text(chr(10).join(lines) + chr(10), encoding="utf-8")
+          assert "import androidx.compose.foundation.layout.only" in path.read_text().splitlines()
+          print("WindowInsets imports validated.")
+          PY
+      - name: Commit import correction
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/java/com/huyhoa/coclio/MainActivity.kt
+            git commit -m "Import WindowInsets.only extension"
+            git push origin HEAD:main
+          fi
+      - name: Compile Kotlin sources only (no APK)
+        run: gradle --no-daemon --build-cache --parallel --console=plain lintDebug testDebugUnitTest compileReleaseKotlin processReleaseResources
