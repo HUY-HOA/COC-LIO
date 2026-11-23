@@ -6,12 +6,18 @@ on:
       - main
     paths:
       - ".github/workflows/verify-coc-apk-updater.yml"
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - "Build COC-LIO APK"
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   updater-smoke-test:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
