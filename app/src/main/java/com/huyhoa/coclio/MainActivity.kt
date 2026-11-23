@@ -5539,7 +5539,7 @@ private fun HistoryScreen(
                     Text(
                         when (selectedSection) {
                             "villages" -> "${villages.size} làng"
-                            "history" -> "${history.size + deletedVillages.sumOf { it.snapshots.size }} mốc"
+                            "history" -> "${(history + deletedVillages.flatMap { it.snapshots }).distinctBy { it.tag to it.timestamp }.count { matchesSearch(it.villageName, it.tag) }} mốc"
                             else -> "${visibleDeletedVillages.size} mục đã xóa"
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -5551,7 +5551,16 @@ private fun HistoryScreen(
 
         if (selectedSection == "villages") {
             if (villages.isEmpty()) {
-                item { InfoCard("Chưa có làng nào", "Nhấn MỞ CLASH OF CLANS để mở game cùng cửa sổ nhập JSON nổi. Sao chép JSON trong game rồi dán vào cửa sổ đó để lưu làng.") }
+                item {
+                    InfoCard(
+                        if (normalizedSearch.isBlank()) "Chưa có làng nào" else "Không tìm thấy làng",
+                        if (normalizedSearch.isBlank()) {
+                            "Nhấn MỞ CLASH OF CLANS để mở game cùng cửa sổ nhập JSON nổi. Sao chép JSON trong game rồi dán vào cửa sổ đó để lưu làng."
+                        } else {
+                            "Không có làng nào khớp với tên hoặc Player Tag đang tìm."
+                        }
+                    )
+                }
             } else {
                 items(villages, key = { "village_" + it.tag }) { snapshot ->
                     val pinned = snapshot.tag in pinnedTags
@@ -5614,6 +5623,14 @@ private fun HistoryScreen(
                 } else {
                     matchingHistory.sortedBy { it.timestamp }
                 }
+                if (chronologicalHistory.isEmpty()) {
+                    item {
+                        InfoCard(
+                            "Không tìm thấy mốc JSON",
+                            "Thử một tên làng hoặc Player Tag khác, hoặc xóa nội dung tìm kiếm."
+                        )
+                    }
+                }
                 items(chronologicalHistory, key = { it.tag + "_" + it.timestamp }) { snapshot ->
                     NeonPanel(
                         modifier = Modifier.fillMaxWidth().clickable { onSelect(snapshot) },
@@ -5639,6 +5656,13 @@ private fun HistoryScreen(
             }
             if (deletedVillages.isEmpty()) {
                 item { InfoCard("Chưa có JSON nào bị xóa", "Những làng bạn xóa khỏi mục ĐANG LƯU sẽ xuất hiện tại đây để xem, lưu hoặc khôi phục.") }
+            } else if (visibleDeletedVillages.isEmpty()) {
+                item {
+                    InfoCard(
+                        "Không tìm thấy dữ liệu đã xóa",
+                        "Thử Player Tag hoặc tên làng khác, hoặc xóa nội dung tìm kiếm."
+                    )
+                }
             } else {
                 items(visibleDeletedVillages, key = { "deleted_village_" + it.id }) { record ->
                     val expanded = expandedDeletedRecordId == record.id
