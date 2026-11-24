@@ -5,6 +5,7 @@ const LIO_APPS = [
     projectId: "coc-lio-73de9",
     repository: "HUY-HOA/COC-LIO",
     topic: "coc-lio-announcements",
+    legacyTopic: "coc-lio-update-notices",
     channelId: "coc_lio_push_updates"
   },
   {
@@ -13,6 +14,7 @@ const LIO_APPS = [
     projectId: "autu-lio-515207",
     repository: "HUY-HOA/AUTU-LIO",
     topic: "autu-lio-announcements",
+    legacyTopic: "autu-lio-update-notices",
     channelId: "autu_lio_push_updates"
   },
   {
@@ -21,6 +23,7 @@ const LIO_APPS = [
     projectId: "gps-lio",
     repository: "HUY-HOA/GPS-LIO",
     topic: "gps-lio-announcements",
+    legacyTopic: "gps-lio-update-notices",
     channelId: "gps_lio_push_updates"
   }
 ];
@@ -154,61 +157,81 @@ function sendFcm_(app, release, isTest) {
   if (!accessToken) throw new Error("Google OAuth token unavailable.");
 
   const version = String(release.tag_name || "").replace(/^v/i, "");
-  const payload = {
-    message: {
-      topic: app.topic,
-      notification: {
-        title: isTest ? app.name + " — thử thông báo" : app.name + " có bản cập nhật mới",
-        body: isTest
-          ? "Đây là thông báo kiểm tra FCM."
-          : "Phiên bản " + version + " đã sẵn sàng. Mở " + app.name + " để kiểm tra cập nhật."
-      },
-      data: {
-        appId: app.id,
-        event: isTest ? "fcm_test" : "app_update",
-        releaseTag: String(release.tag_name || ""),
-        versionName: isTest ? "test" : version
-      },
-      android: {
-        priority: "HIGH",
+  const title = isTest ? app.name + " — thử thông báo" : app.name + " có bản cập nhật mới";
+  const body = isTest
+    ? "Đây là thông báo kiểm tra FCM."
+    : "Phiên bản " + version + " đã sẵn sàng. Mở " + app.name + " để kiểm tra cập nhật.";
+
+  // Old published APKs use the *-update-notices topic; current source uses
+  // the *-announcements topic. Send to both until old APKs are retired.
+  const topics = [app.legacyTopic, app.topic].filter(function(topic, index, all) {
+    return topic && all.indexOf(topic) === index;
+  });
+  const messageNames = [];
+
+  topics.forEach(function(topic) {
+    const payload = {
+      message: {
+        topic: topic,
         notification: {
-          channel_id: app.channelId,
-          sound: "default"
+          title: title,
+          body: body
+        },
+        data: {
+          // Legacy released APKs require type/title/body. Current APK source
+          // reads notification.title/body or data.title/body.
+          type: "app_update",
+          title: title,
+          body: body,
+          appId: app.id,
+          event: isTest ? "fcm_test" : "app_update",
+          releaseTag: String(release.tag_name || ""),
+          versionName: isTest ? "test" : version
+        },
+        android: {
+          priority: "HIGH"
         }
       }
+    };
+
+    const url = "https://fcm.googleapis.com/v1/projects/" +
+      encodeURIComponent(app.projectId) + "/messages:send";
+
+    const response = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      headers: {
+        Authorization: "Bearer " + accessToken
+      },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+
+    const status = response.getResponseCode();
+    const responseText = response.getContentText();
+    let result = {};
+    try {
+      result = JSON.parse(responseText);
+    } catch (ignored) {
+      // The error below reports only the status and a short response excerpt.
     }
-  };
 
-  const url = "https://fcm.googleapis.com/v1/projects/" +
-    encodeURIComponent(app.projectId) + "/messages:send";
+    if (status < 200 || status >= 300 || !result.name) {
+      const apiMessage = result.error && result.error.message
+        ? String(result.error.message).slice(0, 300)
+        : responseText.slice(0, 300);
+      throw new Error(
+        "FCM send failed for " + app.id + " topic " + topic +
+        " (HTTP " + status + "): " + apiMessage
+      );
+    }
 
-  const response = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    headers: {
-      Authorization: "Bearer " + accessToken
-    },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
+    messageNames.push(result.name);
+    console.log("FCM accepted: " + app.id + " topic " + topic);
   });
 
-  const status = response.getResponseCode();
-  const responseText = response.getContentText();
-  let result = {};
-  try {
-    result = JSON.parse(responseText);
-  } catch (ignored) {
-    // The error below reports only the status and a short response excerpt.
+  if (messageNames.length === 0) {
+    throw new Error("No FCM topic was configured for " + app.id + ".");
   }
-
-  if (status < 200 || status >= 300 || !result.name) {
-    const apiMessage = result.error && result.error.message
-      ? String(result.error.message).slice(0, 300)
-      : responseText.slice(0, 300);
-    throw new Error(
-      "FCM send failed for " + app.id + " (HTTP " + status + "): " + apiMessage
-    );
-  }
-
-  return result.name;
+  return messageNames;
 }
