@@ -14,7 +14,7 @@ Chạy:
 keytool -list -v -keystore "<đường-dẫn-file-keystore- AILIO>" -alias "<giá-trị-AILIO_KEY_ALIAS>"
 ```
 
-Dùng SHA-1 để tạo Android OAuth Client cho package `com.huyhoa.coclio` trong cùng dự án Google Cloud với Web OAuth Client. Với bản release do GitHub Actions ký, ưu tiên SHA-1 in ra ở bước kiểm tra chứng thư release trong log build.
+Dùng SHA-1 để tạo Android OAuth Client cho package `com.coc.lio` trong cùng dự án Google Cloud với Web OAuth Client. Với bản release do GitHub Actions ký, ưu tiên SHA-1 in ra ở bước kiểm tra chứng thư release trong log build.
 
 ## 3. Mã hóa keystore thành Base64
 
