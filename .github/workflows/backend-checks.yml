@@ -1,6 +1,17 @@
 name: Validate COC-LIO Cloudflare backend
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-checks.yml"
+      - ".github/scripts/validate_cloudflare_only.py"
+      - "app/build.gradle.kts"
+      - "app/src/main/AndroidManifest.xml"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
   push:
     branches:
       - main
