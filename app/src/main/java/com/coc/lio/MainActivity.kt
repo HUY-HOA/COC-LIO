@@ -764,11 +764,6 @@ private fun CocLioApp(
         mutableStateOf(AppPreferences.notificationsEnabled(context, activeProfile))
     }
 
-    LaunchedEffect(isGoogleSignedIn, notificationsEnabled) {
-        if (isGoogleSignedIn && notificationsEnabled) {
-            FcmPushNotifications.initialize(context)
-        }
-    }
 
     var bubbleNotificationsEnabled by remember(activeProfile) {
         mutableStateOf(AppPreferences.bubbleNotificationsEnabled(context, activeProfile))
@@ -885,7 +880,6 @@ private fun CocLioApp(
             AppPreferences.setNotificationsEnabled(context, activeProfile, true)
             notificationsEnabled = true
             UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, true)
-            FcmPushNotifications.initialize(context)
         } else {
             AppPreferences.setNotificationsEnabled(context, activeProfile, false)
             notificationsEnabled = false
@@ -900,7 +894,6 @@ private fun CocLioApp(
         AppPreferences.setNotificationsEnabled(context, activeProfile, granted)
         notificationsEnabled = granted
         UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, granted)
-        FcmPushNotifications.initialize(context)
         if (!granted) {
             scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo.") }
         }
