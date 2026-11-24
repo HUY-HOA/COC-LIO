@@ -135,3 +135,4 @@ jobs:
           gh release create "v${VERSION_NAME}" "$APK_PATH#COC-LIO.apk" --target "$GITHUB_SHA" --title "COC-LIO v${VERSION_NAME}" --notes "Bản phát hành COC-LIO Android. Tải APK chính thức tại mục Assets. Đây là ứng dụng không chính thức, không liên kết với Supercell. Mã nguồn: ${GITHUB_SHA}."
 # Triggered by the owner's explicit BUILD APK request.
 # Owner requested fresh Release build: BUILD APK (2026-11-25).
+# Retry stale owner-requested build after runner stopped progressing (2026-11-25).
