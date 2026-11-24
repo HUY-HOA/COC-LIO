@@ -28,7 +28,7 @@ For compatibility, each update/test message is sent to both the legacy topic use
 
 ## Test
 
-After setup and IAM permissions are in place, optionally run `sendLioFcmTestNotifications` manually. It sends a real test push to all devices subscribed to each app's announcement topic. Do not run it unless you are ready to notify those devices.
+After setup and IAM permissions are in place, optionally run `sendLioFcmTestNotifications` manually. It sends a real test push to all devices subscribed to either the legacy topic or the current announcement topic for each app. Do not run it unless you are ready to notify those devices.
 
 ## Operation
 
