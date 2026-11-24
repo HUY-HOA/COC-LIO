@@ -1,6 +1,6 @@
 # COC-LIO Cloudflare Auth API
 
-COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền và phiên đăng nhập. Ứng dụng Android tích hợp Firebase Cloud Messaging (FCM) riêng cho thông báo đẩy về cập nhật; không dùng Firebase Authentication, Firestore hoặc Firebase Hosting. Worker gửi FCM HTTP v1 qua Secret `FCM_SERVICE_ACCOUNT_JSON`. Xem [hướng dẫn cấu hình FCM](../docs/FIREBASE-SETUP.md). JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
+COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền, phiên đăng nhập và công bố phiên bản cập nhật. Không sử dụng Firebase SDK hoặc dịch vụ Firebase; ứng dụng tự kiểm tra bản cập nhật khi khởi động hoặc khi người dùng chủ động kiểm tra. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
 
 ## Tài nguyên Cloudflare
 
@@ -31,7 +31,6 @@ Tùy chọn:
 
 - Secret `OWNER_GOOGLE_SUB`: Google ID (`sub`) của chủ sở hữu; Worker chỉ dùng giá trị này để cấp hoặc khôi phục vai trò OWNER, không dùng email để phân quyền.
 - Variable `GOOGLE_ALLOWED_AZP`: danh sách Android OAuth Client ID, phân tách bằng dấu phẩy, chỉ khi token có claim `azp` riêng.
-- Secret `FCM_SERVICE_ACCOUNT_JSON`: toàn bộ JSON Service Account dùng để gửi thông báo FCM HTTP v1 tới topic `coc-lio-update-notices`. Chỉ cần cấu hình khi bật thông báo đẩy; lưu dưới dạng Cloudflare Worker Secret, không commit vào Git hoặc đặt trong APK. Xem [hướng dẫn cấu hình FCM](../docs/FIREBASE-SETUP.md).
 - Phiên đăng nhập không tự hết hạn; chỉ bị vô hiệu hóa khi người dùng đăng xuất hoặc chủ sở hữu khóa/xóa tài khoản. Challenge và nonce đăng nhập vẫn chỉ có hiệu lực 5 phút và dùng một lần.
 
 Không đặt Google Client Secret, Cloudflare API token, service-account key hoặc private key vào APK hay mã nguồn.
