@@ -7,7 +7,7 @@ COC-LIO dùng Google Credential Manager trên Android để xác thực danh tí
 Trong Google Cloud Console, dự án OAuth COC-LIO cần có hai OAuth clients thuộc cùng một dự án:
 
 - **Web application client**: Web Client ID dùng làm audience của Google ID token. Đây là mã định danh công khai, không phải Client Secret.
-- **Android client**: package `com.huyhoa.coclio`, SHA-1 phải khớp chứng thư của APK Release đang phát hành.
+- **Android client**: package `com.coc.lio`, SHA-1 phải khớp chứng thư của APK Release đang phát hành.
 
 Trong Google Auth Platform → Audience, chọn External nếu tài khoản Google ngoài tổ chức cần đăng nhập. Chuyển Publishing status sang In production để bỏ giới hạn Test users khi sẵn sàng phát hành.
 
