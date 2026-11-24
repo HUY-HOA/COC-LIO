@@ -29,8 +29,8 @@ import kotlin.math.abs
 
 class NotificationBubbleService : Service() {
     companion object {
-        const val ACTION_ENABLE = "com.huyhoa.coclio.NOTIFICATION_BUBBLE_ENABLE"
-        const val ACTION_SHOW_ALERT = "com.huyhoa.coclio.NOTIFICATION_BUBBLE_SHOW_ALERT"
+        const val ACTION_ENABLE = "com.coc.lio.NOTIFICATION_BUBBLE_ENABLE"
+        const val ACTION_SHOW_ALERT = "com.coc.lio.NOTIFICATION_BUBBLE_SHOW_ALERT"
         const val EXTRA_PROFILE = "profile"
         const val EXTRA_TITLE = "title"
         const val EXTRA_BODY = "body"
