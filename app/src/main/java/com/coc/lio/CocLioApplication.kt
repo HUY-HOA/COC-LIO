@@ -7,13 +7,11 @@ import android.os.Bundle
 class CocLioApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        FcmPushNotifications.initialize(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
                 if (activity !is MainActivity) return
-                FcmPushNotifications.initialize(activity)
                 AppUpdateManager.resume(activity)
             }
             override fun onActivityPaused(activity: Activity) = Unit
