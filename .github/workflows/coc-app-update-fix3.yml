@@ -30,27 +30,23 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import subprocess
-          path = "app/src/main/java/com/coc/lio/MainActivity.kt"
-          parent = "4e350c41c0369167d011eed37504ca29da0d2a38"
-          original = subprocess.check_output(["git", "show", f"{parent}:{path}"]).decode("utf-8")
-          lines = original.splitlines()
+          path = Path("app/src/main/java/com/coc/lio/MainActivity.kt")
+          if not path.is_file():
+              raise SystemExit("MainActivity.kt is missing from the renamed package path")
+          lines = path.read_text(encoding="utf-8").splitlines()
           required = "import androidx.compose.foundation.layout.safeDrawing"
           if required not in lines:
               anchor = "import androidx.compose.foundation.layout.WindowInsets"
               if anchor not in lines:
-                  raise SystemExit("WindowInsets import missing in restored source")
+                  raise SystemExit("WindowInsets import missing in current source")
               lines.insert(lines.index(anchor) + 1, required)
-          restored = chr(10).join(lines) + chr(10)
-          Path(path).write_text(restored, encoding="utf-8")
-          check = Path(path).read_text(encoding="utf-8")
-          if chr(10) not in check or r"\n" not in check[:500]:
-              pass
+              path.write_text(chr(10).join(lines) + chr(10), encoding="utf-8")
+          check = path.read_text(encoding="utf-8")
           if not check.startswith("package com.coc.lio" + chr(10)):
-              raise SystemExit("Source line endings were not restored")
+              raise SystemExit("MainActivity package does not match com.coc.lio")
           if required not in check.splitlines():
               raise SystemExit("safeDrawing import was not restored")
-          print("Restored original Kotlin source and inserted safeDrawing import.")
+          print("Validated current COC-LIO source without restoring an older copy.")
           PY
       - name: Commit restored source
         shell: bash
