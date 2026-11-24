@@ -442,6 +442,7 @@ function mapAdminAccount(row) {
 
 async function listAdminAccounts(request, env, session) {
   requireOwner(session);
+  const now = Math.floor(Date.now() / 1000);
   const result = await env.DB.prepare(
     "SELECT users.id, users.email, users.preferred_name, users.display_name, users.photo_url, users.email_verified, users.role, users.status, " +
     "users.sign_in_count, users.created_at, users.updated_at, users.last_login_at, users.first_opened_at, users.last_opened_at, users.app_open_count, " +
