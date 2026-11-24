@@ -19,7 +19,7 @@ FORBIDDEN_PATHS = [
     "docs/APP_CHECK_SETUP.md",
 ]
 PATTERNS = [
-    re.compile(r"com\\.google\\.firebase", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase", re.IGNORECASE),
     re.compile(r"Firebase(?:App|Options|Messaging|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
     re.compile(r"google-services(?:\.json)?", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
