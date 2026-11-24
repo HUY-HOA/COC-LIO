@@ -1,5 +1,6 @@
 package com.huyhoa.coclio
 
+import com.coc.lio.R
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Intent
