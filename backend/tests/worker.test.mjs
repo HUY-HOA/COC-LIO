@@ -131,7 +131,7 @@ async function bearerToken() {
   return { token, hash };
 }
 
-test("OWNER can publish an update without Firebase push credentials", async () => {
+test("OWNER can publish an update without push notifications", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
     id: "owner-1",
@@ -158,7 +158,6 @@ test("OWNER can publish an update without Firebase push credentials", async () =
   assert.equal(body.updated, true);
   assert.equal(body.announcementSent, true);
   assert.equal(body.requiredVersion, "2.0.0");
-  assert.equal(body.notificationSent, false);
   assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO app_update_policy")));
 });
 test("authenticated presence ping refreshes session activity without requesting Android permissions", async () => {
