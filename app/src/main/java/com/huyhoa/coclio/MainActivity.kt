@@ -1232,7 +1232,7 @@ private fun CocLioApp(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (isGoogleSignedIn) {
+            if (isGoogleSignedIn && selectedTab == 2 && current != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1246,15 +1246,19 @@ private fun CocLioApp(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Spacer(modifier = Modifier.weight(1f))
+                        NeonButton(
+                            text = "MỞ CLASH",
+                            onClick = { openClashOfClans(context) }
+                        )
                         NeonButton(
                             text = "＋ NHẬP JSON",
                             onClick = { requestImportJson() }
                         )
                     }
-
                 }
             }
         },
@@ -1482,7 +1486,6 @@ private fun CocLioApp(
                         onGoogleSignOut = {
                             leaveGoogleAccount("Đã đăng xuất Google. Dữ liệu cục bộ vẫn được giữ trên thiết bị.")
                         },
-                        onOpenGame = { openClashOfClans(context) },
                         onNotificationsChanged = { enabled ->
                             if (enabled && Build.VERSION.SDK_INT >= 33 &&
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
