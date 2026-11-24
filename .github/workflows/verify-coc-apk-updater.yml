@@ -61,7 +61,7 @@ jobs:
           expected_url = f"{base}/v1/download/{quote(tag, safe='')}"
 
           assert manifest.get("appId") == "coc-lio", manifest
-          assert manifest.get("applicationId") == "com.huyhoa.coclio", manifest
+          assert manifest.get("applicationId") == "com.coc.lio", manifest
           assert re.fullmatch(r"v\d+\.\d+\.\d+", tag), f"invalid release tag: {tag}"
           assert version == tag.removeprefix("v"), f"version/tag mismatch: {version} vs {tag}"
           assert manifest.get("downloadUrl") == expected_url, f"unexpected download URL: {manifest.get('downloadUrl')}"
