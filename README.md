@@ -79,6 +79,6 @@ Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái tru
 
 - Trước khi đăng nhập, người dùng xác nhận một lần rằng đã đọc và đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư.
 - Hồ sơ Cloudflare D1 gồm mã tài khoản Google, email xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, thời điểm/số lần đăng nhập và thông tin phiên cần thiết.
-- Thông tin thiết bị được giới hạn ở hãng/model và phiên bản Android/ứng dụng. Không lưu IP, GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, độ phân giải, danh bạ, SMS hoặc lịch sử cuộc gọi.
+- Thông tin thiết bị gửi lên Cloudflare D1 chỉ gồm hãng sản xuất, model, phiên bản Android và phiên bản COC-LIO. Không lưu IP vào hồ sơ tài khoản, GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, độ phân giải, danh bạ, SMS hoặc lịch sử cuộc gọi.
 - JSON làng, Player Tag, tên làng và lịch sử được xử lý, lưu cục bộ; không tải JSON lên Cloudflare.
 - Người dùng xác nhận một lần trước khi đăng nhập; phiên bản đồng ý được ghi vào hồ sơ máy chủ.
