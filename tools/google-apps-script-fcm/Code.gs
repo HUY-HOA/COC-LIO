@@ -28,6 +28,8 @@ const LIO_APPS = [
 const PROPERTY_PREFIX = 'lio_fcm_release_';
 const HANDLER_NAME = 'checkLioFcmReleases';
 const CHECK_INTERVAL_MINUTES = 5;
+const WIF_SUCCESS_MARKER = '<!-- LIO_FCM_WIF_SENT -->';
+const FALLBACK_GRACE_MINUTES = 20;
 
 /**
  * Run once after saving this file.
@@ -86,9 +88,28 @@ function checkLioFcmReleases() {
 
       if (previousTag === release.tag_name) return;
 
+      // GitHub Actions/WIF is the primary sender. If it marked the Release,
+      // save the baseline and do not send a duplicate notification.
+      const releaseNotes = String(release.body || '');
+      if (releaseNotes.indexOf(WIF_SUCCESS_MARKER) !== -1) {
+        properties.setProperty(key, release.tag_name);
+        console.log('WIF already sent FCM for ' + app.id + ' ' + release.tag_name + '; Apps Script skipped.');
+        return;
+      }
+
+      // Give the primary GitHub Actions workflow time to authenticate, send FCM,
+      // and write its success marker before this backup path is allowed to send.
+      const publishedAt = Date.parse(release.published_at || release.created_at || '');
+      const graceMilliseconds = FALLBACK_GRACE_MINUTES * 60 * 1000;
+      if (!publishedAt || Date.now() - publishedAt < graceMilliseconds) {
+        console.log('Waiting for WIF primary sender before Apps Script fallback: ' + app.id + ' ' + release.tag_name);
+        return;
+      }
+
+      // No WIF success marker appeared within the grace period: use Apps Script fallback.
       sendReleaseNotification_(app, release);
       properties.setProperty(key, release.tag_name);
-      console.log('FCM accepted new release: ' + app.id + ' ' + release.tag_name);
+      console.log('Apps Script fallback accepted FCM for ' + app.id + ' ' + release.tag_name);
     });
   } finally {
     lock.releaseLock();
