@@ -1,5 +1,6 @@
 package com.huyhoa.coclio
 
+import com.coc.lio.R
 import android.Manifest
 
 import android.app.Activity
