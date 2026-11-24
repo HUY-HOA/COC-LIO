@@ -14,6 +14,7 @@ class CocLioApplication : Application() {
                 if (activity !is MainActivity) return
                 val profile = AccountProfileStore.active(activity)
                 if (profile != "local" && AppPreferences.notificationsEnabled(activity, profile)) {
+                    FcmPushNotifications.requestPermissionIfNeeded(activity)
                     FcmPushNotifications.initialize(activity)
                 }
                 AppUpdateManager.resume(activity)
