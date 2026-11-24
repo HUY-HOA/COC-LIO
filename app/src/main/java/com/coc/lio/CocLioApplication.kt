@@ -12,6 +12,10 @@ class CocLioApplication : Application() {
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
                 if (activity !is MainActivity) return
+                val profile = AccountProfileStore.active(activity)
+                if (profile != "local" && AppPreferences.notificationsEnabled(activity, profile)) {
+                    FcmPushNotifications.initialize(activity)
+                }
                 AppUpdateManager.resume(activity)
             }
             override fun onActivityPaused(activity: Activity) = Unit
