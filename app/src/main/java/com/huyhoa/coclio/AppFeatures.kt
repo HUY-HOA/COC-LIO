@@ -1858,7 +1858,6 @@ fun SettingsScreen(
     onGoogleSignIn: () -> Unit,
     onGoogleSwitchAccount: () -> Unit,
     onGoogleSignOut: () -> Unit,
-    onOpenGame: () -> Unit,
     onNotificationsChanged: (Boolean) -> Unit,
     onBubbleNotificationsChanged: (Boolean) -> Unit,
     onNotificationStyleChanged: (String) -> Unit,
@@ -2339,11 +2338,6 @@ fun SettingsScreen(
                 fontSize = 11.sp,
                 lineHeight = 18.sp
             )
-            Button(
-                onClick = onOpenGame,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = FeatureCyan, contentColor = Color(0xFF04101D))
-            ) { Text("MỞ CLASH OF CLANS", fontWeight = FontWeight.Black) }
             Button(
                 onClick = {
                     runCatching {
