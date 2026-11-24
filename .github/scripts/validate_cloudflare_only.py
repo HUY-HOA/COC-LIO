@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject Firebase data/auth runtimes and deployment config while allowing FCM as push transport."""
+"""Reject Firebase runtime and deployment configuration; Cloudflare is the app backend."""
 
 from pathlib import Path
 import re
@@ -20,7 +20,7 @@ FORBIDDEN_PATHS = [
 ]
 PATTERNS = [
     re.compile(r"com\.google\.firebase\.(?!messaging(?:\.|$)|MESSAGING_EVENT(?:$|\b)|FirebaseApp(?:$|\b)|FirebaseOptions(?:$|\b))", re.IGNORECASE),
-    re.compile(r"Firebase(?:Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
+    re.compile(r"Firebase(?:App|Options|Messaging|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
     re.compile(r"google-services(?:\.json)?", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
     re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
@@ -62,4 +62,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print("Cloudflare-only validation passed: Firebase data/auth services and deployment config are absent; FCM is allowed only as push transport.")
+print("Cloudflare-only validation passed: Firebase SDK/runtime and Firebase deployment configuration are absent.")
