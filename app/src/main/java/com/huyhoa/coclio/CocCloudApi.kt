@@ -1,5 +1,6 @@
 package com.huyhoa.coclio
 
+import com.coc.lio.BuildConfig
 import android.content.Context
 import android.net.Uri
 import android.os.Build
