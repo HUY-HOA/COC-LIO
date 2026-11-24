@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.huyhoa.coclio"
+    namespace = "com.coc.lio"
     compileSdk = 35
 
     defaultConfig {
