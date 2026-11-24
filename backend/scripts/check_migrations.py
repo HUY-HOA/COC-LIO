@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import sqlite3
 
 root = Path(__file__).resolve().parents[1]
@@ -27,6 +28,23 @@ connection.execute(
 connection.execute(
     "INSERT INTO audit_logs (id, actor_user_id, action, created_at) "
     "VALUES ('audit-1', 'owner-sub', 'test', 1)"
+)
+connection.execute(
+    "UPDATE users SET device_info_json = ? WHERE id = 'customer-sub'",
+    (json.dumps({
+        "deviceManufacturer": "Google",
+        "deviceModel": "Pixel",
+        "androidVersion": "16",
+        "appVersionName": "1.0.0",
+        "deviceBrand": "Google",
+        "deviceCodeName": "oriole",
+        "supportedAbis": "arm64-v8a",
+        "localeTag": "vi-VN",
+        "timeZoneId": "Asia/Ho_Chi_Minh",
+        "screenWidthPx": 1080,
+        "screenHeightPx": 2400,
+        "densityDpi": 420,
+    }),)
 )
 
 for migration in migrations[2:]:
@@ -62,6 +80,17 @@ if connection.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0] != 1:
     raise SystemExit("D1 migration must preserve account audit history.")
 if connection.execute("PRAGMA foreign_key_check").fetchall():
     raise SystemExit("D1 migration left broken foreign-key references.")
+stored_device_info = json.loads(
+    connection.execute("SELECT device_info_json FROM users WHERE id='customer-sub'").fetchone()[0]
+)
+expected_device_info = {
+    "deviceManufacturer": "Google",
+    "deviceModel": "Pixel",
+    "androidVersion": "16",
+    "appVersionName": "1.0.0",
+}
+if stored_device_info != expected_device_info:
+    raise SystemExit("D1 migration did not remove legacy device fingerprint fields.")
 
 try:
     connection.execute(

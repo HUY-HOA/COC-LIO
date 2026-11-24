@@ -109,6 +109,20 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.AILIO_KEY_PASSWORD }}
         run: |
           gradle --no-daemon --build-cache --parallel --console=plain lintDebug testDebugUnitTest assembleRelease
+      - name: Verify signed APK and application ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_PATH"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK_PATH"
+          PACKAGE_ID="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK_PATH" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          if [[ "$PACKAGE_ID" != "com.coc.lio" ]]; then
+            echo "::error::Expected APK applicationId com.coc.lio, got: ${PACKAGE_ID:-missing}"
+            exit 1
+          fi
+          sha256sum "$APK_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Prepare APK artifact
         shell: bash
         run: |

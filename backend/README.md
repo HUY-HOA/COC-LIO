@@ -54,7 +54,7 @@ Trang chủ, Điều khoản, Chính sách quyền riêng tư, `robots.txt` và 
 
 ## Dữ liệu và quyền riêng tư
 
-D1 lưu định danh Google, email đã xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, phiên bản đồng ý, thời điểm/số lần đăng nhập và session hash. Thông tin kỹ thuật được giới hạn ở hãng/model thiết bị và phiên bản Android/ứng dụng.
+D1 lưu định danh Google, email đã xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, phiên bản đồng ý, thời điểm/số lần đăng nhập và session hash. Thông tin kỹ thuật được giới hạn ở đúng bốn trường: hãng sản xuất, model thiết bị, phiên bản Android và phiên bản COC-LIO. Worker từ chối các API cần xác thực nếu phiên bản đồng ý trên tài khoản chưa khớp phiên bản chính sách bắt buộc; chỉ các API đọc trạng thái tài khoản, ghi nhận xác nhận, duy trì phiên và đăng xuất được phép trước khi xác nhận.
 
 JSON làng, Player Tag, tên làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu trên thiết bị. Worker không nhận nội dung JSON làng.
 

@@ -92,53 +92,6 @@ export default {async fetch(request,env){
    return json({appId:APP.appId,appName:APP.appName,applicationId:APP.applicationId,versionName:versionOf(tag),tag,downloadUrl:url.origin+"/v1/download/"+encodeURIComponent(tag),sha256:asset.digest&&asset.digest.startsWith("sha256:")?asset.digest.slice(7):null,publishedAt:release.published_at||release.created_at||null,releaseNotes:release.body||"",prerelease:!!release.prerelease,...(await readUpdatePolicy(versionOf(tag)))},200,"no-store");
   }catch(e){return json({error:"update_metadata_unavailable"},502,"no-store");}
  }
- if(url.pathname==="/v1/check-download/v1.360.0"){
-  try{
-   const {asset}=await getRelease("v1.360.0",env);
-   const token=env&&typeof env.GITHUB_TOKEN==="string"?env.GITHUB_TOKEN.trim():"";
-   if(!token) return json({ok:false,error:"github_token_missing"},500,"no-store");
-   const headers=githubHeaders(env,"application/octet-stream");
-   headers.set("range","bytes=0-0");
-   const api=await fetch(asset.url,{method:"GET",headers,redirect:"manual"});
-   let final=api;
-   let redirectDetected=false;
-   if([301,302,303,307,308].includes(api.status)){
-    redirectDetected=true;
-    const location=api.headers.get("location");
-    if(!location) return json({ok:false,apiStatus:api.status,error:"missing_redirect_location"},502,"no-store");
-    final=await fetch(location,{headers:{range:"bytes=0-0"},redirect:"follow"});
-   }
-   const result={ok:final.status===200||final.status===206,tokenConfigured:true,apiStatus:api.status,redirectDetected,finalStatus:final.status,contentType:final.headers.get("content-type"),contentLength:final.headers.get("content-length"),contentRange:final.headers.get("content-range"),apkSize:asset.size};
-   try{await final.body?.cancel();}catch(e){}
-   if(api!==final){try{await api.body?.cancel();}catch(e){}}
-   return json(result,result.ok?200:502,"no-store");
-  }catch(e){return json({ok:false,error:"github_asset_check_failed"},502,"no-store");}
- }
- if(url.pathname==="/v1/verify-download/v1.360.0"){
-  try{
-   const {asset}=await getRelease("v1.360.0",env);
-   const token=env&&typeof env.GITHUB_TOKEN==="string"?env.GITHUB_TOKEN.trim():"";
-   if(!token) return json({ok:false,error:"github_token_missing"},500,"no-store");
-   const headers=githubHeaders(env,"application/octet-stream");
-   const api=await fetch(asset.url,{method:"GET",headers,redirect:"manual"});
-   let file=api;
-   let redirectDetected=false;
-   if([301,302,303,307,308].includes(api.status)){
-    redirectDetected=true;
-    const location=api.headers.get("location");
-    if(!location) return json({ok:false,error:"missing_redirect_location",apiStatus:api.status},502,"no-store");
-    file=await fetch(location,{method:"GET",redirect:"follow"});
-   }
-   const bytes=await file.arrayBuffer();
-   const digest=await crypto.subtle.digest("SHA-256",bytes);
-   const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
-   const expected=asset.digest&&asset.digest.startsWith("sha256:")?asset.digest.slice(7):null;
-   const matchesSize=bytes.byteLength===asset.size;
-   const matchesHash=expected?hash===expected:null;
-   const ok=(file.status===200||file.status===206)&&matchesSize&&(matchesHash===null||matchesHash);
-   return json({ok,tokenConfigured:true,apiStatus:api.status,redirectDetected,finalStatus:file.status,bytesReceived:bytes.byteLength,expectedBytes:asset.size,sha256Matches:matchesHash,contentType:file.headers.get("content-type")},ok?200:502,"no-store");
-  }catch(e){return json({ok:false,error:"full_apk_verification_failed"},502,"no-store");}
- }
  const match=url.pathname.match(/^\/v1\/download\/([A-Za-z0-9._-]{1,100})$/);
  if(match){
   try{
