@@ -1375,6 +1375,7 @@ private fun CocLioApp(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
                     isBusy = googleSignInSubmitting || interactiveGoogleSignIn,
                     readError = accountProfileError,
+                    hasPendingSession = pendingConsentEmail != null,
                     onGoogleSignIn = { signInWithGoogle() }
                 )
             }
@@ -1680,6 +1681,7 @@ private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
     isBusy: Boolean,
     readError: String?,
+    hasPendingSession: Boolean,
     onGoogleSignIn: () -> Unit
 ) {
     var consentChecked by rememberSaveable { mutableStateOf(false) }
@@ -1750,7 +1752,9 @@ private fun GoogleLoginStartScreen(
                     onClick = onGoogleSignIn,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isBusy && consentChecked,
-                    loading = isBusy
+                    loading = isBusy,
+                    label = if (hasPendingSession) "XÁC NHẬN VÀ TIẾP TỤC" else "Đăng nhập bằng Google",
+                    showGoogleIcon = !hasPendingSession
                 )
                 if (!consentChecked) {
                     Text(
