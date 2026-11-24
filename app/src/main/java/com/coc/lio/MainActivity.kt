@@ -623,12 +623,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        FirebasePushManager.initialize(this)
-        if (FirebasePushManager.isUpdateIntent(intent)) {
-            window.decorView.post { AppUpdateManager.check(this) }
-        } else {
-            window.decorView.post { AppUpdateManager.checkOnStartup(this) }
-        }
+        window.decorView.post { AppUpdateManager.checkOnStartup(this) }
         LegacyCommunityCleanup.disable(this)
         clearLegacyLanguagePreference(this)
         setContent {
