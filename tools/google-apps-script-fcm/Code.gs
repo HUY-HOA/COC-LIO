@@ -391,3 +391,350 @@ function escapeHtml_(value) {
     }[character];
   });
 }
+
+
+/**
+ * One-time Google Cloud setup helper for GitHub OIDC / Workload Identity Federation.
+ * Run this from the Apps Script editor after adding the cloud-platform OAuth scope.
+ * It creates/updates only the named LIO resources and preserves existing IAM bindings.
+ * It never creates or downloads a Service Account JSON key.
+ */
+function setupLioGoogleCloudWif() {
+  const projects = [
+    { id: 'coc-lio-73de9', number: '854984158580' },
+    { id: 'autu-lio-515207', number: '45851070932' },
+    { id: 'gps-lio', number: '439668994564' }
+  ];
+
+  console.log('Starting LIO Google Cloud WIF setup. No JSON key will be created.');
+
+  // Enable only the APIs needed for the WIF sender and project IAM changes.
+  ensureLioGoogleApis_('854984158580', [
+    'iam.googleapis.com',
+    'cloudresourcemanager.googleapis.com',
+    'iamcredentials.googleapis.com',
+    'sts.googleapis.com',
+    'fcm.googleapis.com'
+  ]);
+  ensureLioGoogleApis_('45851070932', [
+    'cloudresourcemanager.googleapis.com',
+    'fcm.googleapis.com'
+  ]);
+  ensureLioGoogleApis_('439668994564', [
+    'cloudresourcemanager.googleapis.com',
+    'fcm.googleapis.com'
+  ]);
+
+  Utilities.sleep(5000);
+
+  const projectNumber = '854984158580';
+  const poolId = 'lio-github-pool';
+  const providerId = 'github-lio';
+  const poolResource = 'projects/' + projectNumber +
+    '/locations/global/workloadIdentityPools/' + poolId;
+  const providerResource = poolResource + '/providers/' + providerId;
+
+  ensureLioWorkloadIdentityPool_(poolResource);
+  ensureLioGitHubOidcProvider_(providerResource);
+
+  const serviceAccountEmail =
+    'lio-fcm-sender@coc-lio-73de9.iam.gserviceaccount.com';
+  ensureLioServiceAccount_(serviceAccountEmail);
+
+  const repositoryMembers = [
+    'principalSet://iam.googleapis.com/' + poolResource +
+      '/attribute.repository/HUY-HOA/COC-LIO',
+    'principalSet://iam.googleapis.com/' + poolResource +
+      '/attribute.repository/HUY-HOA/AUTU-LIO',
+    'principalSet://iam.googleapis.com/' + poolResource +
+      '/attribute.repository/HUY-HOA/GPS-LIO'
+  ];
+
+  ensureLioServiceAccountBinding_(
+    serviceAccountEmail,
+    'roles/iam.workloadIdentityUser',
+    repositoryMembers
+  );
+
+  projects.forEach(function(project) {
+    ensureLioProjectBinding_(
+      project.id,
+      'roles/firebasecloudmessaging.admin',
+      ['serviceAccount:' + serviceAccountEmail]
+    );
+  });
+
+  console.log('LIO WIF setup completed.');
+  console.log('Provider: ' + providerResource);
+  console.log('Service Account: ' + serviceAccountEmail);
+  console.log('GitHub repositories allowed: HUY-HOA/COC-LIO, HUY-HOA/AUTU-LIO, HUY-HOA/GPS-LIO');
+  console.log('Next: wait 5 minutes for IAM propagation, then use a new GitHub Release to test.');
+  return {
+    provider: providerResource,
+    serviceAccount: serviceAccountEmail,
+    status: 'configured'
+  };
+}
+
+function ensureLioGoogleApis_(projectNumber, services) {
+  const missing = [];
+
+  services.forEach(function(service) {
+    const url = 'https://serviceusage.googleapis.com/v1/projects/' +
+      projectNumber + '/services/' + service;
+    const response = lioGoogleCloudRequest_('get', url, null, [200, 404]);
+    if (response.status !== 200 || response.data.state !== 'ENABLED') {
+      missing.push(service);
+    } else {
+      console.log('API already enabled: ' + projectNumber + ' / ' + service);
+    }
+  });
+
+  if (missing.length === 0) return;
+
+  console.log('Enabling APIs for project ' + projectNumber + ': ' + missing.join(', '));
+  const enableUrl = 'https://serviceusage.googleapis.com/v1/projects/' +
+    projectNumber + '/services:batchEnable';
+  const result = lioGoogleCloudRequest_('post', enableUrl, {
+    serviceIds: missing
+  }, [200]);
+
+  if (result.data && result.data.name) {
+    waitForLioGoogleOperation_(
+      'https://serviceusage.googleapis.com/v1/',
+      result.data,
+      'Service Usage API enablement'
+    );
+  }
+  console.log('API enablement accepted for project ' + projectNumber);
+}
+
+function ensureLioWorkloadIdentityPool_(resourceName) {
+  const getUrl = 'https://iam.googleapis.com/v1/' + resourceName;
+  const existing = lioGoogleCloudRequest_('get', getUrl, null, [200, 404]);
+  if (existing.status === 200) {
+    console.log('Workload Identity Pool already exists: ' + resourceName);
+    return;
+  }
+
+  const slash = resourceName.lastIndexOf('/');
+  const parent = resourceName.substring(0, slash);
+  const poolId = resourceName.substring(slash + 1);
+  const createUrl = 'https://iam.googleapis.com/v1/' + parent +
+    '/workloadIdentityPools?workloadIdentityPoolId=' +
+    encodeURIComponent(poolId);
+
+  const created = lioGoogleCloudRequest_('post', createUrl, {
+    displayName: 'LIO GitHub Releases',
+    description: 'Identity pool for GitHub Actions sending LIO app FCM notifications.',
+    disabled: false
+  }, [200]);
+
+  if (created.data && created.data.name) {
+    waitForLioGoogleOperation_(
+      'https://iam.googleapis.com/v1/',
+      created.data,
+      'Workload Identity Pool creation'
+    );
+  }
+  console.log('Workload Identity Pool created: ' + resourceName);
+}
+
+function ensureLioGitHubOidcProvider_(resourceName) {
+  const getUrl = 'https://iam.googleapis.com/v1/' + resourceName;
+  const expected = {
+    displayName: 'GitHub LIO',
+    description: 'GitHub Actions from the three LIO repositories on main.',
+    disabled: false,
+    oidc: {
+      // GitHub's actual OIDC issuer claim has no trailing slash.
+      issuerUri: 'https://token.actions.githubusercontent.com'
+    },
+    attributeMapping: {
+      'google.subject': 'assertion.sub',
+      'attribute.repository': 'assertion.repository',
+      'attribute.repository_owner': 'assertion.repository_owner',
+      'attribute.ref': 'assertion.ref'
+    },
+    attributeCondition:
+      "assertion.repository_owner == 'HUY-HOA' && " +
+      "assertion.repository in ['HUY-HOA/COC-LIO', 'HUY-HOA/AUTU-LIO', 'HUY-HOA/GPS-LIO'] && " +
+      "assertion.ref == 'refs/heads/main'"
+  };
+
+  const existing = lioGoogleCloudRequest_('get', getUrl, null, [200, 404]);
+  if (existing.status === 404) {
+    const parent = resourceName.substring(0, resourceName.lastIndexOf('/'));
+    const providerId = resourceName.substring(resourceName.lastIndexOf('/') + 1);
+    const createUrl = 'https://iam.googleapis.com/v1/' + parent +
+      '/providers?workloadIdentityPoolProviderId=' +
+      encodeURIComponent(providerId);
+    const created = lioGoogleCloudRequest_('post', createUrl, expected, [200]);
+    if (created.data && created.data.name) {
+      waitForLioGoogleOperation_(
+        'https://iam.googleapis.com/v1/',
+        created.data,
+        'GitHub OIDC Provider creation'
+      );
+    }
+    console.log('GitHub OIDC Provider created: ' + resourceName);
+    return;
+  }
+
+  // Update this named provider to the expected restricted GitHub configuration.
+  // Only the provider fields owned by this setup are changed.
+  const patchUrl = getUrl + '?updateMask=' +
+    encodeURIComponent('displayName,description,disabled,oidc,attributeMapping,attributeCondition');
+  const patched = lioGoogleCloudRequest_('patch', patchUrl, expected, [200]);
+  if (patched.data && patched.data.name) {
+    waitForLioGoogleOperation_(
+      'https://iam.googleapis.com/v1/',
+      patched.data,
+      'GitHub OIDC Provider update'
+    );
+  }
+  console.log('GitHub OIDC Provider verified/updated: ' + resourceName);
+}
+
+function ensureLioServiceAccount_(email) {
+  const projectId = 'coc-lio-73de9';
+  const resource = 'projects/' + projectId + '/serviceAccounts/' +
+    encodeURIComponent(email);
+  const getUrl = 'https://iam.googleapis.com/v1/' + resource;
+  const existing = lioGoogleCloudRequest_('get', getUrl, null, [200, 404]);
+
+  if (existing.status === 200) {
+    console.log('Service Account already exists: ' + email);
+    return;
+  }
+
+  const createUrl = 'https://iam.googleapis.com/v1/projects/' +
+    projectId + '/serviceAccounts';
+  lioGoogleCloudRequest_('post', createUrl, {
+    accountId: 'lio-fcm-sender',
+    serviceAccount: {
+      displayName: 'LIO FCM Sender',
+      description: 'Sends FCM notifications for COC-LIO, AUTU-LIO and GPS-LIO through GitHub OIDC.'
+    }
+  }, [200]);
+  console.log('Service Account created: ' + email);
+}
+
+function ensureLioServiceAccountBinding_(email, role, members) {
+  const resource = 'projects/coc-lio-73de9/serviceAccounts/' +
+    encodeURIComponent(email);
+  const getUrl = 'https://iam.googleapis.com/v1/' + resource + ':getIamPolicy';
+  const policyResult = lioGoogleCloudRequest_('post', getUrl, {
+    options: { requestedPolicyVersion: 3 }
+  }, [200]);
+
+  const policy = policyResult.data || {};
+  addLioIamMembers_(policy, role, members);
+
+  const setUrl = 'https://iam.googleapis.com/v1/' + resource + ':setIamPolicy';
+  lioGoogleCloudRequest_('post', setUrl, {
+    policy: policy,
+    updateMask: 'bindings,etag'
+  }, [200]);
+  console.log('Service Account role configured: ' + role);
+}
+
+function ensureLioProjectBinding_(projectId, role, members) {
+  const getUrl = 'https://cloudresourcemanager.googleapis.com/v1/projects/' +
+    projectId + ':getIamPolicy';
+  const policyResult = lioGoogleCloudRequest_('post', getUrl, {
+    options: { requestedPolicyVersion: 3 }
+  }, [200]);
+
+  const policy = policyResult.data || {};
+  addLioIamMembers_(policy, role, members);
+
+  const setUrl = 'https://cloudresourcemanager.googleapis.com/v1/projects/' +
+    projectId + ':setIamPolicy';
+  lioGoogleCloudRequest_('post', setUrl, {
+    policy: policy,
+    updateMask: 'bindings,etag'
+  }, [200]);
+  console.log('Project role configured: ' + projectId + ' / ' + role);
+}
+
+function addLioIamMembers_(policy, role, members) {
+  if (!policy.bindings) policy.bindings = [];
+
+  let binding = policy.bindings.find(function(item) {
+    return item.role === role && !item.condition;
+  });
+
+  if (!binding) {
+    binding = { role: role, members: [] };
+    policy.bindings.push(binding);
+  }
+  if (!binding.members) binding.members = [];
+
+  members.forEach(function(member) {
+    if (binding.members.indexOf(member) === -1) {
+      binding.members.push(member);
+    }
+  });
+
+  policy.version = 3;
+}
+
+function waitForLioGoogleOperation_(apiBase, operation, label) {
+  if (!operation || !operation.name) return;
+
+  const operationUrl = apiBase + operation.name;
+  for (let attempt = 0; attempt < 45; attempt++) {
+    if (operation.done) {
+      if (operation.error) {
+        throw new Error(label + ' failed: ' + JSON.stringify(operation.error));
+      }
+      return;
+    }
+
+    Utilities.sleep(1500);
+    const result = lioGoogleCloudRequest_('get', operationUrl, null, [200]);
+    operation = result.data || {};
+  }
+
+  throw new Error(label + ' is still running. Run setupLioGoogleCloudWif again to verify and continue.');
+}
+
+function lioGoogleCloudRequest_(method, url, body, acceptedStatuses) {
+  const options = {
+    method: String(method || 'get').toLowerCase(),
+    headers: {
+      Authorization: 'Bearer ' + ScriptApp.getOAuthToken()
+    },
+    muteHttpExceptions: true
+  };
+
+  if (body !== null && body !== undefined) {
+    options.contentType = 'application/json';
+    options.payload = JSON.stringify(body);
+  }
+
+  const response = UrlFetchApp.fetch(url, options);
+  const status = response.getResponseCode();
+  const text = response.getContentText();
+  let data = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch (ignored) {
+      data = { raw: text.slice(0, 500) };
+    }
+  }
+
+  if (acceptedStatuses.indexOf(status) === -1) {
+    const message = data.error && data.error.message
+      ? data.error.message
+      : text.slice(0, 700);
+    throw new Error(
+      'Google Cloud API ' + method.toUpperCase() + ' failed (HTTP ' +
+      status + '): ' + message
+    );
+  }
+
+  return { status: status, data: data };
+}
