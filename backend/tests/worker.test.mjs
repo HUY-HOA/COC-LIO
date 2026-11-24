@@ -67,6 +67,22 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   assert.match(privacyHtml, /Cloudflare Worker\/D1/);
 });
 
+test("mirrored GPS-LIO legal pages describe WorkManager polling instead of FCM", async () => {
+  const base = "https://coc-lio-auth-api.example.workers.dev";
+  const terms = await worker.fetch(new Request(base + "/gps-lio/terms"), {});
+  const privacy = await worker.fetch(new Request(base + "/gps-lio/privacy"), {});
+  assert.equal(terms.status, 200);
+  assert.equal(privacy.status, 200);
+
+  const termsHtml = await terms.text();
+  const privacyHtml = await privacy.text();
+  assert.match(termsHtml, /WorkManager/);
+  assert.doesNotMatch(termsHtml, /Firebase Cloud Messaging \(FCM\)|Google\/Firebase xử lý/);
+  assert.match(privacyHtml, /không sử dụng Firebase Cloud Messaging/);
+  assert.match(privacyHtml, /WorkManager/);
+  assert.doesNotMatch(privacyHtml, /Google\/Firebase xử lý/);
+});
+
 test("Worker returns a structured OAuth configuration error when the secret is absent", async () => {
   const response = await worker.fetch(
     new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/challenge", {
