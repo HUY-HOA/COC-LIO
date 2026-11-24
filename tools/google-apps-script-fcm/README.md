@@ -8,9 +8,9 @@ It uses the Google account that owns the Apps Script time-driven trigger. Apps S
 
 | App | Firebase project | FCM topic |
 |---|---|---|
-| COC-LIO | `coc-lio-73de9` | `coc-lio-announcements` |
-| AUTU-LIO | `autu-lio-515207` | `autu-lio-announcements` |
-| GPS-LIO | `gps-lio` | `gps-lio-announcements` |
+| COC-LIO | `coc-lio-73de9` | `coc-lio-update-notices` (published APK) and `coc-lio-announcements` (current source) |
+| AUTU-LIO | `autu-lio-515207` | `autu-lio-update-notices` (published APK) and `autu-lio-announcements` (current source) |
+| GPS-LIO | `gps-lio` | `gps-lio-update-notices` (published APK) and `gps-lio-announcements` (current source) |
 
 ## One-time setup
 
@@ -23,6 +23,8 @@ It uses the Google account that owns the Apps Script time-driven trigger. Apps S
 7. In Apps Script, select and run `setupLioFcmReleaseNotifier` once. Accept the requested Google permissions. This stores the current release tags as a baseline and installs one 15-minute trigger. It does not send a message during setup.
 
 The trigger runs as the Google account that created it. Keep that account's access to the Firebase projects.
+
+For compatibility, each update/test message is sent to both the legacy topic used by the currently published APK and the announcement topic used by the current source branch. Messages include both the legacy `type=app_update` data contract and the current title/body fields.
 
 ## Test
 
