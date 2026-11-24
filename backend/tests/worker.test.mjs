@@ -167,7 +167,10 @@ test("an unconsented session can still submit the required consent", async () =>
     { DB: db, ALLOWED_ORIGINS: "" }
   );
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { saved: true, version: 3, acceptedAt: assert.anything });
+  const body = await response.json();
+  assert.equal(body.saved, true);
+  assert.equal(body.version, 3);
+  assert.ok(Number.isSafeInteger(body.acceptedAt));
 });
 
 test("OWNER can publish an update without push notifications", async () => {
