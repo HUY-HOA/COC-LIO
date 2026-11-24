@@ -1,6 +1,6 @@
 # COC-LIO Cloudflare Auth API
 
-COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền, phiên đăng nhập và công bố phiên bản cập nhật. Chỉ sử dụng Firebase Cloud Messaging (FCM) để nhận thông báo đẩy; không bật Firebase Auth, Firestore, Analytics hoặc các dịch vụ Firebase khác. Cloudflare tiếp tục xử lý xác thực Google, hồ sơ, phân quyền, phiên đăng nhập và công bố phiên bản cập nhật; ứng dụng tự kiểm tra bản cập nhật khi khởi động hoặc khi người dùng chủ động kiểm tra. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
+COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền, phiên đăng nhập và công bố phiên bản cập nhật. Không sử dụng Firebase SDK hoặc dịch vụ Firebase; Cloudflare xử lý các chức năng trực tuyến và ứng dụng tự kiểm tra bản cập nhật. Cloudflare tiếp tục xử lý xác thực Google, hồ sơ, phân quyền, phiên đăng nhập và công bố phiên bản cập nhật; ứng dụng tự kiểm tra bản cập nhật khi khởi động hoặc khi người dùng chủ động kiểm tra. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
 
 ## Tài nguyên Cloudflare
 
