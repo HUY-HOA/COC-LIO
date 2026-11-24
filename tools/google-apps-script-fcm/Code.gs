@@ -590,7 +590,8 @@ function ensureLioGitHubOidcProvider_(resourceName) {
   // Only the provider fields owned by this setup are changed.
   const patchUrl = getUrl + '?updateMask=' +
     encodeURIComponent('displayName,description,disabled,oidc,attributeMapping,attributeCondition');
-  const patched = lioGoogleCloudRequest_('patch', patchUrl, expected, [200]);
+  const patchBody = Object.assign({ name: resourceName }, expected);
+  const patched = lioGoogleCloudRequest_('patch', patchUrl, patchBody, [200]);
   if (patched.data && patched.data.name) {
     waitForLioGoogleOperation_(
       'https://iam.googleapis.com/v1/',
