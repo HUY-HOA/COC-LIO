@@ -73,7 +73,7 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 
 ## Google và giấy phép
 
-Google Sign-In được xác thực qua Cloudflare Worker; Cloudflare D1 lưu hồ sơ, quyền OWNER/CUSTOMER, trạng thái truy cập và phiên. COC-LIO sử dụng Firebase Cloud Messaging (FCM) chỉ để gửi thông báo đẩy về cập nhật; không dùng Firebase Authentication, Firestore, Firebase Hosting, Analytics, Crashlytics hoặc Performance Monitoring. Đăng nhập, hồ sơ tài khoản và API vẫn do Cloudflare xử lý. Cấu hình FCM xem tại [docs/FIREBASE-SETUP.md](docs/FIREBASE-SETUP.md). Khi chưa có cấu hình FCM, đăng ký nhận thông báo đẩy được bỏ qua; các chức năng khác vẫn hoạt động. JSON và lịch sử làng chỉ lưu cục bộ trên điện thoại.
+Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái truy cập, phiên và công bố cập nhật đều do Cloudflare Worker/D1 xử lý. COC-LIO không sử dụng Firebase SDK, FCM hoặc dịch vụ Firebase. Ứng dụng kiểm tra bản cập nhật khi khởi động hoặc khi người dùng chủ động chọn kiểm tra. JSON và lịch sử làng chỉ lưu cục bộ trên điện thoại.
 
 ## Dữ liệu tài khoản và quyền riêng tư
 
