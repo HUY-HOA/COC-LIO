@@ -623,7 +623,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.decorView.post { AppUpdateManager.checkOnStartup(this) }
         LegacyCommunityCleanup.disable(this)
         clearLegacyLanguagePreference(this)
         setContent {
