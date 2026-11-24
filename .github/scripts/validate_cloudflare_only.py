@@ -10,7 +10,6 @@ FORBIDDEN_PATHS = [
     "firebase.json",
     ".firebaserc",
     "firestore.rules",
-    "app/google-services.json",
     ".github/workflows/deploy-firestore-rules.yml",
     ".github/workflows/export-coc-firebase-profiles.yml",
     "backend/migration/export-firebase-users.mjs",
@@ -19,9 +18,9 @@ FORBIDDEN_PATHS = [
     "docs/APP_CHECK_SETUP.md",
 ]
 PATTERNS = [
-    re.compile(r"com\.google\.firebase", re.IGNORECASE),
-    re.compile(r"Firebase(?:App|Options|Messaging|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
-    re.compile(r"google-services(?:\.json)?", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase\.(?!messaging(?:\.|$))", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase:(?!firebase-(?:messaging|bom)\b)[A-Za-z0-9_.-]+", re.IGNORECASE),
+    re.compile(r"Firebase(?:App|Options|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
     re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
 ]
@@ -62,4 +61,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print("Cloudflare-only validation passed: Firebase SDK/runtime and Firebase deployment configuration are absent.")
+print("Cloudflare backend + FCM-only validation passed: Firebase Messaging is the only Firebase SDK allowed.")
