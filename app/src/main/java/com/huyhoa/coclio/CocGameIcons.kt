@@ -1,5 +1,6 @@
 package com.huyhoa.coclio
 
+import com.coc.lio.R
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
