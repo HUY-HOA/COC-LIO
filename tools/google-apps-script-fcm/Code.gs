@@ -464,6 +464,9 @@ function setupLioGoogleCloudWif() {
     );
   });
 
+  // Keep Apps Script ready as the 5-minute automatic fallback.
+  setupLioFcmReleaseNotifier();
+
   console.log('LIO WIF setup completed.');
   console.log('Provider: ' + providerResource);
   console.log('Service Account: ' + serviceAccountEmail);
