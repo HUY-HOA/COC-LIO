@@ -693,11 +693,14 @@ private fun CocLioApp(
     var accountProfileReady by remember { mutableStateOf(false) }
     var googleSignInSubmitting by remember { mutableStateOf(false) }
     var accountProfileError by remember { mutableStateOf<String?>(null) }
+    var pendingConsentEmail by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         try {
             val restored = CocCloudApi.restoreSession(context)
-            if (restored != null) {
+            if (restored != null &&
+                restored.requiredConsentVersion == AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION
+            ) {
                 val savedProfile = AccountProfileStore.active(context)
                 googleAccountEmail = restored.email
                 activeProfile = if (
@@ -706,6 +709,14 @@ private fun CocLioApp(
                 ) savedProfile else restored.email
                 accountProfileReadyForEmail = restored.email
                 accountProfileReady = true
+            } else if (restored != null) {
+                // Keep the existing session so the user can review and accept the current policy
+                // without having to sign out or select the Google account again.
+                pendingConsentEmail = restored.email
+                activeProfile = "local"
+                googleAccountEmail = null
+                accountProfileReadyForEmail = null
+                accountProfileReady = false
             } else {
                 activeProfile = "local"
                 googleAccountEmail = null
@@ -1153,6 +1164,10 @@ private fun CocLioApp(
     }
 
     suspend fun finishGoogleSignIn(googleAccount: GoogleAccountData) {
+        // The login screen only enables this action after the user explicitly checks consent.
+        if (!AccountPrivacyConsent.hasRequiredAccountDataConsent(context)) {
+            AccountPrivacyConsent.saveRequiredAccountDataConsent(context)
+        }
         val savedName = AccountProfileStore.preferredName(context, googleAccount.email)
         val profileName = (
             savedName?.takeIf { it.isNotBlank() }
@@ -1203,9 +1218,23 @@ private fun CocLioApp(
             googleAuthError = null
             accountProfileError = null
             try {
-                val selection = GoogleAccountAuth.selectAccount(context)
-                val googleAccount = GoogleAccountAuth.authenticateSelectedAccount(selection, context)
-                finishGoogleSignIn(googleAccount)
+                val existingPendingEmail = pendingConsentEmail
+                if (!existingPendingEmail.isNullOrBlank()) {
+                    val savedAccount = AccountProfileStore.googleData(context, existingPendingEmail)
+                        ?: GoogleAccountData(
+                            email = existingPendingEmail,
+                            displayName = null,
+                            givenName = null,
+                            familyName = null,
+                            profilePictureUri = null
+                        )
+                    finishGoogleSignIn(savedAccount)
+                    pendingConsentEmail = null
+                } else {
+                    val selection = GoogleAccountAuth.selectAccount(context)
+                    val googleAccount = GoogleAccountAuth.authenticateSelectedAccount(selection, context)
+                    finishGoogleSignIn(googleAccount)
+                }
             } catch (error: Exception) {
                 googleSignInSubmitting = false
                 interactiveGoogleSignIn = false
@@ -1653,6 +1682,8 @@ private fun GoogleLoginStartScreen(
     readError: String?,
     onGoogleSignIn: () -> Unit
 ) {
+    var consentChecked by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1683,12 +1714,51 @@ private fun GoogleLoginStartScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Checkbox(
+                        checked = consentChecked,
+                        onCheckedChange = { consentChecked = it },
+                        enabled = !isBusy
+                    )
+                    Text(
+                        "Tôi đã đọc và đồng ý với các điều khoản và cách xử lý dữ liệu cần thiết.",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms") } },
+                        enabled = !isBusy
+                    ) { Text("Điều khoản sử dụng", fontSize = 10.sp) }
+                    Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy") } },
+                        enabled = !isBusy
+                    ) { Text("Chính sách quyền riêng tư", fontSize = 10.sp) }
+                }
                 GoogleSignInButton(
                     onClick = onGoogleSignIn,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isBusy,
+                    enabled = !isBusy && consentChecked,
                     loading = isBusy
                 )
+                if (!consentChecked) {
+                    Text(
+                        "Đánh dấu ô xác nhận để tiếp tục.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp
+                    )
+                }
             }
         }
     }
