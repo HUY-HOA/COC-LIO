@@ -763,6 +763,13 @@ private fun CocLioApp(
     var notificationsEnabled by remember(activeProfile) {
         mutableStateOf(AppPreferences.notificationsEnabled(context, activeProfile))
     }
+
+    LaunchedEffect(isGoogleSignedIn, notificationsEnabled) {
+        if (isGoogleSignedIn && notificationsEnabled) {
+            FcmPushNotifications.initialize(context)
+        }
+    }
+
     var bubbleNotificationsEnabled by remember(activeProfile) {
         mutableStateOf(AppPreferences.bubbleNotificationsEnabled(context, activeProfile))
     }
