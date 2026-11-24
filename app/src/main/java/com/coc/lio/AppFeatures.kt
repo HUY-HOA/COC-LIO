@@ -381,29 +381,11 @@ object AppPreferences {
 internal fun collectAccountTechnicalInfo(context: Context): Map<String, Any> {
     val appContext = context.applicationContext
     val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-    val metrics = appContext.resources.displayMetrics
-    @Suppress("DEPRECATION")
-    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.longVersionCode
-    } else {
-        packageInfo.versionCode.toLong()
-    }
     return mapOf(
         "deviceManufacturer" to Build.MANUFACTURER.orEmpty().take(80),
         "deviceModel" to Build.MODEL.orEmpty().take(100),
-        "deviceBrand" to Build.BRAND.orEmpty().take(80),
-        "deviceProduct" to Build.PRODUCT.orEmpty().take(100),
-        "deviceCodeName" to Build.DEVICE.orEmpty().take(100),
-        "supportedAbis" to Build.SUPPORTED_ABIS.joinToString(",").take(300),
         "androidVersion" to Build.VERSION.RELEASE.orEmpty().take(40),
-        "sdkInt" to Build.VERSION.SDK_INT,
-        "appVersionName" to (packageInfo.versionName ?: "").take(40),
-        "appVersionCode" to versionCode,
-        "localeTag" to java.util.Locale.getDefault().toLanguageTag().take(40),
-        "timeZoneId" to java.util.TimeZone.getDefault().id.take(80),
-        "screenWidthPx" to metrics.widthPixels,
-        "screenHeightPx" to metrics.heightPixels,
-        "densityDpi" to metrics.densityDpi
+        "appVersionName" to (packageInfo.versionName ?: "").take(40)
     )
 }
 
@@ -1814,12 +1796,7 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             ProfileDataRow("Lần mở ứng dụng gần nhất", formatAdminAccountTime(account.lastOpenedAt))
                             ProfileDataRow("Tổng số lần mở ứng dụng", account.appOpenCount.toString())
                             ProfileDataRow("Thiết bị", listOf(account.deviceManufacturer, account.deviceModel).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Chưa có dữ liệu" })
-                            ProfileDataRow("Thương hiệu / sản phẩm", listOf(account.deviceBrand, account.deviceProduct).filter { it.isNotBlank() }.joinToString(" / "))
-                            ProfileDataRow("Mã thiết bị và CPU", listOf(account.deviceCodeName, account.supportedAbis).filter { it.isNotBlank() }.joinToString(" · "))
-                            ProfileDataRow("Android / API", listOf(account.androidVersion, account.sdkInt.takeIf { it > 0 }?.toString()).filterNotNull().filter { it.isNotBlank() }.joinToString(" / "))
-                            ProfileDataRow("Phiên bản COC-LIO", account.appVersionName + account.appVersionCode.takeIf { it > 0 }?.let { " (" + it + ")" }.orEmpty())
-                            ProfileDataRow("Ngôn ngữ / múi giờ", listOf(account.localeTag, account.timeZoneId).filter { it.isNotBlank() }.joinToString(" · "))
-                            ProfileDataRow("Màn hình", if (account.screenWidthPx > 0 && account.screenHeightPx > 0) account.screenWidthPx.toString() + " × " + account.screenHeightPx + " px · " + account.densityDpi + " dpi" else "")
+                            ProfileDataRow("Android / ứng dụng", listOf(account.androidVersion, account.appVersionName).filter { it.isNotBlank() }.joinToString(" / "))
                             ProfileDataRow("Mã tài khoản", account.uid)
                         }
                     }
