@@ -16,13 +16,15 @@ FORBIDDEN_PATHS = [
     "functions",
     "storage.rules",
     "docs/APP_CHECK_SETUP.md",
+    "app/google-services.json",
 ]
 PATTERNS = [
-    re.compile(r"com\.google\.firebase\.(?!messaging(?:\.|$))", re.IGNORECASE),
-    re.compile(r"com\.google\.firebase:(?!firebase-(?:messaging|bom)\b)[A-Za-z0-9_.-]+", re.IGNORECASE),
-    re.compile(r"Firebase(?:App|Options|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase(?::|\.)", re.IGNORECASE),
+    re.compile(r"com\.google\.gms\.google-services", re.IGNORECASE),
+    re.compile(r"Firebase(?:App|Options|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions|Messaging)", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
     re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
+
 ]
 SCAN_TARGETS = [
     ROOT / "app/src/main/java",
@@ -61,4 +63,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print("Cloudflare backend + FCM-only validation passed: Firebase Messaging is the only Firebase SDK allowed.")
+print("Cloudflare-only validation passed: no Firebase SDK or Google Services configuration is allowed.")
