@@ -1,5 +1,6 @@
 package com.huyhoa.coclio
 
+import com.coc.lio.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
