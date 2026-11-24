@@ -95,7 +95,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.AILIO_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.AILIO_KEY_ALIAS }}
         run: |
-          echo "Android package: com.huyhoa.coclio"
+          echo "Android package: com.coc.lio"
           FINGERPRINTS="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk '/SHA1:|SHA256:/ { print }')"
           if ! grep -q 'SHA1:' <<< "$FINGERPRINTS"; then
             echo "::error::Không đọc được SHA-1 từ chứng thư ký APK release. Kiểm tra keystore, mật khẩu và alias."
@@ -103,7 +103,7 @@ jobs:
           fi
           echo "Fingerprint của keystore đang được dùng để ký APK:"
           echo "$FINGERPRINTS"
-          echo "::notice::Đối chiếu SHA-1 ở trên với Android OAuth Client của package com.huyhoa.coclio trong Google Cloud Console. Workflow không còn so sánh với fingerprint cũ được ghi cứng trong mã nguồn."
+          echo "::notice::Đối chiếu SHA-1 ở trên với Android OAuth Client của package com.coc.lio trong Google Cloud Console. Workflow không còn so sánh với fingerprint cũ được ghi cứng trong mã nguồn."
 
       - name: Validate and build signed release APK
         env:
