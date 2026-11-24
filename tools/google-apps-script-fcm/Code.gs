@@ -518,10 +518,15 @@ function ensureLioWorkloadIdentityPool_(resourceName) {
   }
 
   const slash = resourceName.lastIndexOf('/');
-  const parent = resourceName.substring(0, slash);
+  const poolCollection = '/workloadIdentityPools/';
+  const collectionIndex = resourceName.lastIndexOf(poolCollection);
+  if (collectionIndex === -1) {
+    throw new Error('Invalid Workload Identity Pool resource name: ' + resourceName);
+  }
+  const parent = resourceName.substring(0, collectionIndex);
   const poolId = resourceName.substring(slash + 1);
   const createUrl = 'https://iam.googleapis.com/v1/' + parent +
-    '/workloadIdentityPools?workloadIdentityPoolId=' +
+    poolCollection + '?workloadIdentityPoolId=' +
     encodeURIComponent(poolId);
 
   const created = lioGoogleCloudRequest_('post', createUrl, {
