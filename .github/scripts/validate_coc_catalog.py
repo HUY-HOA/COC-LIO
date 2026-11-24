@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app/src/main/assets/coc_upgrade"
-NAMES_FILE = ROOT / "app/src/main/java/com/huyhoa/coclio/data/VillageParser.kt"
-IMAGES_FILE = ROOT / "app/src/main/java/com/huyhoa/coclio/data/CocAssets.kt"
+NAMES_FILE = ROOT / "app/src/main/java/com/coc/lio/data/VillageParser.kt"
+IMAGES_FILE = ROOT / "app/src/main/java/com/coc/lio/data/CocAssets.kt"
 SOURCE_FILE = ASSETS / "source.json"
 
 errors = []

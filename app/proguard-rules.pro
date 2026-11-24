@@ -2,11 +2,11 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
--keepnames class com.huyhoa.coclio.MainActivity
--keepnames class com.huyhoa.coclio.UpgradeWidgetConfigActivity
--keepnames class com.huyhoa.coclio.UpgradeWidgetListService
--keepnames class com.huyhoa.coclio.UpgradeWidgetProvider
+-keepnames class com.coc.lio.MainActivity
+-keepnames class com.coc.lio.UpgradeWidgetConfigActivity
+-keepnames class com.coc.lio.UpgradeWidgetListService
+-keepnames class com.coc.lio.UpgradeWidgetProvider
 
--keep class com.huyhoa.coclio.** extends androidx.work.ListenableWorker {
+-keep class com.coc.lio.** extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }

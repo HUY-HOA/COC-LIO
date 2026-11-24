@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          path = Path("app/src/main/java/com/huyhoa/coclio/MainActivity.kt")
+          path = Path("app/src/main/java/com/coc/lio/MainActivity.kt")
           lines = path.read_text(encoding="utf-8").splitlines()
           additions = [
               "import androidx.compose.foundation.layout.safeDrawing",
@@ -55,7 +55,7 @@ jobs:
           if ! git diff --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add app/src/main/java/com/huyhoa/coclio/MainActivity.kt
+            git add app/src/main/java/com/coc/lio/MainActivity.kt
             git commit -m "Import WindowInsets.only extension"
             git push origin HEAD:main
           fi

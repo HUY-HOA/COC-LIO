@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          p=Path("app/src/main/java/com/huyhoa/coclio/MainActivity.kt")
+          p=Path("app/src/main/java/com/coc/lio/MainActivity.kt")
           text=p.read_text()
           target="import androidx.compose.foundation.layout.WindowInsets\\n"
           addition="import androidx.compose.foundation.layout.safeDrawing\\n"
@@ -45,7 +45,7 @@ jobs:
           if ! git diff --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add app/src/main/java/com/huyhoa/coclio/MainActivity.kt
+            git add app/src/main/java/com/coc/lio/MainActivity.kt
             git commit -m "Fix missing safeDrawing import"
             git push origin HEAD:main
           fi

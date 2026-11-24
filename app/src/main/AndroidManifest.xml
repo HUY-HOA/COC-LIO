@@ -11,7 +11,7 @@
         <package android:name="com.supercell.clashofclans" />
     </queries>
     <application
-        android:name="com.huyhoa.coclio.CocLioApplication"
+        android:name="com.coc.lio.CocLioApplication"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:label="COC-LIO"
@@ -20,7 +20,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
-            android:name="com.huyhoa.coclio.UpgradeWidgetConfigActivity"
+            android:name="com.coc.lio.UpgradeWidgetConfigActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.Dialog.Alert">
             <intent-filter>
@@ -28,11 +28,11 @@
             </intent-filter>
         </activity>
         <service
-            android:name="com.huyhoa.coclio.UpgradeWidgetListService"
+            android:name="com.coc.lio.UpgradeWidgetListService"
             android:permission="android.permission.BIND_REMOTEVIEWS"
             android:exported="false" />
         <service
-            android:name="com.huyhoa.coclio.FloatingJsonOverlayService"
+            android:name="com.coc.lio.FloatingJsonOverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -40,7 +40,7 @@
                 android:value="Hiển thị cửa sổ nhập JSON nổi khi người dùng chủ động mở Clash of Clans từ COC-LIO." />
         </service>
         <service
-            android:name="com.huyhoa.coclio.NotificationBubbleService"
+            android:name="com.coc.lio.NotificationBubbleService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -48,7 +48,7 @@
                 android:value="Duy trì bong bóng nổi thông báo nâng cấp theo lựa chọn bật chủ động của người dùng." />
         </service>
         <receiver
-            android:name="com.huyhoa.coclio.UpgradeWidgetProvider"
+            android:name="com.coc.lio.UpgradeWidgetProvider"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -59,14 +59,14 @@
                 android:resource="@xml/upgrade_widget_info" />
         </receiver>
         <service
-            android:name="com.huyhoa.coclio.UpdatePushMessagingService"
+            android:name="com.coc.lio.UpdatePushMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
         <activity
-            android:name="com.huyhoa.coclio.MainActivity"
+            android:name="com.coc.lio.MainActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize"
             android:resizeableActivity="true"
             android:exported="true">
@@ -76,7 +76,7 @@
             </intent-filter>
         </activity>
             <receiver
-            android:name="com.huyhoa.coclio.UpdateInstallStatusReceiver"
+            android:name="com.coc.lio.UpdateInstallStatusReceiver"
             android:enabled="true"
             android:exported="false" />
 </application>

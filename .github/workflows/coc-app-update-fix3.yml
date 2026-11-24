@@ -31,7 +31,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import subprocess
-          path = "app/src/main/java/com/huyhoa/coclio/MainActivity.kt"
+          path = "app/src/main/java/com/coc/lio/MainActivity.kt"
           parent = "4e350c41c0369167d011eed37504ca29da0d2a38"
           original = subprocess.check_output(["git", "show", f"{parent}:{path}"]).decode("utf-8")
           lines = original.splitlines()
@@ -46,7 +46,7 @@ jobs:
           check = Path(path).read_text(encoding="utf-8")
           if chr(10) not in check or r"\n" not in check[:500]:
               pass
-          if not check.startswith("package com.huyhoa.coclio" + chr(10)):
+          if not check.startswith("package com.coc.lio" + chr(10)):
               raise SystemExit("Source line endings were not restored")
           if required not in check.splitlines():
               raise SystemExit("safeDrawing import was not restored")
@@ -59,7 +59,7 @@ jobs:
           if ! git diff --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add app/src/main/java/com/huyhoa/coclio/MainActivity.kt
+            git add app/src/main/java/com/coc/lio/MainActivity.kt
             git commit -m "Restore COC-LIO source line endings"
             git push origin HEAD:main
           fi
