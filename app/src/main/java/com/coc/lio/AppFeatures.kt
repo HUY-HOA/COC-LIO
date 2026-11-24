@@ -501,7 +501,7 @@ data class AccountPrivacyChoice(
 
 object AccountPrivacyConsent {
     const val CURRENT_VERSION = 9L
-    const val REQUIRED_ACCOUNT_DATA_VERSION = 3L
+    const val REQUIRED_ACCOUNT_DATA_VERSION = 4L
 
     suspend fun hasRequiredAccountDataConsent(context: Context): Boolean {
         val user = CocCloudApi.restoreSession(context) ?: return false
