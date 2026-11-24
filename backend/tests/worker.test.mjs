@@ -125,6 +125,89 @@ async function bearerToken() {
   return { token, hash };
 }
 
+test("admin account responses never expose legacy device fingerprint fields", async () => {
+  const { token } = await bearerToken();
+  const row = {
+    id: "customer-1",
+    email: "player@example.com",
+    preferred_name: "Player",
+    display_name: "Player",
+    photo_url: "",
+    email_verified: 1,
+    role: "CUSTOMER",
+    status: "ACTIVE",
+    sign_in_count: 2,
+    created_at: 1,
+    updated_at: 2,
+    last_login_at: 2,
+    first_opened_at: 1,
+    last_opened_at: 2,
+    app_open_count: 3,
+    device_info_json: JSON.stringify({
+      deviceManufacturer: "Google",
+      deviceModel: "Pixel",
+      androidVersion: "16",
+      appVersionName: "1.0.0",
+      deviceBrand: "Google",
+      deviceCodeName: "oriole",
+      supportedAbis: "arm64-v8a",
+      localeTag: "vi-VN",
+      timeZoneId: "Asia/Ho_Chi_Minh",
+      screenWidthPx: 1080,
+      screenHeightPx: 2400,
+      densityDpi: 420
+    }),
+    last_sign_in_details_json: "{}",
+    is_online: 0
+  };
+  const session = {
+    session_id: "session-1",
+    user_id: "owner-1",
+    email: "owner@example.com",
+    display_name: "Owner",
+    preferred_name: "Owner",
+    role: "OWNER",
+    status: "ACTIVE",
+    email_verified: 1,
+    required_consent_version: 3
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            async first() {
+              return sql.includes("SELECT s.id AS session_id") ? session : null;
+            },
+            async run() { return { meta: { changes: 1 } }; },
+            async all() { return { results: [row] }; }
+          };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/accounts", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  const account = (await response.json()).accounts[0];
+  assert.equal(account.deviceManufacturer, "Google");
+  assert.equal(account.deviceModel, "Pixel");
+  assert.equal(account.androidVersion, "16");
+  assert.equal(account.appVersionName, "1.0.0");
+  for (const field of [
+    "deviceBrand", "deviceProduct", "deviceCodeName", "supportedAbis",
+    "sdkInt", "appVersionCode", "localeTag", "timeZoneId",
+    "screenWidthPx", "screenHeightPx", "densityDpi"
+  ]) {
+    assert.equal(Object.hasOwn(account, field), false, `Unexpected device field: ${field}`);
+  }
+});
+
 test("protected APIs reject sessions without the current data-consent version", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
