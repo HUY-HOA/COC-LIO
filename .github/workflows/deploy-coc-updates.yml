@@ -1,0 +1,108 @@
+name: Deploy COC-LIO APK update Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/update-worker.js"
+      - "cloudflare/wrangler.update.jsonc"
+      - ".github/workflows/deploy-coc-updates.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coc-lio-apk-update-worker-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    name: Deploy and verify COC-LIO update Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Validate Cloudflare credentials
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Missing CLOUDFLARE_API_TOKEN."
+            exit 1
+          }
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]] || {
+            echo "::error::CLOUDFLARE_ACCOUNT_ID is missing or invalid."
+            exit 1
+          }
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("cloudflare/wrangler.update.jsonc").read_text())
+          assert config["name"] == "coc-lio-updates"
+          assert config["main"] == "update-worker.js"
+          assert config["workers_dev"] is True
+          print("Updater Worker deployment configuration validated.")
+          PY
+
+      - name: Deploy updater Worker
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --config wrangler.update.jsonc
+
+      - name: Verify updater health and release manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://coc-lio-updates.coc-lio-huyhoahaikba.workers.dev"
+          health="$(curl --retry 4 --retry-delay 3 --retry-all-errors --fail --silent --show-error "$base/health")"
+          manifest_file="$(mktemp)"
+          trap 'rm -f "$manifest_file"' EXIT
+          curl --retry 4 --retry-delay 3 --retry-all-errors --fail --silent --show-error \
+            "$base/v1/latest" -o "$manifest_file"
+          python3 - "$health" "$manifest_file" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          health = json.loads(sys.argv[1])
+          manifest = json.loads(Path(sys.argv[2]).read_text())
+          assert health.get("ok") is True and health.get("appId") == "coc-lio", health
+          assert manifest.get("appId") == "coc-lio", manifest
+          assert manifest.get("applicationId") == "com.coc.lio", manifest
+          assert manifest.get("downloadUrl", "").startswith("https://coc-lio-updates.coc-lio-huyhoahaikba.workers.dev/v1/download/"), manifest
+          assert len(manifest.get("sha256") or "") == 64, manifest
+          print("COC-LIO updater health and release manifest: OK")
+          PY
+
+      - name: Verify public diagnostic endpoints are removed
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://coc-lio-updates.coc-lio-huyhoahaikba.workers.dev"
+          for path in \
+            "/v1/check-download/v1.360.0" \
+            "/v1/verify-download/v1.360.0"; do
+            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$base$path")"
+            test "$status" = "404" || {
+              echo "::error::Diagnostic endpoint $path returned HTTP $status instead of 404."
+              exit 1
+            }
+          done
+          echo "Public diagnostic endpoints return 404."
