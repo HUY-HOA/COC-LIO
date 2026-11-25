@@ -265,8 +265,8 @@ async function requireSession(request, env) {
     "SELECT s.id AS session_id, s.user_id, u.email, u.display_name, u.preferred_name, " +
     "u.role, u.status, u.email_verified, u.required_consent_version " +
     "FROM sessions s JOIN users u ON u.id = s.user_id " +
-    "WHERE s.token_hash = ? AND s.revoked_at IS NULL"
-  ).bind(tokenHash).first();
+    "WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND s.last_seen_at > ?"
+  ).bind(tokenHash, now, now - 30 * 24 * 60 * 60).first();
   if (!session || session.status !== "ACTIVE" || session.email_verified !== 1) {
     throw new HttpError(401, "invalid_session", "Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa.");
   }
@@ -393,7 +393,7 @@ async function googleLogin(request, env) {
 
   const rawToken = randomToken(48);
   const sessionId = crypto.randomUUID();
-  const expiresAt = 253402300799; // Storage sentinel only; sessions do not expire by time.
+  const expiresAt = now + 90 * 24 * 60 * 60; // Absolute session lifetime: 90 days; idle lifetime: 30 days.
   await env.DB.prepare(
     "INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at, device_label) VALUES (?, ?, ?, ?, ?, ?, ?)"
   ).bind(sessionId, user.id, await sha256(rawToken), now, expiresAt, now, deviceLabel).run();
@@ -404,7 +404,7 @@ async function googleLogin(request, env) {
   return {
     accessToken: rawToken,
     tokenType: "Bearer",
-    expiresAt: null,
+    expiresAt,
     user: publicUser(fresh)
   };
 }
