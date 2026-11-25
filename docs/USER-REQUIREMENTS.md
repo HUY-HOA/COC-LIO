@@ -127,3 +127,19 @@ Quyết định ngày 26/11/2026: COC-LIO dùng Cloudflare + WorkManager + Andro
 - Không thêm Firebase/FCM, OneSignal, Pushy, ntfy hoặc dịch vụ push bên ngoài cho kiến trúc mặc định. Chỉ xem xét nhà cung cấp push khác nếu chủ dự án yêu cầu riêng.
 - Không gỡ một SDK Firebase đang có trước khi kiểm tra toàn bộ nơi sử dụng; quyết định này chỉ xác định rằng thông báo không phụ thuộc Firebase/FCM.
 - Không thay đổi nguyên tắc dữ liệu: JSON làng và dữ liệu phân tích vẫn xử lý/lưu cục bộ.
+
+## 10. Baseline bảo mật cho repository Public
+
+Quyết định bảo mật ngày 26/11/2026:
+
+- GitHub là nguồn mã chính; Cloudflare là môi trường chạy Worker và lưu dữ liệu/bí mật. Không sửa nóng mã Worker trên Production rồi để mã nguồn GitHub lệch phiên bản.
+- Pull Request và workflow kiểm tra PR chỉ có quyền tối thiểu (contents: read), không nhận Cloudflare deployment token, OWNER secret, khóa mã hóa hoặc bốn signing secrets AILIO.
+- Workflow PR không được giải mã keystore, build APK Release đã ký hoặc xuất artifact có chữ ký. Build Release có ký chỉ chạy trên nhánh main đã được chủ dự án chấp thuận và khi có đúng lệnh BUILD APK.
+- Secret triển khai Cloudflare lưu trong GitHub Actions Secrets; secret lúc chạy Worker lưu trong Cloudflare Worker Secrets. Không đưa secret vào vars, JSON config, APK, mã nguồn, commit, issue hoặc log.
+- Cloudflare API Token riêng cho COC-LIO, giới hạn đúng Account và quyền Workers/D1 cần triển khai. Không dùng token quản trị toàn tài khoản hoặc dùng chung với ứng dụng khác.
+- GitHub token dùng bởi Worker cập nhật APK phải là fine-grained token chỉ có quyền đọc Contents/Metadata của đúng repository cần tải release; không cấp workflow, administration, write hoặc quyền repository khác nếu không cần.
+- Bắt buộc cấu hình branch protection/ruleset cho main tại GitHub: chỉ chủ dự án/người được tin cậy được ghi; bắt buộc kiểm tra PR trước merge; không cho force-push hoặc xóa nhánh; yêu cầu status checks thích hợp. Kết nối công cụ hiện tại không có quyền đọc/chỉnh branch protection, vì vậy phải xác nhận trong GitHub Settings.
+- Bật Secret scanning và Push protection nếu tính năng được cung cấp cho repository; bật Dependabot alerts/security updates. Nếu secret từng bị commit, phải thu hồi/rotate trước, sau đó mới xử lý lịch sử Git.
+- Không coi ID Worker, D1 Database ID, URL API hay OAuth Client ID là mật khẩu; vẫn phải bảo vệ API bằng xác thực, phân quyền, rate limit và kiểm tra input phía Worker.
+- Không bao giờ in giá trị secret hoặc nội dung private key trong log. Tránh dump environment, set -x, echo token hoặc thêm debug endpoint trả secret.
+- Không tự đổi/xóa Cloudflare hoặc GitHub secret đang vận hành trong một đợt hardening nếu chưa kiểm tra tác động và có kế hoạch rollback.
