@@ -78,6 +78,31 @@ async function readBody(request, maxChars = 24000) {
   return text ? parseJson(text) : {};
 }
 
+async function enforceRateLimit(request, env, bindingName) {
+  const limiter = env[bindingName];
+  if (!limiter || typeof limiter.limit !== "function") {
+    if (env.RUNTIME_ENV === "production") {
+      throw new HttpError(503, "rate_limit_not_configured", "Bộ giới hạn đăng nhập chưa được cấu hình.");
+    }
+    return;
+  }
+
+  const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+  if (!clientIp) {
+    throw new HttpError(503, "rate_limit_client_unavailable", "Không xác định được kết nối để bảo vệ đăng nhập.");
+  }
+
+  let result;
+  try {
+    result = await limiter.limit({ key: `ip:${clientIp}` });
+  } catch {
+    throw new HttpError(503, "rate_limit_unavailable", "Bộ giới hạn đăng nhập tạm thời không khả dụng.");
+  }
+  if (!result?.success) {
+    throw new HttpError(429, "rate_limited", "Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau.");
+  }
+}
+
 function base64UrlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -240,8 +265,8 @@ async function requireSession(request, env) {
     "SELECT s.id AS session_id, s.user_id, u.email, u.display_name, u.preferred_name, " +
     "u.role, u.status, u.email_verified, u.required_consent_version " +
     "FROM sessions s JOIN users u ON u.id = s.user_id " +
-    "WHERE s.token_hash = ? AND s.revoked_at IS NULL"
-  ).bind(tokenHash).first();
+    "WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND s.last_seen_at > ?"
+  ).bind(tokenHash, now, now - 30 * 24 * 60 * 60).first();
   if (!session || session.status !== "ACTIVE" || session.email_verified !== 1) {
     throw new HttpError(401, "invalid_session", "Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa.");
   }
@@ -272,6 +297,7 @@ async function createChallenge(request, env) {
   if (!env.GOOGLE_CLIENT_ID) {
     throw new HttpError(503, "google_auth_not_configured", "Google OAuth chưa được cấu hình trên máy chủ.");
   }
+  await enforceRateLimit(request, env, "AUTH_CHALLENGE_LIMITER");
   const id = crypto.randomUUID();
   const nonce = randomToken(32);
   const now = Math.floor(Date.now() / 1000);
@@ -284,6 +310,7 @@ async function createChallenge(request, env) {
 }
 
 async function googleLogin(request, env) {
+  await enforceRateLimit(request, env, "AUTH_LOGIN_LIMITER");
   const body = await readBody(request);
   if (typeof body.challengeId !== "string" || typeof body.idToken !== "string") {
     throw new HttpError(400, "missing_sign_in_fields", "Thiếu thông tin đăng nhập Google.");
@@ -366,7 +393,7 @@ async function googleLogin(request, env) {
 
   const rawToken = randomToken(48);
   const sessionId = crypto.randomUUID();
-  const expiresAt = 253402300799; // Storage sentinel only; sessions do not expire by time.
+  const expiresAt = now + 90 * 24 * 60 * 60; // Absolute session lifetime: 90 days; idle lifetime: 30 days.
   await env.DB.prepare(
     "INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at, device_label) VALUES (?, ?, ?, ?, ?, ?, ?)"
   ).bind(sessionId, user.id, await sha256(rawToken), now, expiresAt, now, deviceLabel).run();
@@ -377,7 +404,7 @@ async function googleLogin(request, env) {
   return {
     accessToken: rawToken,
     tokenType: "Bearer",
-    expiresAt: null,
+    expiresAt,
     user: publicUser(fresh)
   };
 }

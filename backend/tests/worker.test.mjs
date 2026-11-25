@@ -90,10 +90,12 @@ test("Worker returns a structured OAuth configuration error when the secret is a
 
 function authenticatedDb(user) {
   const calls = [];
+  const now = Math.floor(Date.now() / 1000);
   const session = {
     session_id: "session-1",
     user_id: "user-1",
-    expires_at: 1,
+    expires_at: now + 90 * 24 * 60 * 60,
+    last_seen_at: now,
     email: user.email,
     display_name: user.display_name,
     preferred_name: user.preferred_name,
@@ -182,7 +184,7 @@ test("authenticated presence ping refreshes session activity without requesting 
   assert.equal(response.status, 200);
   assert.equal((await response.json()).active, true);
   assert.ok(db.calls.some(call => call.sql.includes("UPDATE sessions SET last_seen_at = ?")));
-  assert.ok(db.calls.some(call => call.sql.includes("SELECT s.id AS session_id") && !call.sql.includes("s.expires_at > ?")));
+  assert.ok(db.calls.some(call => call.sql.includes("s.expires_at > ?") && call.sql.includes("s.last_seen_at > ?")));
 });
 
 test("restoring an authenticated session updates last opened time and app-open count", async () => {
@@ -211,3 +213,95 @@ test("restoring an authenticated session updates last opened time and app-open c
   ));
 });
 
+test("OAuth challenge is rate limited before writing to D1", async () => {
+  let databaseTouched = false;
+  let observedKey = "";
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/challenge", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.10"
+      },
+      body: "{}"
+    }),
+    {
+      GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+      RUNTIME_ENV: "production",
+      AUTH_CHALLENGE_LIMITER: {
+        async limit({ key }) {
+          observedKey = key;
+          return { success: false };
+        }
+      },
+      DB: {
+        prepare() {
+          databaseTouched = true;
+          throw new Error("D1 should not be queried after a blocked request");
+        }
+      }
+    }
+  );
+  assert.equal(response.status, 429);
+  assert.equal(observedKey, "ip:203.0.113.10");
+  assert.equal(databaseTouched, false);
+});
+
+test("Google login is rate limited before parsing or reading sign-in data", async () => {
+  let observedKey = "";
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/google", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.11"
+      },
+      body: "{}"
+    }),
+    {
+      GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+      RUNTIME_ENV: "production",
+      AUTH_LOGIN_LIMITER: {
+        async limit({ key }) {
+          observedKey = key;
+          return { success: false };
+        }
+      },
+      DB: {
+        prepare() {
+          throw new Error("D1 should not be queried after a blocked request");
+        }
+      }
+    }
+  );
+  assert.equal(response.status, 429);
+  assert.equal(observedKey, "ip:203.0.113.11");
+});
+
+test("production OAuth fails closed if a rate limit binding is missing", async () => {
+  let databaseTouched = false;
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/challenge", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.12"
+      },
+      body: "{}"
+    }),
+    {
+      GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+      RUNTIME_ENV: "production",
+      DB: {
+        prepare() {
+          databaseTouched = true;
+          throw new Error("D1 should not be queried without rate limiting");
+        }
+      }
+    }
+  );
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.error, "rate_limit_not_configured");
+  assert.equal(databaseTouched, false);
+});
