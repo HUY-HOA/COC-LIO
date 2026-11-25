@@ -211,3 +211,95 @@ test("restoring an authenticated session updates last opened time and app-open c
   ));
 });
 
+test("OAuth challenge is rate limited before writing to D1", async () => {
+  let databaseTouched = false;
+  let observedKey = "";
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/challenge", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.10"
+      },
+      body: "{}"
+    }),
+    {
+      GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+      RUNTIME_ENV: "production",
+      AUTH_CHALLENGE_LIMITER: {
+        async limit({ key }) {
+          observedKey = key;
+          return { success: false };
+        }
+      },
+      DB: {
+        prepare() {
+          databaseTouched = true;
+          throw new Error("D1 should not be queried after a blocked request");
+        }
+      }
+    }
+  );
+  assert.equal(response.status, 429);
+  assert.equal(observedKey, "ip:203.0.113.10");
+  assert.equal(databaseTouched, false);
+});
+
+test("Google login is rate limited before parsing or reading sign-in data", async () => {
+  let observedKey = "";
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/google", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.11"
+      },
+      body: "{}"
+    }),
+    {
+      GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+      RUNTIME_ENV: "production",
+      AUTH_LOGIN_LIMITER: {
+        async limit({ key }) {
+          observedKey = key;
+          return { success: false };
+        }
+      },
+      DB: {
+        prepare() {
+          throw new Error("D1 should not be queried after a blocked request");
+        }
+      }
+    }
+  );
+  assert.equal(response.status, 429);
+  assert.equal(observedKey, "ip:203.0.113.11");
+});
+
+test("production OAuth fails closed if a rate limit binding is missing", async () => {
+  let databaseTouched = false;
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/challenge", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.12"
+      },
+      body: "{}"
+    }),
+    {
+      GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+      RUNTIME_ENV: "production",
+      DB: {
+        prepare() {
+          databaseTouched = true;
+          throw new Error("D1 should not be queried without rate limiting");
+        }
+      }
+    }
+  );
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.error, "rate_limit_not_configured");
+  assert.equal(databaseTouched, false);
+});
