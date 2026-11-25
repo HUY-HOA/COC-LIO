@@ -90,10 +90,12 @@ test("Worker returns a structured OAuth configuration error when the secret is a
 
 function authenticatedDb(user) {
   const calls = [];
+  const now = Math.floor(Date.now() / 1000);
   const session = {
     session_id: "session-1",
     user_id: "user-1",
-    expires_at: 1,
+    expires_at: now + 90 * 24 * 60 * 60,
+    last_seen_at: now,
     email: user.email,
     display_name: user.display_name,
     preferred_name: user.preferred_name,
@@ -182,7 +184,7 @@ test("authenticated presence ping refreshes session activity without requesting 
   assert.equal(response.status, 200);
   assert.equal((await response.json()).active, true);
   assert.ok(db.calls.some(call => call.sql.includes("UPDATE sessions SET last_seen_at = ?")));
-  assert.ok(db.calls.some(call => call.sql.includes("SELECT s.id AS session_id") && !call.sql.includes("s.expires_at > ?")));
+  assert.ok(db.calls.some(call => call.sql.includes("s.expires_at > ?") && call.sql.includes("s.last_seen_at > ?")));
 });
 
 test("restoring an authenticated session updates last opened time and app-open count", async () => {
