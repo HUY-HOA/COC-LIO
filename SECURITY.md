@@ -26,5 +26,8 @@ COC-LIO uses Cloudflare Worker and D1 as its application backend. It does not us
 ## Scope and limits
 
 - Treat the Android client as untrusted. Enforce authorization, account status, consent and session validation in the Worker, not only in the app.
+- Google OAuth challenge/login endpoints are protected by per-IP Cloudflare rate limits. The limits are approximate and are not a substitute for token validation.
+- Authenticated sessions expire after 90 days absolutely or 30 days without activity; the Worker enforces both limits. Users can sign in again with Google after expiry.
+- Public APK update endpoints expose only release metadata and the intended APK download. Temporary diagnostic endpoints that probe GitHub credentials or buffer entire APKs are not part of the public API.
 - Public source code and Git history can be copied. Do not store confidential source, production data, user exports or operational secrets in this public repository.
 - A security fix is not deployed until the relevant Worker version and any associated D1 migration have been deployed and verified.
