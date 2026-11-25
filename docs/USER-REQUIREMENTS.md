@@ -115,3 +115,15 @@
 - docs/AUTOMATION-TOOLKIT.md
 
 **Quy tắc cập nhật sổ:** Khi chủ dự án đưa ra yêu cầu mới hoặc thay đổi quyết định, cập nhật tài liệu này cùng tài liệu kỹ thuật liên quan trong cùng đợt công việc. Không đánh dấu yêu cầu là hoàn thành chỉ vì đã thêm giao diện hoặc đã ghi chú.
+
+## 9. Quyết định kiến trúc thông báo — dùng chung chuẩn không Firebase/FCM
+
+Quyết định ngày 26/11/2026: COC-LIO dùng Cloudflare + WorkManager + Android Local Notification làm phương án thông báo mặc định. Không yêu cầu Firebase hoặc Firebase Cloud Messaging (FCM).
+
+- Cloudflare Workers xử lý API thông báo trực tuyến; Cloudflare D1 lưu thông báo và trạng thái nhận/đã đọc khi cần. Không tải JSON làng, Player Tag hoặc lịch sử JSON cục bộ lên backend chỉ để gửi thông báo.
+- Android WorkManager kiểm tra API khi có mạng; ứng dụng tự hiển thị thông báo bằng Android NotificationManager/NotificationCompat. Dùng notification channel phù hợp, kiểm tra quyền POST_NOTIFICATIONS và chống thông báo trùng bằng ID sự kiện/thông báo.
+- Công việc định kỳ WorkManager không được đặt dưới 15 phút; Android, Doze, tiết kiệm pin và chính sách OEM có thể trì hoãn thêm. Đây không phải kênh push tức thời và không bảo đảm thời điểm hiển thị chính xác.
+- Thông báo cộng đồng, cập nhật và trạng thái tài khoản được đồng bộ khi worker chạy hoặc khi người dùng mở ứng dụng/kết nối mạng. UI phải thể hiện trạng thái khi ngoại tuyến.
+- Không thêm Firebase/FCM, OneSignal, Pushy, ntfy hoặc dịch vụ push bên ngoài cho kiến trúc mặc định. Chỉ xem xét nhà cung cấp push khác nếu chủ dự án yêu cầu riêng.
+- Không gỡ một SDK Firebase đang có trước khi kiểm tra toàn bộ nơi sử dụng; quyết định này chỉ xác định rằng thông báo không phụ thuộc Firebase/FCM.
+- Không thay đổi nguyên tắc dữ liệu: JSON làng và dữ liệu phân tích vẫn xử lý/lưu cục bộ.
