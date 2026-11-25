@@ -35,6 +35,15 @@ Tùy chọn:
 
 Không đặt Google Client Secret, Cloudflare API token, service-account key hoặc private key vào APK hay mã nguồn.
 
+## Giới hạn đăng nhập
+
+Hai endpoint Google OAuth công khai dùng Cloudflare Workers Rate Limiting:
+- Tạo challenge: tối đa 90 yêu cầu/phút cho mỗi IP.
+- Gửi Google ID token: tối đa 30 yêu cầu/phút cho mỗi IP.
+- Nếu binding bị thiếu hoặc không khả dụng trong production, Worker từ chối yêu cầu đăng nhập thay vì bỏ qua lớp bảo vệ.
+
+Giới hạn theo IP là lớp giảm lạm dụng gần đúng; người dùng trên cùng mạng di động/Wi-Fi có thể chia sẻ IP, và Cloudflare có thể trì hoãn/cộng dồn quyết định theo vị trí mạng. Không xem rate limiting là thay thế xác thực, xác minh Google ID token hoặc kiểm tra OWNER.
+
 ## API
 
 - `GET /health`
