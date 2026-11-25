@@ -82,3 +82,7 @@ Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái tru
 - Thông tin thiết bị được giới hạn ở hãng/model và phiên bản Android/ứng dụng. Không lưu IP, GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, độ phân giải, danh bạ, SMS hoặc lịch sử cuộc gọi.
 - JSON làng, Player Tag, tên làng và lịch sử được xử lý, lưu cục bộ; không tải JSON lên Cloudflare.
 - Người dùng xác nhận một lần trước khi đăng nhập; phiên bản đồng ý được ghi vào hồ sơ máy chủ.
+
+## Yêu cầu chủ dự án
+
+Các yêu cầu đã thống nhất, nguyên tắc phát triển và tiêu chí nghiệm thu được theo dõi tại [docs/USER-REQUIREMENTS.md](docs/USER-REQUIREMENTS.md). Đọc tài liệu này trước khi sửa mã nguồn hoặc phát hành.
