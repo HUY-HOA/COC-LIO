@@ -14,6 +14,9 @@ class CocLioApplication : Application() {
                 if (activity !is MainActivity) return
                 AppUpdateManager.checkOnStartup(activity)
                 AppUpdateManager.resume(activity)
+                if (!CocCloudSessionStore.accessToken(activity).isNullOrBlank()) {
+                    CocNotificationSyncScheduler.schedule(activity)
+                }
             }
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
