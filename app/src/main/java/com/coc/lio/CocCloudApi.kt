@@ -81,6 +81,7 @@ internal object CocCloudSessionStore {
                 .put("consent_version", user.requiredConsentVersion)
         )
         roleCache = user.role
+        CocNotificationSyncScheduler.schedule(context)
     }
 
     private fun writeEncryptedProfile(context: Context, profile: JSONObject) {
@@ -166,6 +167,7 @@ internal object CocCloudSessionStore {
     fun isCurrentOwner(): Boolean = roleCache == "OWNER"
 
     fun clear(context: Context) {
+        CocNotificationSyncScheduler.cancel(context)
         prefs(context).edit().clear().apply()
         roleCache = null
     }
@@ -411,6 +413,30 @@ internal object CocCloudApi {
             }
         }
         CocCloudSessionStore.clear(context)
+    }
+
+    suspend fun syncNotifications(context: Context) {
+        val response = request(context, "/api/notifications", "GET", authenticated = true)
+        val notifications = response.optJSONArray("notifications") ?: JSONArray()
+        for (index in 0 until notifications.length()) {
+            val item = notifications.optJSONObject(index) ?: continue
+            val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val displayed = CocLocalNotificationCenter.show(
+                context,
+                id,
+                item.optString("title", "COC-LIO"),
+                item.optString("body")
+            )
+            if (displayed) {
+                request(
+                    context,
+                    "/api/notifications/" + Uri.encode(id) + "/read",
+                    "POST",
+                    JSONObject(),
+                    authenticated = true
+                )
+            }
+        }
     }
 
     fun cachedEmail(context: Context): String? = CocCloudSessionStore.cachedEmail(context)
