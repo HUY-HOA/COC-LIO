@@ -15,6 +15,7 @@ internal object CocNotificationSyncScheduler {
     private const val ONE_TIME_WORK = "coc_lio_cloud_notification_sync_once"
     private const val PERIODIC_WORK = "coc_lio_cloud_notification_sync_periodic"
 
+    // WorkManager polling is best-effort, network-constrained and never promises instant push delivery.
     fun schedule(context: Context) {
         val app = context.applicationContext
         val constraints = Constraints.Builder()
