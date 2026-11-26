@@ -143,3 +143,4 @@ jobs:
 # Owner requested fresh Release build: BUILD APK (2026-11-25).
 # Retry stale owner-requested build after runner stopped progressing (2026-11-25).
 # Manual BUILD APK request received 2026-11-25.
+# Owner-requested updater-fix release build trigger: 2026-11-26.
