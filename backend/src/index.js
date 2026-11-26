@@ -715,7 +715,7 @@ export default {
         ).bind(session.user_id).all();
         return jsonResponse(request, { notifications: result.results || [] }, 200, env);
       }
-      const notificationReadMatch = path.match(/^\\/api\\/notifications\\/([A-Za-z0-9_-]{1,80})\\/read$/);
+      const notificationReadMatch = path.match(/^\/api\/notifications\/([A-Za-z0-9_-]{1,80})\/read$/);
       if (notificationReadMatch && request.method === "POST") {
         const session = await requireSession(request, env);
         const result = await env.DB.prepare(
