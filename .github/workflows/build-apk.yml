@@ -9,6 +9,11 @@ name: Build COC-LIO APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-apk.yml"
   push:
     branches:
       - main
@@ -24,7 +29,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'BUILD APK')
+    if: (github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'BUILD APK')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/updater-progress-install-2026-11-26' && github.event.pull_request.head.repo.full_name == 'HUY-HOA/COC-LIO')
     permissions:
       contents: write
 
@@ -122,9 +127,10 @@ jobs:
           path: artifacts/COC-LIO-v*.apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 1
+          retention-days: 14
 
       - name: Publish COC-LIO APK to GitHub Releases
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ env.VERSION_NAME }}
@@ -137,5 +143,3 @@ jobs:
 # Owner requested fresh Release build: BUILD APK (2026-11-25).
 # Retry stale owner-requested build after runner stopped progressing (2026-11-25).
 # Manual BUILD APK request received 2026-11-25.
-# Explicit owner-requested rebuild trigger: 2026-11-26.
-# Owner-triggered BUILD APK request: 2026-11-26T08:01+07:00
