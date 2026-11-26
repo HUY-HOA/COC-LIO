@@ -583,6 +583,47 @@ async function normalizeAnnouncedUpdateManifest(value, expectedVersion) {
   };
 }
 
+async function publishUserNotifications(env, { type, title, body, payload = {}, targetUserId = null }) {
+  const createdAt = Math.floor(Date.now() / 1000);
+  const payloadJson = JSON.stringify(payload);
+  const sql = targetUserId
+    ? "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+      "SELECT lower(hex(randomblob(16))), id, ?, ?, ?, ?, ? FROM users " +
+      "WHERE id = ? AND status = 'ACTIVE' AND role = 'CUSTOMER'"
+    : "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+      "SELECT lower(hex(randomblob(16))), id, ?, ?, ?, ?, ? FROM users " +
+      "WHERE status = 'ACTIVE' AND role = 'CUSTOMER'";
+  const statement = env.DB.prepare(sql);
+  const result = targetUserId
+    ? await statement.bind(type, title, body, payloadJson, createdAt, targetUserId).run()
+    : await statement.bind(type, title, body, payloadJson, createdAt).run();
+  return Number(result?.meta?.changes || 0);
+}
+
+async function adminPublishNotification(request, env, session) {
+  requireOwner(session);
+  const body = await readBody(request, 8000);
+  const type = typeof body.type === "string" ? body.type.trim().toLowerCase() : "announcement";
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const message = typeof body.body === "string" ? body.body.trim() : "";
+  const targetUserId = typeof body.targetUserId === "string" ? body.targetUserId.trim() : "";
+  const allowedTypes = new Set(["announcement", "community", "update", "account", "system"]);
+  if (!allowedTypes.has(type) || !title || title.length > 120 || !message || message.length > 1000) {
+    throw new HttpError(400, "invalid_notification", "Loại, tiêu đề hoặc nội dung thông báo không hợp lệ.");
+  }
+  if (targetUserId && !/^[0-9a-f-]{36}$/i.test(targetUserId)) {
+    throw new HttpError(400, "invalid_notification_target", "Mã tài khoản nhận thông báo không hợp lệ.");
+  }
+  const sent = await publishUserNotifications(env, {
+    type,
+    title,
+    body: message,
+    payload: {},
+    targetUserId: targetUserId || null
+  });
+  return { sent, targetUserId: targetUserId || null };
+}
+
 async function updateAppUpdatePolicy(request, env, session) {
   requireOwner(session);
   const body = await readBody(request, 12000);
@@ -606,9 +647,17 @@ async function updateAppUpdatePolicy(request, env, session) {
     "updated_by_user_id = excluded.updated_by_user_id"
   ).bind(version, JSON.stringify(announcedManifest), now, session.user_id).run();
 
+  const notificationsCreated = await publishUserNotifications(env, {
+    type: "update",
+    title: "Có bản cập nhật COC-LIO",
+    body: "Phiên bản " + version + " đã được công bố. Mở COC-LIO để kiểm tra cập nhật.",
+    payload: { version }
+  });
+
   return {
     updated: true,
     announcementSent: true,
+    notificationsCreated,
     version,
     mandatory: false,
     requiredVersion: version,
@@ -658,6 +707,22 @@ export default {
       if (path === "/api/auth/google" && request.method === "POST") {
         return jsonResponse(request, await googleLogin(request, env), 200, env);
       }
+      if (path === "/api/notifications" && request.method === "GET") {
+        const session = await requireSession(request, env);
+        const result = await env.DB.prepare(
+          "SELECT id, type, title, body, payload_json, created_at FROM notifications " +
+          "WHERE user_id = ? AND read_at IS NULL ORDER BY created_at ASC LIMIT 100"
+        ).bind(session.user_id).all();
+        return jsonResponse(request, { notifications: result.results || [] }, 200, env);
+      }
+      const notificationReadMatch = path.match(/^\\/api\\/notifications\\/([A-Za-z0-9_-]{1,80})\\/read$/);
+      if (notificationReadMatch && request.method === "POST") {
+        const session = await requireSession(request, env);
+        const result = await env.DB.prepare(
+          "UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL"
+        ).bind(Math.floor(Date.now() / 1000), notificationReadMatch[1], session.user_id).run();
+        return jsonResponse(request, { read: Number(result?.meta?.changes || 0) > 0 }, 200, env);
+      }
       if (path === "/api/auth/me" && request.method === "GET") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await getMe(request, env, session), 200, env);
@@ -680,6 +745,11 @@ export default {
       if (path === "/api/account/profile" && (request.method === "POST" || request.method === "PATCH")) {
         const session = await requireSession(request, env);
         return jsonResponse(request, await savePreferredName(request, env, session), 200, env);
+      }
+      if (path === "/api/admin/notifications" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        const result = await adminPublishNotification(request, env, session);
+        return jsonResponse(request, result, 201, env);
       }
       if (path === "/api/admin/app-update-policy" && request.method === "POST") {
         const session = await requireSession(request, env);
