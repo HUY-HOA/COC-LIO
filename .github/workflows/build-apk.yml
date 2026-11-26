@@ -138,3 +138,4 @@ jobs:
 # Retry stale owner-requested build after runner stopped progressing (2026-11-25).
 # Manual BUILD APK request received 2026-11-25.
 # Explicit owner-requested rebuild trigger: 2026-11-26.
+# Owner-triggered BUILD APK request: 2026-11-26T08:01+07:00
