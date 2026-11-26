@@ -80,3 +80,14 @@ npx wrangler deploy
 GitHub Actions workflow `deploy-coclio-website.yml` dùng `CLOUDFLARE_API_TOKEN` và `CLOUDFLARE_ACCOUNT_ID` để áp dụng migrations và triển khai Worker. Web Client ID được đọc từ `backend/wrangler.jsonc`, không lấy từ GitHub Secret. Workflow kiểm tra `/health` cùng các trang công khai.
 
 Không build APK trong workflow này. APK chỉ được build khi có yêu cầu riêng.
+
+
+## Notification inbox (Cloudflare + Android local notifications)
+
+- GET /api/notifications: trả về tối đa 100 thông báo chưa đọc của phiên hiện tại; dữ liệu luôn được lọc theo session.user_id.
+- POST /api/notifications/:id/read: chỉ đánh dấu đã đọc thông báo thuộc tài khoản đang đăng nhập.
+- POST /api/admin/notifications: chỉ OWNER; gửi thông báo ngắn tới CUSTOMER hoặc một CUSTOMER cụ thể bằng targetUserId.
+- Khi OWNER công bố bản cập nhật qua /api/admin/app-update-policy, Worker tự tạo thông báo cập nhật trong D1.
+- Android WorkManager chạy một lần sau đăng nhập và định kỳ tối thiểu 15 phút khi có mạng; NotificationCompat hiển thị thông báo cục bộ và đánh dấu đã nhận sau khi Android chấp nhận hiển thị.
+- Người dùng cần cấp quyền POST_NOTIFICATIONS trên Android 13+. Từ chối quyền không làm mất thông báo trên D1; ứng dụng có thể đồng bộ lại sau khi quyền được cấp.
+- Đây không phải push tức thời: Doze, tiết kiệm pin, chính sách OEM, mất mạng hoặc force-stop có thể trì hoãn/gián đoạn việc kiểm tra. Không dùng Firebase/FCM hay dịch vụ push ngoài.
