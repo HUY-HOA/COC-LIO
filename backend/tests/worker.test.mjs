@@ -116,6 +116,10 @@ function authenticatedDb(user) {
               if (sql.includes("SELECT id, email, display_name")) return user;
               return null;
             },
+            async all() {
+              calls.push({ operation: "all", sql, params });
+              return { results: [] };
+            },
             async run() {
               calls.push({ operation: "run", sql, params });
               return { meta: { changes: 1 } };
@@ -133,7 +137,7 @@ async function bearerToken() {
   return { token, hash };
 }
 
-test("OWNER can publish an update without push notifications", async () => {
+test("OWNER can publish an update and enqueue customer notifications", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
     id: "owner-1",
@@ -159,9 +163,64 @@ test("OWNER can publish an update without push notifications", async () => {
   const body = await response.json();
   assert.equal(body.updated, true);
   assert.equal(body.announcementSent, true);
+  assert.equal(body.notificationsCreated, 1);
   assert.equal(body.requiredVersion, "2.0.0");
   assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO app_update_policy")));
+  assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO notifications")));
 });
+
+test("notification inbox is scoped to the authenticated COC-LIO account", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/notifications", {
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).notifications, []);
+  const query = db.calls.find(call =>
+    call.operation === "all" && call.sql.includes("FROM notifications WHERE user_id = ?")
+  );
+  assert.ok(query);
+  assert.equal(query.params[0], "user-1");
+});
+
+test("only OWNER can publish COC-LIO notifications", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "customer-1",
+    email: "customer@example.com",
+    display_name: "Customer",
+    preferred_name: "Customer",
+    role: "CUSTOMER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/notifications", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ type: "announcement", title: "Thông báo", body: "Nội dung" })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 403);
+  assert.equal(db.calls.some(call => call.sql.includes("INSERT INTO notifications")), false);
+});
+
 test("authenticated presence ping refreshes session activity without requesting Android permissions", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
