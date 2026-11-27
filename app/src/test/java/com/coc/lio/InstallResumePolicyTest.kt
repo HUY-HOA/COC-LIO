@@ -10,8 +10,23 @@ class InstallResumePolicyTest {
             InstallResumeAction.SHOW_INSTALL_CONFIRMATION,
             InstallResumePolicy.decide(
                 hasInstallConfirmation = true,
+                installCommitPending = true,
                 downloadId = 42L,
                 pendingUrl = "https://updates.example/v1/download/v1.2.3"
+            )
+        )
+    }
+
+
+    @Test
+    fun committedInstallerSessionBlocksStartingAnotherUpdate() {
+        assertEquals(
+            InstallResumeAction.WAIT_FOR_INSTALLER,
+            InstallResumePolicy.decide(
+                hasInstallConfirmation = false,
+                installCommitPending = true,
+                downloadId = -1L,
+                pendingUrl = null
             )
         )
     }
@@ -22,6 +37,7 @@ class InstallResumePolicyTest {
             InstallResumeAction.POLL_DOWNLOAD,
             InstallResumePolicy.decide(
                 hasInstallConfirmation = false,
+                installCommitPending = false,
                 downloadId = 42L,
                 pendingUrl = "https://updates.example/v1/download/v1.2.3"
             )
@@ -34,6 +50,7 @@ class InstallResumePolicyTest {
             InstallResumeAction.RESUME_PENDING_DOWNLOAD,
             InstallResumePolicy.decide(
                 hasInstallConfirmation = false,
+                installCommitPending = false,
                 downloadId = -1L,
                 pendingUrl = "https://updates.example/v1/download/v1.2.3"
             )
@@ -46,6 +63,7 @@ class InstallResumePolicyTest {
             InstallResumeAction.NONE,
             InstallResumePolicy.decide(
                 hasInstallConfirmation = false,
+                installCommitPending = false,
                 downloadId = -1L,
                 pendingUrl = null
             )
@@ -58,6 +76,7 @@ class InstallResumePolicyTest {
             InstallResumeAction.NONE,
             InstallResumePolicy.decide(
                 hasInstallConfirmation = false,
+                installCommitPending = false,
                 downloadId = 0L,
                 pendingUrl = "   "
             )
