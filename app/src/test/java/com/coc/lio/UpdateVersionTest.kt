@@ -31,6 +31,49 @@ class UpdateVersionTest {
         assertFalse(UpdateVersion.isNewer("1.0.0", "2.0.0-beta1"))
     }
 
+
+    @Test
+    fun fullApkUrlMustMatchTheExactHttpsReleaseRoute() {
+        val host = "coc-lio-updates.coc-lio-huyhoahaikba.workers.dev"
+        val valid = "https://$host/v1/download/v1.2.3"
+        assertTrue(UpdateVersion.isValidFullApkDownloadUrl(valid, host, "1.2.3", "v1.2.3"))
+
+        listOf(
+            "http://$host/v1/download/v1.2.3",
+            "https://$host.evil.test/v1/download/v1.2.3",
+            "https://user@$host/v1/download/v1.2.3",
+            "https://$host:443/v1/download/v1.2.3",
+            "$valid?redirect=1",
+            "$valid#fragment",
+            "$valid/extra",
+            "https://$host/v1/download/v1.2.4"
+        ).forEach { url ->
+            assertFalse("Must reject $url", UpdateVersion.isValidFullApkDownloadUrl(url, host, "1.2.3", "v1.2.3"))
+        }
+    }
+
+    @Test
+    fun deltaUrlMustMatchTheExactTagAndSingleBaseVersionQuery() {
+        val host = "coc-lio-updates.coc-lio-huyhoahaikba.workers.dev"
+        val valid = "https://$host/v1/delta-download/v1.2.3?from=1.2.2"
+        assertTrue(UpdateVersion.isValidDeltaDownloadUrl(valid, host, "v1.2.3", "1.2.2"))
+
+        listOf(
+            "http://$host/v1/delta-download/v1.2.3?from=1.2.2",
+            "https://user@$host/v1/delta-download/v1.2.3?from=1.2.2",
+            "https://$host:443/v1/delta-download/v1.2.3?from=1.2.2",
+            "https://$host/v1/delta-download/v1.2.3?from=1.2.1",
+            "$valid&other=1",
+            "$valid#fragment",
+            "$valid/extra",
+            "https://$host/v1/delta-download/v1.2.4?from=1.2.2"
+        ).forEach { url ->
+            assertFalse("Must reject $url", UpdateVersion.isValidDeltaDownloadUrl(url, host, "v1.2.3", "1.2.2"))
+        }
+        assertFalse(UpdateVersion.isValidDeltaDownloadUrl(valid, host, "../1.2.3", "1.2.2"))
+        assertFalse(UpdateVersion.isValidDeltaDownloadUrl(valid, host, "v1.2.3", "1.2.2-beta"))
+    }
+
     @Test
     fun releaseTagMustResolveToTheExactPublishedVersion() {
         assertTrue(UpdateVersion.tagMatchesVersion("v1.2.3", "1.2.3"))
