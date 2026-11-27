@@ -540,7 +540,7 @@ async function logout(request, env, session) {
 }
 
 function isValidAppUpdateVersion(value) {
-  if (typeof value !== "string" || !/^\d+(?:\.\d+){1,3}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){1,3}$/.test(value)) return false;
   return value.split(".").every(part => Number.isSafeInteger(Number(part)));
 }
 
