@@ -2,11 +2,12 @@ name: Validate LIO differential APK updates
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/updater-version-validation-step-2]
     paths:
       - "cloudflare/update-worker.js"
       - "cloudflare/update-worker.test.mjs"
       - "tools/create_lio_delta.py"
+      - "tools/test_lio_delta.py"
       - ".github/workflows/delta-update-checks.yml"
   push:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - "cloudflare/update-worker.js"
       - "cloudflare/update-worker.test.mjs"
       - "tools/create_lio_delta.py"
+      - "tools/test_lio_delta.py"
       - ".github/workflows/delta-update-checks.yml"
 
 permissions:
@@ -45,6 +47,9 @@ jobs:
 
       - name: Test updater release metadata validation
         run: node --test cloudflare/update-worker.test.mjs
+
+      - name: Test Android-compatible literal record size
+        run: python3 tools/test_lio_delta.py
 
       - name: Verify patch generator syntax and binary reconstruction
         shell: bash
