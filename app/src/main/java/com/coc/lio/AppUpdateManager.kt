@@ -951,9 +951,20 @@ object AppUpdateManager {
                 context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
             }.getOrNull() ?: -1L
             if (apkSize > 0L) params.setSize(apkSize)
-            if (AndroidUpdaterApiPolicy.supportsRequireUserAction(Build.VERSION.SDK_INT)) {
+            val canRequestNoUserAction =
+                AndroidUpdaterApiPolicy.supportsRequireUserAction(Build.VERSION.SDK_INT) &&
+                    AndroidUpdaterApiPolicy.canRequestNoUserAction(
+                        osSdkInt = Build.VERSION.SDK_INT,
+                        appTargetSdk = context.applicationInfo.targetSdkVersion,
+                        isUpdatingSelf = true,
+                        hasRequestInstallPackagesPermission = canInstallPackages(context),
+                        hasUpdatePackagesWithoutUserActionPermission =
+                            context.checkSelfPermission(android.Manifest.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                    )
+            if (canRequestNoUserAction) {
                 // Android may still return STATUS_PENDING_USER_ACTION. The callback below
-                // handles that path; this flag only requests the least disruptive eligible flow.
+                // always handles that outcome; this flag never bypasses system confirmation.
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             sessionId = installer.createSession(params)
