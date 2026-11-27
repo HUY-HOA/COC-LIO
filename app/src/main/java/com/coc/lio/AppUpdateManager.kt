@@ -962,9 +962,9 @@ object AppUpdateManager {
                             context.checkSelfPermission(android.Manifest.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION) ==
                                 android.content.pm.PackageManager.PERMISSION_GRANTED
                     )
-            if (canRequestNoUserAction) {
-                // Android may still return STATUS_PENDING_USER_ACTION. The callback below
-                // always handles that outcome; this flag never bypasses system confirmation.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canRequestNoUserAction) {
+                // Keep a direct SDK_INT guard so Android Lint can verify this API-level boundary.
+                // Android may still return STATUS_PENDING_USER_ACTION; the callback handles it.
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             sessionId = installer.createSession(params)
