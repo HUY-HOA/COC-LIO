@@ -40,6 +40,7 @@ object AppUpdateManager {
     private const val KEY_PENDING_VERSION = "pending_version"
     private const val KEY_PENDING_SHA256 = "pending_sha256"
     private const val KEY_PENDING_FALLBACK_URL = "pending_fallback_url"
+    private const val KEY_PENDING_TAG = "pending_tag"
     private const val KEY_PENDING_IS_DELTA = "pending_is_delta"
     private const val KEY_PENDING_PATCH_SHA256 = "pending_patch_sha256"
     private const val KEY_PENDING_BASE_VERSION = "pending_base_version"
@@ -79,6 +80,12 @@ object AppUpdateManager {
                 prefs.getString(KEY_PENDING_VERSION, "").orEmpty(),
                 "Đang khôi phục tiến trình tải bản cập nhật…"
             )
+        } else if (!prefs.getString(KEY_PENDING_URL, null).isNullOrBlank()) {
+            if (canInstallPackages(activity)) {
+                resume(activity)
+            } else {
+                promptInstallPermission(activity)
+            }
         }
     }
 
@@ -322,9 +329,10 @@ object AppUpdateManager {
             val pendingVersion = prefs.getString(KEY_PENDING_VERSION, null)
             val pendingUrl = prefs.getString(KEY_PENDING_URL, null)
             val pendingSha = prefs.getString(KEY_PENDING_SHA256, null)
+            val pendingTag = prefs.getString(KEY_PENDING_TAG, null)
             val pendingFullUrl = prefs.getString(KEY_PENDING_FALLBACK_URL, null) ?: pendingUrl
-            val pendingMatchesRelease = pendingVersion == version && pendingFullUrl == downloadUrl &&
-                pendingSha == sha
+            val pendingMatchesRelease = pendingVersion == version && pendingTag == tag &&
+                pendingFullUrl == downloadUrl && pendingSha == sha
             val existingDownloadId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
             if (existingDownloadId > 0L && pendingMatchesRelease) {
                 handler.post {
@@ -353,7 +361,7 @@ object AppUpdateManager {
                     if (canInstallPackages(context)) resume(activity)
                     else promptInstallPermission(activity)
                 } else {
-                    requestUpdate(activity, version, downloadUrl, sha, deltaUpdate)
+                    requestUpdate(activity, version, tag, downloadUrl, sha, deltaUpdate)
                 }
                 if (!startup) showUpdateMessage(activity, "Đã xác nhận bản $version được OWNER công bố. Đang chuẩn bị cập nhật.")
             }
@@ -370,14 +378,24 @@ object AppUpdateManager {
     private fun isValidDownloadUrl(rawUrl: String, version: String, tag: String): Boolean {
         if (!UpdateVersion.tagMatchesVersion(tag, version)) return false
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
-        return uri.scheme == "https" &&
+        return uri.scheme.equals("https", ignoreCase = true) &&
             uri.host.equals(DOWNLOAD_HOST, ignoreCase = true) &&
             uri.userInfo == null &&
             uri.port == -1 &&
-            uri.query == null &&
-            uri.fragment == null &&
-            uri.pathSegments == listOf("v1", "download", tag)
+            uri.encodedQuery == null &&
+            uri.encodedFragment == null &&
+            uri.encodedPath == "/v1/download/" + tag
     }
+
+    private fun isValidDeltaDownloadUrl(rawUrl: String, tag: String, baseVersion: String): Boolean =
+        UpdateVersion.isValid(baseVersion) &&
+            UpdateVersion.tagMatchesVersion(tag, versionFromTag(tag)) &&
+            UpdateVersion.isValid(versionFromTag(tag)) &&
+            UpdateVersion.isValid(baseVersion) &&
+            UpdateVersion.isValidDeltaDownloadUrl(rawUrl, DOWNLOAD_HOST, tag, baseVersion)
+
+    private fun versionFromTag(tag: String): String =
+        if (tag.startsWith("v", ignoreCase = true)) tag.substring(1) else tag
 
     private fun showUpdateMessage(activity: Activity, message: String) {
         handler.post {
@@ -497,16 +515,27 @@ object AppUpdateManager {
             val currentPublishedVersion = manifest?.optString("versionName")?.trim().orEmpty()
             val currentPublishedUrl = manifest?.optString("downloadUrl")?.trim().orEmpty()
             val pendingFullUrl = prefs.getString(KEY_PENDING_FALLBACK_URL, null) ?: pendingUrl
+            val pendingTag = prefs.getString(KEY_PENDING_TAG, null).orEmpty()
+            val pendingIsDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
+            val pendingBaseVersion = prefs.getString(KEY_PENDING_BASE_VERSION, null).orEmpty()
             val currentPublishedSha = manifest?.optString("sha256")?.trim().orEmpty()
             val currentTag = manifest?.optString("tag")?.trim().orEmpty()
+            val transferUrlIsValid = if (pendingIsDelta) {
+                isValidDeltaDownloadUrl(pendingUrl.orEmpty(), pendingTag, pendingBaseVersion)
+            } else {
+                pendingUrl == pendingFullUrl &&
+                    isValidDownloadUrl(pendingUrl.orEmpty(), pendingVersion, pendingTag)
+            }
             val isStillPublished = manifest != null &&
                 UpdateVersion.isValid(pendingVersion) &&
                 published.optString("requiredVersion") == pendingVersion &&
                 currentPublishedVersion == pendingVersion &&
                 manifest.optString("applicationId") == context.packageName &&
+                currentTag == pendingTag &&
                 UpdateVersion.tagMatchesVersion(currentTag, pendingVersion) &&
                 isValidDownloadUrl(currentPublishedUrl, pendingVersion, currentTag) &&
                 currentPublishedUrl == pendingFullUrl &&
+                transferUrlIsValid &&
                 currentPublishedSha.matches(Regex("(?i)^[a-f0-9]{64}$")) &&
                 currentPublishedSha.equals(pendingSha, ignoreCase = true)
             if (!isStillPublished) {
@@ -514,6 +543,7 @@ object AppUpdateManager {
                     val stateStillMatches = prefs.getString(KEY_PENDING_VERSION, null) == pendingVersion &&
                         prefs.getString(KEY_PENDING_URL, null) == pendingUrl &&
                         (prefs.getString(KEY_PENDING_FALLBACK_URL, null) ?: pendingUrl) == pendingFullUrl &&
+                        prefs.getString(KEY_PENDING_TAG, null) == pendingTag &&
                         prefs.getString(KEY_PENDING_SHA256, null) == pendingSha
                     if (stateStillMatches) {
                         val oldId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
@@ -539,6 +569,7 @@ object AppUpdateManager {
     private fun requestUpdate(
         activity: Activity,
         version: String,
+        tag: String,
         fullUrl: String,
         sha: String?,
         delta: DeltaUpdate? = null
@@ -549,6 +580,7 @@ object AppUpdateManager {
             .putString(KEY_PENDING_URL, transferUrl)
             .putString(KEY_PENDING_FALLBACK_URL, fullUrl)
             .putString(KEY_PENDING_VERSION, version)
+            .putString(KEY_PENDING_TAG, tag)
             .putString(KEY_PENDING_SHA256, sha)
             .putBoolean(KEY_PENDING_IS_DELTA, delta != null)
         if (delta != null) {
@@ -594,6 +626,26 @@ object AppUpdateManager {
     private fun beginDownload(activity: Activity, version: String, url: String, sha: String?) {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(KEY_DOWNLOAD_ID, -1L) > 0L) return
+        val tag = prefs.getString(KEY_PENDING_TAG, null).orEmpty()
+        val isDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
+        val transferUrlIsValid = if (isDelta) {
+            isValidDeltaDownloadUrl(
+                url,
+                tag,
+                prefs.getString(KEY_PENDING_BASE_VERSION, null).orEmpty()
+            )
+        } else {
+            url == prefs.getString(KEY_PENDING_FALLBACK_URL, null) &&
+                isValidDownloadUrl(url, version, tag)
+        }
+        if (!UpdateVersion.isValid(version) ||
+            !sha.orEmpty().matches(Regex("(?i)^[a-f0-9]{64}$")) ||
+            !transferUrlIsValid) {
+            clearPending(activity.applicationContext)
+            closeDownloadProgress()
+            showUpdateMessage(activity, "Đường tải APK không hợp lệ hoặc không còn khớp bản phát hành. Hãy kiểm tra cập nhật lại.")
+            return
+        }
         try {
             val isDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
             val request = DownloadManager.Request(Uri.parse(url))
@@ -614,7 +666,7 @@ object AppUpdateManager {
             pollDownload(activity, id)
         } catch (_: Exception) {
             closeDownloadProgress()
-            Toast.makeText(activity, "Không thể bắt đầu tải bản cập nhật.", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity.applicationContext, "Không thể bắt đầu tải bản cập nhật.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -685,6 +737,7 @@ object AppUpdateManager {
                                 .getBoolean(KEY_PENDING_IS_DELTA, false)) {
                             fallbackToFullDownload(activity, id, downloadFailureMessage(reason))
                         } else {
+                            manager.remove(id)
                             clearPending(context)
                             handler.post {
                                 Toast.makeText(context, downloadFailureMessage(reason), Toast.LENGTH_LONG).show()
@@ -958,11 +1011,10 @@ object AppUpdateManager {
         val context = activity.applicationContext
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val version = prefs.getString(KEY_PENDING_VERSION, null).orEmpty()
+        val tag = prefs.getString(KEY_PENDING_TAG, null).orEmpty()
         val fullUrl = prefs.getString(KEY_PENDING_FALLBACK_URL, null).orEmpty()
         val targetSha = prefs.getString(KEY_PENDING_SHA256, null).orEmpty()
-        val uri = runCatching { Uri.parse(fullUrl) }.getOrNull()
-        val safeFullUrl = uri != null && uri.scheme == "https" && uri.host == DOWNLOAD_HOST &&
-            uri.path?.startsWith("/v1/download/") == true
+        val safeFullUrl = isValidDownloadUrl(fullUrl, version, tag)
         activeDownloads.remove(id)
         runCatching {
             (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
@@ -974,6 +1026,22 @@ object AppUpdateManager {
             showUpdateMessage(activity, "Bản cập nhật rút gọn lỗi và không thể xác định APK đầy đủ an toàn. Hãy kiểm tra cập nhật lại.")
             return
         }
+
+        // Persist the exact, validated release before switching transfer mode. If the UI
+        // activity disappears, onActivityResumed() will re-validate the release and resume it.
+        prefs.edit()
+            .putString(KEY_PENDING_URL, fullUrl)
+            .putString(KEY_PENDING_FALLBACK_URL, fullUrl)
+            .putString(KEY_PENDING_VERSION, version)
+            .putString(KEY_PENDING_TAG, tag)
+            .putString(KEY_PENDING_SHA256, targetSha)
+            .putBoolean(KEY_PENDING_IS_DELTA, false)
+            .remove(KEY_PENDING_PATCH_SHA256)
+            .remove(KEY_PENDING_BASE_VERSION)
+            .remove(KEY_PENDING_BASE_SHA256)
+            .remove(KEY_PENDING_TARGET_SIZE)
+            .apply()
+
         handler.post {
             val visible = foregroundActivity?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
                 ?: activity.takeUnless { it.isFinishing || it.isDestroyed }
@@ -983,15 +1051,11 @@ object AppUpdateManager {
                     "Bản vá không áp dụng được ($reason). Đang chuyển sang tải APK đầy đủ.",
                     Toast.LENGTH_LONG
                 ).show()
-                requestUpdate(visible, version, fullUrl, targetSha, null)
-            } else {
-                prefs.edit()
-                    .putString(KEY_PENDING_URL, fullUrl)
-                    .putString(KEY_PENDING_FALLBACK_URL, fullUrl)
-                    .putString(KEY_PENDING_VERSION, version)
-                    .putString(KEY_PENDING_SHA256, targetSha)
-                    .putBoolean(KEY_PENDING_IS_DELTA, false)
-                    .apply()
+                requestUpdate(visible, version, tag, fullUrl, targetSha, null)
+            } else if (canInstallPackages(context)) {
+                // DownloadManager can continue without an attached Activity; the progress UI
+                // will be restored the next time COC-LIO enters the foreground.
+                beginDownload(activity, version, fullUrl, targetSha)
             }
         }
     }
@@ -1037,6 +1101,7 @@ object AppUpdateManager {
             .remove(KEY_DOWNLOAD_ID)
             .remove(KEY_PENDING_URL)
             .remove(KEY_PENDING_FALLBACK_URL)
+            .remove(KEY_PENDING_TAG)
             .remove(KEY_PENDING_IS_DELTA)
             .remove(KEY_PENDING_PATCH_SHA256)
             .remove(KEY_PENDING_BASE_VERSION)
