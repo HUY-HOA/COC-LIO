@@ -375,17 +375,8 @@ object AppUpdateManager {
     fun checkOnStartup(activity: Activity) = checkPublishedRelease(activity, startup = true)
 
 
-    private fun isValidDownloadUrl(rawUrl: String, version: String, tag: String): Boolean {
-        if (!UpdateVersion.tagMatchesVersion(tag, version)) return false
-        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals(DOWNLOAD_HOST, ignoreCase = true) &&
-            uri.userInfo == null &&
-            uri.port == -1 &&
-            uri.encodedQuery == null &&
-            uri.encodedFragment == null &&
-            uri.encodedPath == "/v1/download/" + tag
-    }
+    private fun isValidDownloadUrl(rawUrl: String, version: String, tag: String): Boolean =
+        UpdateVersion.isValidFullApkDownloadUrl(rawUrl, DOWNLOAD_HOST, version, tag)
 
     private fun isValidDeltaDownloadUrl(rawUrl: String, tag: String, baseVersion: String): Boolean =
         UpdateVersion.isValidDeltaDownloadUrl(rawUrl, DOWNLOAD_HOST, tag, baseVersion)
