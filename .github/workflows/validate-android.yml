@@ -9,6 +9,7 @@ on:
       - "app/src/main/res/**/*.xml"
       - "app/src/main/assets/coc_upgrade/*.json"
       - "app/src/test/**/*.kt"
+      - "tools/create_lio_delta.py"
       - "app/build.gradle.kts"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -25,6 +26,7 @@ on:
       - "app/src/main/res/**/*.xml"
       - "app/src/main/assets/coc_upgrade/*.json"
       - "app/src/test/**/*.kt"
+      - "tools/create_lio_delta.py"
       - "app/build.gradle.kts"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -87,5 +89,42 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Set up Python 3.12 for Delta interoperability fixture
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate a Python-produced LIO Delta fixture for Android tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture_dir="$RUNNER_TEMP/lio-delta"
+          mkdir -p "$fixture_dir"
+          python3 - "$fixture_dir" <<'PY'
+          import random
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          source = bytearray(random.Random(24017).randbytes(768 * 1024))
+          target = bytearray(source)
+          target[48_000:54_000] = b"android-delta-change-" * 300
+          del target[210_000:214_096]
+          target[600_000:600_000] = b"inserted-lio-delta-data-" * 240
+          (root / "base.apk").write_bytes(source)
+          (root / "target.apk").write_bytes(target)
+          PY
+          python3 tools/create_lio_delta.py \
+            --from-apk "$fixture_dir/base.apk" \
+            --to-apk "$fixture_dir/target.apk" \
+            --output "$fixture_dir/update.lio.gz"
+          test -s "$fixture_dir/base.apk"
+          test -s "$fixture_dir/target.apk"
+          test -s "$fixture_dir/update.lio.gz"
+
       - name: Validate source, tests and release resources
+        env:
+          LIO_DELTA_TEST_SOURCE: ${{ runner.temp }}/lio-delta/base.apk
+          LIO_DELTA_TEST_PATCH: ${{ runner.temp }}/lio-delta/update.lio.gz
+          LIO_DELTA_TEST_TARGET: ${{ runner.temp }}/lio-delta/target.apk
         run: gradle --no-daemon --build-cache --parallel --console=plain lintDebug testDebugUnitTest compileReleaseKotlin processReleaseResources
