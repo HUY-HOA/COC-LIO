@@ -85,7 +85,7 @@ object AppUpdateManager {
                 activity.packageManager.packageInstaller.getSessionInfo(trackedSessionId)
             }.getOrNull()
             val sessionIsCommitted = installCommitPending && sessionInfo != null &&
-                (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || sessionInfo.isSealed)
+                (!AndroidUpdaterApiPolicy.supportsSessionInfoSealed(Build.VERSION.SDK_INT) || sessionInfo.isSealed)
             if (!sessionIsCommitted) {
                 if (sessionInfo != null) {
                     runCatching { activity.packageManager.packageInstaller.abandonSession(trackedSessionId) }
@@ -666,7 +666,7 @@ object AppUpdateManager {
     }
 
     private fun maybeRequestNotificationPermission(activity: Activity) {
-        if (Build.VERSION.SDK_INT < 33 ||
+        if (!AndroidUpdaterApiPolicy.requiresRuntimeNotificationConsent(Build.VERSION.SDK_INT) ||
             activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         ) return
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -676,7 +676,7 @@ object AppUpdateManager {
             .setTitle("Cho phép thông báo cập nhật")
             .setMessage("Android đôi khi yêu cầu xác nhận cài đặt sau khi tải APK. Cho phép thông báo để có thể mở bước xác nhận nếu ứng dụng đang chạy nền. Bạn vẫn có thể tiếp tục tải nếu không bật.")
             .setPositiveButton("Cho phép") { _, _ ->
-                if (Build.VERSION.SDK_INT >= 33) {
+                if (AndroidUpdaterApiPolicy.supportsTypedParcelable(Build.VERSION.SDK_INT)) {
                     activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7822)
                 }
             }
@@ -951,7 +951,7 @@ object AppUpdateManager {
                 context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
             }.getOrNull() ?: -1L
             if (apkSize > 0L) params.setSize(apkSize)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (AndroidUpdaterApiPolicy.supportsRequireUserAction(Build.VERSION.SDK_INT)) {
                 // Android may still return STATUS_PENDING_USER_ACTION. The callback below
                 // handles that path; this flag only requests the least disruptive eligible flow.
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -985,7 +985,7 @@ object AppUpdateManager {
                     action = context.packageName + ".UPDATE_INSTALL_STATUS"
                 }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                    (if (AndroidUpdaterApiPolicy.supportsMutablePendingIntent(Build.VERSION.SDK_INT)) PendingIntent.FLAG_MUTABLE else 0)
                 val callback = PendingIntent.getBroadcast(context, sessionId, callbackIntent, flags)
                 prefs.edit()
                     .putBoolean(KEY_PENDING_INSTALL_COMMIT, true)
@@ -1220,7 +1220,7 @@ object AppUpdateManager {
     }
 
     private fun canInstallPackages(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+        !AndroidUpdaterApiPolicy.requiresInstallSourceConsent(Build.VERSION.SDK_INT) || context.packageManager.canRequestPackageInstalls()
 
     private fun hasPendingInstallerSession(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
