@@ -34,6 +34,7 @@ Nhà chính: công trình, bẫy, quân đội, máy công thành, anh hùng, th
 Builder Base: công trình, bẫy, quân đội và anh hùng.
 
 Dữ liệu phụ: trang trí, chướng ngại, bộ phận nhà, trang phục, cảnh quan và thông tin tăng tốc được đếm riêng.
+- Các icon đối tượng có cấp hợp lệ hiển thị huy hiệu số cấp nhỏ ở góc dưới bên phải. Huy hiệu được dựng trực tiếp từ trường `lvl` trong JSON, áp dụng thống nhất cho các nhóm công trình, bẫy, quân đội, anh hùng, thần chú, thú cưng, trang bị và Builder Base; không dùng Clash of Clans API và không chỉnh sửa JSON gốc.
 
 Trường timer được tính theo timestamp của bản xuất cộng số giây còn lại. Khi timer về 0, app chỉ báo hết giờ; cần nhập JSON mới để xác nhận nâng cấp đã hoàn thành.
 
