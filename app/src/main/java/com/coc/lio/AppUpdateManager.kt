@@ -310,12 +310,12 @@ object AppUpdateManager {
             val manifest = policy.optJSONObject("announcedManifest")
             val version = manifest?.optString("versionName")?.trim().orEmpty()
             val downloadUrl = manifest?.optString("downloadUrl")?.trim().orEmpty()
-            val uri = runCatching { Uri.parse(downloadUrl) }.getOrNull()
+            val tag = manifest?.optString("tag")?.trim().orEmpty()
             val sha = manifest?.optString("sha256")?.trim()?.takeIf { it.matches(Regex("(?i)^[a-f0-9]{64}$")) }
-            if (manifest == null || version.isBlank() || policy.optString("requiredVersion") != version ||
+            if (manifest == null || !UpdateVersion.isValid(version) ||
+                policy.optString("requiredVersion") != version ||
                 manifest.optString("applicationId") != context.packageName || sha == null ||
-                uri == null || uri.scheme != "https" || uri.host != DOWNLOAD_HOST ||
-                uri.path?.startsWith("/v1/download/") != true) {
+                !isValidDownloadUrl(downloadUrl, version, tag)) {
                 if (!startup) showUpdateMessage(activity, "Chưa có bản cập nhật hợp lệ được OWNER công bố.")
                 return@Thread
             }
@@ -371,6 +371,19 @@ object AppUpdateManager {
     /** One silent check when the app starts; only an OWNER-published release can pass. */
     fun checkOnStartup(activity: Activity) = checkPublishedRelease(activity, startup = true)
 
+
+    private fun isValidDownloadUrl(rawUrl: String, version: String, tag: String): Boolean {
+        if (!UpdateVersion.tagMatchesVersion(tag, version)) return false
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
+        return uri.scheme == "https" &&
+            uri.host.equals(DOWNLOAD_HOST, ignoreCase = true) &&
+            uri.userInfo == null &&
+            uri.port == -1 &&
+            uri.query == null &&
+            uri.fragment == null &&
+            uri.pathSegments == listOf("v1", "download", tag)
+    }
+
     private fun showUpdateMessage(activity: Activity, message: String) {
         handler.post {
             if (!activity.isFinishing && !activity.isDestroyed) {
@@ -409,11 +422,14 @@ object AppUpdateManager {
                     throw IOException("Manifest không thuộc ứng dụng này.")
                 }
                 val version = manifest.optString("versionName").trim()
-                val downloadUri = Uri.parse(manifest.optString("downloadUrl"))
-                if (version.isBlank() || downloadUri.scheme != "https" ||
-                    downloadUri.host != DOWNLOAD_HOST || downloadUri.path?.startsWith("/v1/download/") != true
+                val tag = manifest.optString("tag").trim()
+                val downloadUrl = manifest.optString("downloadUrl").trim()
+                val sha = manifest.optString("sha256").trim()
+                if (!UpdateVersion.isValid(version) ||
+                    !isValidDownloadUrl(downloadUrl, version, tag) ||
+                    !sha.matches(Regex("(?i)^[a-f0-9]{64}$"))
                 ) {
-                    throw IOException("Thông tin bản phát hành mới nhất không hợp lệ.")
+                    throw IOException("Thông tin phiên bản, tag, đường tải hoặc SHA-256 không hợp lệ.")
                 }
 
                 val apiBase = BuildConfig.COC_API_BASE_URL.trim().trimEnd('/')
@@ -487,11 +503,16 @@ object AppUpdateManager {
             val currentPublishedUrl = manifest?.optString("downloadUrl")?.trim().orEmpty()
             val pendingFullUrl = prefs.getString(KEY_PENDING_FALLBACK_URL, null) ?: pendingUrl
             val currentPublishedSha = manifest?.optString("sha256")?.trim().orEmpty()
+            val currentTag = manifest?.optString("tag")?.trim().orEmpty()
             val isStillPublished = manifest != null &&
+                UpdateVersion.isValid(pendingVersion) &&
                 published.optString("requiredVersion") == pendingVersion &&
                 currentPublishedVersion == pendingVersion &&
                 manifest.optString("applicationId") == context.packageName &&
+                UpdateVersion.tagMatchesVersion(currentTag, pendingVersion) &&
+                isValidDownloadUrl(currentPublishedUrl, pendingVersion, currentTag) &&
                 currentPublishedUrl == pendingFullUrl &&
+                currentPublishedSha.matches(Regex("(?i)^[a-f0-9]{64}$")) &&
                 currentPublishedSha.equals(pendingSha, ignoreCase = true)
             if (!isStillPublished) {
                 synchronized(this) {
@@ -869,7 +890,7 @@ object AppUpdateManager {
         return try {
             val baseVersion = currentVersion(context)
             val tag = manifest.optString("tag").trim()
-            if (tag.isBlank() || !tag.matches(Regex("^[A-Za-z0-9._-]{1,100}$"))) return null
+            if (!UpdateVersion.tagMatchesVersion(tag, targetVersion)) return null
             val installedApk = File(context.applicationInfo.sourceDir)
             if (!installedApk.isFile || installedApk.length() <= 0L) return null
             val installedSha = FileInputStream(installedApk).use { sha256(it) }
@@ -1107,17 +1128,8 @@ object AppUpdateManager {
     private fun currentVersion(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
 
-    private fun isNewerVersion(current: String, latest: String): Boolean {
-        fun parts(value: String): List<Long> =
-            Regex("\\d+").findAll(value).mapNotNull { it.value.toLongOrNull() }.toList()
-        val left = parts(current); val right = parts(latest)
-        if (right.isEmpty()) return false
-        for (i in 0 until maxOf(left.size, right.size)) {
-            val a = left.getOrElse(i) { 0L }; val b = right.getOrElse(i) { 0L }
-            if (a != b) return b > a
-        }
-        return false
-    }
+    private fun isNewerVersion(current: String, latest: String): Boolean =
+        UpdateVersion.isNewer(current, latest)
 
     private fun sha256(input: InputStream): String {
         val digest = MessageDigest.getInstance("SHA-256")
