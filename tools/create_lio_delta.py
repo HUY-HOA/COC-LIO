@@ -104,6 +104,8 @@ def build_patch(old_path: Path, new_path: Path, output_path: Path) -> tuple[int,
                         nonlocal pending_data, operations
                         if not pending_data:
                             return
+                        if len(pending_data) > MAX_DATA_RECORD_BYTES:
+                            raise RuntimeError("literal delta record exceeds the Android decoder limit")
                         patch.write(bytes((DATA,)) + struct.pack(">I", len(pending_data)))
                         patch.write(pending_data)
                         operations += 1
