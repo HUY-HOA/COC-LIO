@@ -48,7 +48,7 @@ function versionOf(tag) {
 
 function validVersion(value) {
   const version = String(value || "");
-  if (!/^\d+(?:\.\d+){1,3}$/.test(version)) return false;
+  if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){1,3}$/.test(version)) return false;
   return version.split(".").every(part => Number.isSafeInteger(Number(part)));
 }
 
@@ -90,6 +90,7 @@ async function getRelease(tag, env) {
   const release = await response.json();
   const releaseTag = String(release.tag_name || tag || "");
   if (!releaseTag) throw new Error("release_tag_missing");
+  if (!validVersion(versionOf(releaseTag))) throw new Error("release_version_invalid");
   await verifyReleasePackage(releaseTag, env);
   const apk = (release.assets || []).find(item =>
     typeof item.name === "string" &&
