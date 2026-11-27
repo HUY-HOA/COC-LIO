@@ -1,5 +1,8 @@
 package com.coc.lio
 
+import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
+
 /**
  * Centralized Android API gates used by the updater.
  *
@@ -7,6 +10,10 @@ package com.coc.lio
  * execute APIs introduced in newer platform releases.
  */
 internal object AndroidUpdaterApiPolicy {
+    /** Runtime SDK gate understood by Android Lint. */
+    @ChecksSdkIntAtLeast(parameter = 0)
+    fun isRuntimeAtLeast(apiLevel: Int): Boolean = Build.VERSION.SDK_INT >= apiLevel
+
     fun supportsSessionInfoSealed(sdkInt: Int): Boolean = sdkInt >= 26
     fun requiresInstallSourceConsent(sdkInt: Int): Boolean = sdkInt >= 26
     fun supportsNotificationChannels(sdkInt: Int): Boolean = sdkInt >= 26
