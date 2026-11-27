@@ -31,4 +31,18 @@ internal object AndroidUpdaterApiPolicy {
         osSdkInt == 37 -> 35
         else -> null
     }
+
+    fun canRequestNoUserAction(
+        osSdkInt: Int,
+        appTargetSdk: Int,
+        isUpdatingSelf: Boolean,
+        hasRequestInstallPackagesPermission: Boolean,
+        hasUpdatePackagesWithoutUserActionPermission: Boolean
+    ): Boolean {
+        val minimumTarget = minimumTargetForNoUserAction(osSdkInt) ?: return false
+        return appTargetSdk >= minimumTarget &&
+            isUpdatingSelf &&
+            hasRequestInstallPackagesPermission &&
+            hasUpdatePackagesWithoutUserActionPermission
+    }
 }
