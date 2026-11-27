@@ -6,6 +6,7 @@ package com.coc.lio
  */
 internal enum class InstallResumeAction {
     SHOW_INSTALL_CONFIRMATION,
+    WAIT_FOR_INSTALLER,
     POLL_DOWNLOAD,
     RESUME_PENDING_DOWNLOAD,
     NONE
@@ -14,10 +15,12 @@ internal enum class InstallResumeAction {
 internal object InstallResumePolicy {
     fun decide(
         hasInstallConfirmation: Boolean,
+        installCommitPending: Boolean,
         downloadId: Long,
         pendingUrl: String?
     ): InstallResumeAction = when {
         hasInstallConfirmation -> InstallResumeAction.SHOW_INSTALL_CONFIRMATION
+        installCommitPending -> InstallResumeAction.WAIT_FOR_INSTALLER
         downloadId > 0L -> InstallResumeAction.POLL_DOWNLOAD
         !pendingUrl.isNullOrBlank() -> InstallResumeAction.RESUME_PENDING_DOWNLOAD
         else -> InstallResumeAction.NONE
