@@ -23,13 +23,8 @@ import java.lang.ref.WeakReference
 import org.json.JSONObject
 import java.io.InputStream
 import java.io.IOException
-import java.io.BufferedInputStream
-import java.io.DataInputStream
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.RandomAccessFile
-import java.util.zip.GZIPInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -1002,83 +997,7 @@ object AppUpdateManager {
         patchInput: InputStream,
         outputApk: File,
         expectedTargetSize: Long
-    ) {
-        if (!baseApk.isFile || !baseApk.canRead() ||
-            expectedTargetSize <= 0L || expectedTargetSize > 512L * 1024L * 1024L) {
-            throw IOException("Nguồn APK hoặc kích thước bản dựng không hợp lệ.")
-        }
-        outputApk.delete()
-        DataInputStream(BufferedInputStream(GZIPInputStream(BufferedInputStream(patchInput)))).use { input ->
-            val magic = ByteArray(9)
-            input.readFully(magic)
-            if (!magic.contentEquals("LIODELTA1".toByteArray(Charsets.US_ASCII))) {
-                throw IOException("Định dạng bản vá không được hỗ trợ.")
-            }
-            val declaredSize = input.readLong()
-            if (declaredSize != expectedTargetSize) {
-                throw IOException("Kích thước APK đích không khớp manifest.")
-            }
-            RandomAccessFile(baseApk, "r").use { source ->
-                FileOutputStream(outputApk).use { output ->
-                    val buffer = ByteArray(32 * 1024)
-                    var written = 0L
-                    var operations = 0
-                    while (true) {
-                        val type = input.read()
-                        if (type < 0) throw IOException("Bản vá bị thiếu dấu kết thúc.")
-                        if (type == 255) break
-                        operations++
-                        if (operations > 2_000_000) throw IOException("Bản vá có quá nhiều thao tác.")
-                        when (type) {
-                            0 -> {
-                                val offset = input.readLong()
-                                val length = input.readInt()
-                                if (offset < 0L || length <= 0 ||
-                                    offset > source.length() - length.toLong() ||
-                                    written > expectedTargetSize - length.toLong()) {
-                                    throw IOException("Tham chiếu nguồn trong bản vá không hợp lệ.")
-                                }
-                                source.seek(offset)
-                                var remaining = length
-                                while (remaining > 0) {
-                                    val count = source.read(buffer, 0, minOf(buffer.size, remaining))
-                                    if (count <= 0) throw IOException("Không đọc đủ dữ liệu APK nguồn.")
-                                    output.write(buffer, 0, count)
-                                    remaining -= count
-                                }
-                                written += length.toLong()
-                            }
-                            1 -> {
-                                val length = input.readInt()
-                                if (length <= 0 || length > 256 * 1024 ||
-                                    written > expectedTargetSize - length.toLong()) {
-                                    throw IOException("Khối dữ liệu trong bản vá không hợp lệ.")
-                                }
-                                var remaining = length
-                                while (remaining > 0) {
-                                    val count = minOf(buffer.size, remaining)
-                                    input.readFully(buffer, 0, count)
-                                    output.write(buffer, 0, count)
-                                    remaining -= count
-                                }
-                                written += length.toLong()
-                            }
-                            else -> throw IOException("Bản vá chứa thao tác không xác định.")
-                        }
-                    }
-                    if (written != expectedTargetSize) {
-                        throw IOException("APK dựng lại không đủ kích thước.")
-                    }
-                    if (input.read() != -1) throw IOException("Bản vá có dữ liệu thừa.")
-                    output.fd.sync()
-                }
-            }
-        }
-        if (!outputApk.isFile || outputApk.length() != expectedTargetSize) {
-            outputApk.delete()
-            throw IOException("Không xác minh được kích thước APK sau khi dựng.")
-        }
-    }
+    ) = LioDeltaApplier.apply(baseApk, patchInput, outputApk, expectedTargetSize)
 
     private fun downloadPausedMessage(reason: Int): String = when (reason) {
         DownloadManager.PAUSED_WAITING_TO_RETRY -> "Kết nối tải xuống bị gián đoạn. Android đang thử tải lại."
