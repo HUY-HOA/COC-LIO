@@ -640,17 +640,17 @@ object AppUpdateManager {
             return
         }
         try {
-            val isDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
+            val downloadingDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
             val request = DownloadManager.Request(Uri.parse(url))
                 .setTitle("COC-LIO ${version}")
-                .setDescription(if (isDelta) "Đang tải bản cập nhật rút gọn…" else "Đang tải bản cập nhật chính thức…")
-                .setMimeType(if (isDelta) "application/gzip" else APK_MIME)
+                .setDescription(if (downloadingDelta) "Đang tải bản cập nhật rút gọn…" else "Đang tải bản cập nhật chính thức…")
+                .setMimeType(if (downloadingDelta) "application/gzip" else APK_MIME)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS,
-                    "COC-LIO-${version}-${System.currentTimeMillis()}.${if (isDelta) "lio.gz" else "apk"}")
-            val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                .setDestinationInExternalFilesDir(activity.applicationContext, Environment.DIRECTORY_DOWNLOADS,
+                    "COC-LIO-${version}-${System.currentTimeMillis()}.${if (downloadingDelta) "lio.gz" else "apk"}")
+            val manager = activity.applicationContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val id = manager.enqueue(request)
             // Keep the URL while downloading so a missing DownloadManager row can be recovered on resume.
             prefs.edit().putLong(KEY_DOWNLOAD_ID, id).putString(KEY_PENDING_URL, url)
