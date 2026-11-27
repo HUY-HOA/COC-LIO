@@ -5235,12 +5235,18 @@ private fun CategoryImage(item: VillageItem, size: Int) {
     if (imageRequest == null) {
         Spacer(Modifier.size(size.dp))
     } else {
-        AsyncImage(
-            model = imageRequest,
-            contentDescription = item.name,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(size.dp)
-        )
+        Box(modifier = Modifier.size(size.dp)) {
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = item.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+            CocLevelBadge(
+                level = item.level,
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
     }
 }
 
