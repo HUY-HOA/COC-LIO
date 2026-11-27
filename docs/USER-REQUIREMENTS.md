@@ -62,6 +62,9 @@
 - Giữ khả năng nhập JSON qua màn hình hoặc cửa sổ nổi; cửa sổ nổi kéo được, thu nhỏ thành nút nổi và đổi kích thước.
 - Nút Mở game mở Clash of Clans cùng cửa sổ nhập JSON nổi; phải xử lý trường hợp game chưa cài đặt.
 - Phân biệt dữ liệu Nhà chính và Builder Base; giữ ID chưa nhận dạng thay vì âm thầm bỏ dữ liệu hoặc tự bịa tên/ảnh.
+- Tất cả icon đối tượng game có cấp độ hợp lệ từ JSON phải có huy hiệu số cấp nhỏ phủ ở góc dưới bên phải; áp dụng thống nhất cho công trình, bẫy, quân lính, máy công thành, anh hùng, thần chú, thú cưng, hộ vệ, trang bị, Squad, trợ thủ và các nhóm tương ứng ở Builder Base.
+- Huy hiệu được COC-LIO dựng bằng giao diện từ trường cấp `lvl`; không tải ảnh huy hiệu riêng cho từng cấp, không gọi Clash of Clans API và không sửa JSON gốc. Nếu JSON không có cấp hợp lệ thì không hiển thị huy hiệu; không tự suy đoán cấp.
+- Huy hiệu không được che đáng kể artwork, không đổi màu/chỉnh sửa ảnh game gốc và phải co giãn phù hợp với kích thước icon.
 - Tên, cấp độ, Supercharge, Squad, Heroic Spell, trang bị, quân đội, anh hùng, thần chú, thú cưng, trợ thủ, máy công thành và dữ liệu phụ phải dựa vào JSON/catalogue đã kiểm chứng.
 - Supercharge là nhánh tiến trình riêng, không cộng lẫn vào tổng nâng cấp thông thường.
 - Không tuyên bố JSON có số dư tài nguyên, trạng thái online/offline trực tiếp hoặc dữ liệu mà game export không cung cấp.
