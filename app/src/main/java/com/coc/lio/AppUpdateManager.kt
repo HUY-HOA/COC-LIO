@@ -919,9 +919,14 @@ object AppUpdateManager {
                 !delta.optString("targetSha256").equals(targetSha256, ignoreCase = true) ||
                 !patchSha.matches(Regex("(?i)^[a-f0-9]{64}$")) ||
                 targetSize <= 0L || targetSize > 512L * 1024L * 1024L ||
-                patchSize <= 0L || patchSize >= targetSize * 9L / 10L ||
-                patchUri == null || patchUri.scheme != "https" || patchUri.host != DOWNLOAD_HOST ||
-                patchUri.path?.startsWith("/v1/delta-download/") != true) {
+                patchSize <= 0L || patchSize >= targetSize ||
+                patchSize * 10L >= targetSize * 9L ||
+                patchUri == null || patchUri.scheme != "https" ||
+                patchUri.host != DOWNLOAD_HOST || patchUri.userInfo != null ||
+                patchUri.port != -1 || patchUri.fragment != null ||
+                patchUri.pathSegments != listOf("v1", "delta-download", tag) ||
+                patchUri.queryParameterNames != setOf("from") ||
+                patchUri.getQueryParameter("from") != baseVersion) {
                 return null
             }
             DeltaUpdate(patchUrl, patchSha, baseVersion, baseSha, targetSize)
