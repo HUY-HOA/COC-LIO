@@ -5232,21 +5232,20 @@ private fun CategoryImage(item: VillageItem, size: Int) {
                 .build()
         }
     }
-    if (imageRequest == null) {
-        Spacer(Modifier.size(size.dp))
-    } else {
-        Box(modifier = Modifier.size(size.dp)) {
+    Box(modifier = Modifier.size(size.dp)) {
+        imageRequest?.let { request ->
             AsyncImage(
-                model = imageRequest,
+                model = request,
                 contentDescription = item.name,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
-            CocLevelBadge(
-                level = item.level,
-                modifier = Modifier.align(Alignment.BottomEnd)
-            )
         }
+        // The JSON level is independent from artwork loading or asset availability.
+        CocLevelBadge(
+            level = item.level,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
