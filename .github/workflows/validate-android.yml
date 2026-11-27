@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/updater-version-validation-step-2
     paths:
       - "app/src/main/**/*.kt"
       - "app/src/main/res/**/*.xml"
