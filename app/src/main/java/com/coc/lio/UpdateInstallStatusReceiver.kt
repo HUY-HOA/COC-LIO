@@ -19,7 +19,7 @@ class UpdateInstallStatusReceiver : BroadcastReceiver() {
         )
         val statusMessage = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         val confirmation = if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            if (AndroidUpdaterApiPolicy.supportsTypedParcelable(Build.VERSION.SDK_INT)) {
+            if (AndroidUpdaterApiPolicy.isRuntimeAtLeast(33)) {
                 intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
             } else {
                 @Suppress("DEPRECATION")
@@ -89,7 +89,7 @@ class UpdateInstallStatusReceiver : BroadcastReceiver() {
         target: Intent?
     ) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (AndroidUpdaterApiPolicy.supportsNotificationChannels(Build.VERSION.SDK_INT)) {
+        if (AndroidUpdaterApiPolicy.isRuntimeAtLeast(Build.VERSION_CODES.O)) {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
@@ -108,7 +108,7 @@ class UpdateInstallStatusReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
-        val builder = if (AndroidUpdaterApiPolicy.supportsNotificationChannels(Build.VERSION.SDK_INT)) {
+        val builder = if (AndroidUpdaterApiPolicy.isRuntimeAtLeast(Build.VERSION_CODES.O)) {
             Notification.Builder(context, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
