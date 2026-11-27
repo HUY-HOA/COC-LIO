@@ -47,7 +47,9 @@ function versionOf(tag) {
 }
 
 function validVersion(value) {
-  return /^\d+(?:\.\d+){1,3}$/.test(String(value || ""));
+  const version = String(value || "");
+  if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){1,3}$/.test(version)) return false;
+  return version.split(".").every(part => Number.isSafeInteger(Number(part)));
 }
 
 function shaOf(asset) {
@@ -88,6 +90,7 @@ async function getRelease(tag, env) {
   const release = await response.json();
   const releaseTag = String(release.tag_name || tag || "");
   if (!releaseTag) throw new Error("release_tag_missing");
+  if (!validVersion(versionOf(releaseTag))) throw new Error("release_version_invalid");
   await verifyReleasePackage(releaseTag, env);
   const apk = (release.assets || []).find(item =>
     typeof item.name === "string" &&
@@ -112,7 +115,8 @@ async function readUpdatePolicy(latestVersion) {
     const current = parts(latestVersion);
     const required = parts(requiredVersion);
     let comparison = -1;
-    if (current.length >= 2 && required.length >= 2 &&
+    if (validVersion(latestVersion) && validVersion(requiredVersion) &&
+        current.length >= 2 && required.length >= 2 &&
         current.every(Number.isSafeInteger) && required.every(Number.isSafeInteger)) {
       comparison = 0;
       for (let index = 0; index < Math.max(current.length, required.length); index++) {
@@ -229,11 +233,15 @@ export default {
         const { release, apk } = await getRelease(null, env);
         const tag = String(release.tag_name || "");
         if (!tag) return json({ error: "release_tag_missing" }, 502, "no-store", head);
+        const versionName = versionOf(tag);
+        if (!validVersion(versionName)) {
+          return json({ error: "release_version_invalid" }, 502, "no-store", head);
+        }
         return json({
           appId: APP.appId,
           appName: APP.appName,
           applicationId: APP.applicationId,
-          versionName: versionOf(tag),
+          versionName,
           tag,
           downloadUrl: url.origin + "/v1/download/" + encodeURIComponent(tag),
           sha256: shaOf(apk),

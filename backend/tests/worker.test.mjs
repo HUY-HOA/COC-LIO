@@ -169,6 +169,81 @@ test("OWNER can publish an update and enqueue customer notifications", async () 
   assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO notifications")));
 });
 
+
+test("OWNER cannot publish a prerelease or non-numeric application version", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "owner-1",
+    email: "owner@example.com",
+    display_name: "Owner",
+    preferred_name: "Owner",
+    role: "OWNER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/app-update-policy", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        announcement: true,
+        version: "2.0.0-beta1",
+        manifest: {
+          applicationId: "com.coc.lio",
+          versionName: "2.0.0-beta1",
+          tag: "v2.0.0-beta1",
+          downloadUrl: "https://coc-lio-updates.coc-lio-huyhoahaikba.workers.dev/v1/download/v2.0.0-beta1",
+          sha256: "a".repeat(64)
+        }
+      })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "update_version_invalid");
+  assert.equal(db.calls.some(call => call.sql.includes("INSERT INTO app_update_policy")), false);
+});
+
+test("OWNER cannot publish a numeric version with a mismatched release tag or URL", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "owner-1",
+    email: "owner@example.com",
+    display_name: "Owner",
+    preferred_name: "Owner",
+    role: "OWNER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/app-update-policy", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        announcement: true,
+        version: "2.0.0",
+        manifest: {
+          applicationId: "com.coc.lio",
+          versionName: "2.0.0",
+          tag: "v2.0.1",
+          downloadUrl: "https://coc-lio-updates.coc-lio-huyhoahaikba.workers.dev/v1/download/v2.0.0",
+          sha256: "a".repeat(64)
+        }
+      })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "update_manifest_invalid");
+  assert.equal(db.calls.some(call => call.sql.includes("INSERT INTO app_update_policy")), false);
+});
+
 test("notification inbox is scoped to the authenticated COC-LIO account", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({

@@ -686,6 +686,10 @@ private fun CocLioApp(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    // Keep the Login screen hidden while a saved server session is being restored.
+    var isRestoringSession by remember(context) {
+        mutableStateOf(!CocCloudSessionStore.accessToken(context).isNullOrBlank())
+    }
     var activeProfile by remember { mutableStateOf("local") }
     var googleAccountEmail by remember { mutableStateOf<String?>(null) }
     var interactiveGoogleSignIn by remember { mutableStateOf(false) }
@@ -721,6 +725,8 @@ private fun CocLioApp(
                 error.message,
                 "Không thể kết nối máy chủ xác thực để xác minh phiên đăng nhập."
             )
+        } finally {
+            isRestoringSession = false
         }
     }
     val isGoogleSignedIn = activeProfile != "local" &&
@@ -1324,7 +1330,7 @@ private fun CocLioApp(
         }
     ) { innerPadding ->
         if (!isGoogleSignedIn) {
-            if (isPreparingGoogleAccount && !googleSignInSubmitting) {
+            if (isRestoringSession || (isPreparingGoogleAccount && !googleSignInSubmitting)) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1332,11 +1338,25 @@ private fun CocLioApp(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        "ĐANG ĐỒNG BỘ HỒ SƠ TÀI KHOẢN...",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            if (isRestoringSession) {
+                                "ĐANG KHÔI PHỤC PHIÊN ĐĂNG NHẬP..."
+                            } else {
+                                "ĐANG ĐỒNG BỘ HỒ SƠ TÀI KHOẢN..."
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             } else {
                 GoogleLoginStartScreen(

@@ -14,7 +14,6 @@ class CocLioApplication : Application() {
                 if (activity !is MainActivity) return
                 AppUpdateManager.onActivityResumed(activity)
                 AppUpdateManager.checkOnStartup(activity)
-                AppUpdateManager.resume(activity)
                 if (!CocCloudSessionStore.accessToken(activity).isNullOrBlank()) {
                     CocNotificationSyncScheduler.schedule(activity)
                 }

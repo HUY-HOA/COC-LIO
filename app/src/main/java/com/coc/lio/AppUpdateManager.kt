@@ -23,13 +23,8 @@ import java.lang.ref.WeakReference
 import org.json.JSONObject
 import java.io.InputStream
 import java.io.IOException
-import java.io.BufferedInputStream
-import java.io.DataInputStream
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.RandomAccessFile
-import java.util.zip.GZIPInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -45,6 +40,7 @@ object AppUpdateManager {
     private const val KEY_PENDING_VERSION = "pending_version"
     private const val KEY_PENDING_SHA256 = "pending_sha256"
     private const val KEY_PENDING_FALLBACK_URL = "pending_fallback_url"
+    private const val KEY_PENDING_TAG = "pending_tag"
     private const val KEY_PENDING_IS_DELTA = "pending_is_delta"
     private const val KEY_PENDING_PATCH_SHA256 = "pending_patch_sha256"
     private const val KEY_PENDING_BASE_VERSION = "pending_base_version"
@@ -52,9 +48,13 @@ object AppUpdateManager {
     private const val KEY_PENDING_TARGET_SIZE = "pending_target_size"
     private const val KEY_NOTIFICATION_PERMISSION_PROMPTED = "notification_permission_prompted"
     private const val KEY_PENDING_INSTALL_CONFIRMATION = "pending_install_confirmation_uri"
+    private const val KEY_PENDING_INSTALL_COMMIT = "pending_install_commit"
+    private const val KEY_PENDING_INSTALL_SESSION_ID = "pending_install_session_id"
     private const val APK_MIME = "application/vnd.android.package-archive"
     private val handler = Handler(Looper.getMainLooper())
     private val activeDownloads = ConcurrentHashMap.newKeySet<Long>()
+    private val activeInstallSessions = ConcurrentHashMap.newKeySet<Int>()
+    private val activeInstallDownloads = ConcurrentHashMap.newKeySet<Long>()
     @Volatile private var lastManualCheckAtMs = 0L
     @Volatile private var lastStartupCheckAtMs = 0L
 
@@ -66,24 +66,88 @@ object AppUpdateManager {
     private var progressStats: TextView? = null
     private var progressBar: ProgressBar? = null
     private var installConfirmationDialog: AlertDialog? = null
+    private var installConfirmationDialogActivity: WeakReference<Activity>? = null
+    private var installPermissionDialog: AlertDialog? = null
+    private var installPermissionDialogActivity: WeakReference<Activity>? = null
 
     /** Tracks the visible screen so download and installer state can be shown in-app. */
     fun onActivityResumed(activity: Activity) {
         foregroundActivity = WeakReference(activity)
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val confirmation = pendingInstallConfirmation ?: prefs.getString(KEY_PENDING_INSTALL_CONFIRMATION, null)
+        val storedConfirmation = prefs.getString(KEY_PENDING_INSTALL_CONFIRMATION, null)
+        val confirmation = pendingInstallConfirmation ?: storedConfirmation
             ?.let { stored -> runCatching { Intent.parseUri(stored, Intent.URI_INTENT_SCHEME) }.getOrNull() }
-        if (confirmation != null) {
-            pendingInstallConfirmation = confirmation
-            showInstallConfirmation(activity, confirmation)
-            return
+
+        var installCommitPending = prefs.getBoolean(KEY_PENDING_INSTALL_COMMIT, false)
+        val trackedSessionId = prefs.getInt(KEY_PENDING_INSTALL_SESSION_ID, -1)
+        if (trackedSessionId > 0 && trackedSessionId !in activeInstallSessions) {
+            val sessionInfo = runCatching {
+                activity.packageManager.packageInstaller.getSessionInfo(trackedSessionId)
+            }.getOrNull()
+            val sessionIsCommitted = installCommitPending && sessionInfo != null &&
+                (!AndroidUpdaterApiPolicy.isRuntimeAtLeast(Build.VERSION_CODES.O) || sessionInfo.isSealed)
+            if (!sessionIsCommitted) {
+                if (sessionInfo != null) {
+                    runCatching { activity.packageManager.packageInstaller.abandonSession(trackedSessionId) }
+                }
+                prefs.edit()
+                    .remove(KEY_PENDING_INSTALL_COMMIT)
+                    .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                    .apply()
+                installCommitPending = false
+            }
+        } else if (installCommitPending && trackedSessionId <= 0 && activeInstallSessions.isEmpty()) {
+            prefs.edit().remove(KEY_PENDING_INSTALL_COMMIT).apply()
+            installCommitPending = false
         }
-        if (prefs.getLong(KEY_DOWNLOAD_ID, -1L) > 0L) {
-            showDownloadProgress(
-                activity,
-                prefs.getString(KEY_PENDING_VERSION, "").orEmpty(),
-                "Đang khôi phục tiến trình tải bản cập nhật…"
-            )
+        installCommitPending = installCommitPending ||
+            activeInstallDownloads.isNotEmpty() ||
+            activeInstallSessions.isNotEmpty()
+
+        val hasConfirmation = confirmation != null || !storedConfirmation.isNullOrBlank()
+        val downloadId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
+        val pendingUrl = prefs.getString(KEY_PENDING_URL, null)
+        when (InstallResumePolicy.decide(
+            hasConfirmation,
+            installCommitPending,
+            downloadId,
+            pendingUrl
+        )) {
+            InstallResumeAction.SHOW_INSTALL_CONFIRMATION -> {
+                if (confirmation != null) {
+                    pendingInstallConfirmation = confirmation
+                    showInstallConfirmation(activity, confirmation)
+                } else {
+                    prefs.edit().remove(KEY_PENDING_INSTALL_CONFIRMATION).apply()
+                    showUpdateMessage(activity, "Không khôi phục được màn hình xác nhận. Hãy mở thông báo cập nhật Android hoặc kiểm tra lại.")
+                }
+            }
+            InstallResumeAction.WAIT_FOR_INSTALLER -> {
+                showUpdateMessage(activity, "Android đang xử lý cài đặt COC-LIO. Hãy xác nhận trong thông báo hệ thống nếu được yêu cầu.")
+            }
+            InstallResumeAction.POLL_DOWNLOAD -> {
+                showDownloadProgress(
+                    activity,
+                    prefs.getString(KEY_PENDING_VERSION, "").orEmpty(),
+                    "Đang khôi phục tiến trình tải bản cập nhật…"
+                )
+                // Revalidate the exact currently published release before reattaching.
+                // resume() checks version, tag, SHA-256 and both transfer URLs before it polls
+                // the persisted DownloadManager item or starts another transfer.
+                if (canInstallPackages(activity)) {
+                    resume(activity)
+                } else {
+                    promptInstallPermission(activity)
+                }
+            }
+            InstallResumeAction.RESUME_PENDING_DOWNLOAD -> {
+                if (canInstallPackages(activity)) {
+                    resume(activity)
+                } else {
+                    promptInstallPermission(activity)
+                }
+            }
+            InstallResumeAction.NONE -> Unit
         }
     }
 
@@ -92,6 +156,12 @@ object AppUpdateManager {
         handler.post {
             if (progressDialogActivity?.get() === activity) {
                 progressDialog?.dismiss()
+            }
+            if (installConfirmationDialogActivity?.get() === activity) {
+                installConfirmationDialog?.dismiss()
+            }
+            if (installPermissionDialogActivity?.get() === activity) {
+                installPermissionDialog?.dismiss()
             }
         }
     }
@@ -105,25 +175,41 @@ object AppUpdateManager {
     ) {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                if (confirmation != null) {
-                    val safeIntent = Intent(confirmation)
+                val safeIntent = confirmation?.let { Intent(it) }
+                val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_PENDING_INSTALL_COMMIT, true)
+                if (safeIntent != null) {
                     pendingInstallConfirmation = safeIntent
-                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putString(KEY_PENDING_INSTALL_CONFIRMATION, safeIntent.toUri(Intent.URI_INTENT_SCHEME))
-                        .apply()
+                    editor.putString(
+                        KEY_PENDING_INSTALL_CONFIRMATION,
+                        safeIntent.toUri(Intent.URI_INTENT_SCHEME)
+                    )
+                }
+                // This callback contains the only durable copy of Android's confirmation
+                // action. Persist it synchronously before the receiver can be terminated.
+                if (!editor.commit()) {
+                    android.util.Log.e("COC-LIO-UPDATER", "Could not persist PackageInstaller confirmation state.")
+                }
+                if (safeIntent != null) {
                     foregroundActivity?.get()?.let { showInstallConfirmation(it, safeIntent) }
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 pendingInstallConfirmation = null
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .remove(KEY_PENDING_INSTALL_CONFIRMATION).apply()
+                    .remove(KEY_PENDING_INSTALL_CONFIRMATION)
+                    .remove(KEY_PENDING_INSTALL_COMMIT)
+                    .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                    .apply()
                 closeDownloadProgress()
             }
             else -> {
                 pendingInstallConfirmation = null
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .remove(KEY_PENDING_INSTALL_CONFIRMATION).apply()
+                    .remove(KEY_PENDING_INSTALL_CONFIRMATION)
+                    .remove(KEY_PENDING_INSTALL_COMMIT)
+                    .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                    .apply()
                 closeDownloadProgress()
                 val detail = statusMessage.take(140)
                 val message = if (detail.isBlank()) {
@@ -174,8 +260,12 @@ object AppUpdateManager {
                 .setNegativeButton("Để sau", null)
                 .create()
             installConfirmationDialog = dialog
+            installConfirmationDialogActivity = WeakReference(activity)
             dialog.setOnDismissListener {
-                if (installConfirmationDialog === dialog) installConfirmationDialog = null
+                if (installConfirmationDialog === dialog) {
+                    installConfirmationDialog = null
+                    installConfirmationDialogActivity = null
+                }
             }
             dialog.show()
         }
@@ -276,6 +366,7 @@ object AppUpdateManager {
     /** Checks only the exact release snapshot last published by OWNER. */
     private fun checkPublishedRelease(activity: Activity, startup: Boolean) {
         val context = activity.applicationContext
+        if (hasPendingInstallerSession(context)) return
         val now = System.currentTimeMillis()
         synchronized(this) {
             if (startup) {
@@ -310,12 +401,12 @@ object AppUpdateManager {
             val manifest = policy.optJSONObject("announcedManifest")
             val version = manifest?.optString("versionName")?.trim().orEmpty()
             val downloadUrl = manifest?.optString("downloadUrl")?.trim().orEmpty()
-            val uri = runCatching { Uri.parse(downloadUrl) }.getOrNull()
+            val tag = manifest?.optString("tag")?.trim().orEmpty()
             val sha = manifest?.optString("sha256")?.trim()?.takeIf { it.matches(Regex("(?i)^[a-f0-9]{64}$")) }
-            if (manifest == null || version.isBlank() || policy.optString("requiredVersion") != version ||
+            if (manifest == null || !UpdateVersion.isValid(version) ||
+                policy.optString("requiredVersion") != version ||
                 manifest.optString("applicationId") != context.packageName || sha == null ||
-                uri == null || uri.scheme != "https" || uri.host != DOWNLOAD_HOST ||
-                uri.path?.startsWith("/v1/download/") != true) {
+                !isValidDownloadUrl(downloadUrl, version, tag)) {
                 if (!startup) showUpdateMessage(activity, "Chưa có bản cập nhật hợp lệ được OWNER công bố.")
                 return@Thread
             }
@@ -327,9 +418,10 @@ object AppUpdateManager {
             val pendingVersion = prefs.getString(KEY_PENDING_VERSION, null)
             val pendingUrl = prefs.getString(KEY_PENDING_URL, null)
             val pendingSha = prefs.getString(KEY_PENDING_SHA256, null)
+            val pendingTag = prefs.getString(KEY_PENDING_TAG, null)
             val pendingFullUrl = prefs.getString(KEY_PENDING_FALLBACK_URL, null) ?: pendingUrl
-            val pendingMatchesRelease = pendingVersion == version && pendingFullUrl == downloadUrl &&
-                pendingSha == sha
+            val pendingMatchesRelease = pendingVersion == version && pendingTag == tag &&
+                pendingFullUrl == downloadUrl && pendingSha == sha
             val existingDownloadId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
             if (existingDownloadId > 0L && pendingMatchesRelease) {
                 handler.post {
@@ -358,7 +450,7 @@ object AppUpdateManager {
                     if (canInstallPackages(context)) resume(activity)
                     else promptInstallPermission(activity)
                 } else {
-                    requestUpdate(activity, version, downloadUrl, sha, deltaUpdate)
+                    requestUpdate(activity, version, tag, downloadUrl, sha, deltaUpdate)
                 }
                 if (!startup) showUpdateMessage(activity, "Đã xác nhận bản $version được OWNER công bố. Đang chuẩn bị cập nhật.")
             }
@@ -370,6 +462,13 @@ object AppUpdateManager {
 
     /** One silent check when the app starts; only an OWNER-published release can pass. */
     fun checkOnStartup(activity: Activity) = checkPublishedRelease(activity, startup = true)
+
+
+    private fun isValidDownloadUrl(rawUrl: String, version: String, tag: String): Boolean =
+        UpdateVersion.isValidFullApkDownloadUrl(rawUrl, DOWNLOAD_HOST, version, tag)
+
+    private fun isValidDeltaDownloadUrl(rawUrl: String, tag: String, baseVersion: String): Boolean =
+        UpdateVersion.isValidDeltaDownloadUrl(rawUrl, DOWNLOAD_HOST, tag, baseVersion)
 
     private fun showUpdateMessage(activity: Activity, message: String) {
         handler.post {
@@ -409,11 +508,14 @@ object AppUpdateManager {
                     throw IOException("Manifest không thuộc ứng dụng này.")
                 }
                 val version = manifest.optString("versionName").trim()
-                val downloadUri = Uri.parse(manifest.optString("downloadUrl"))
-                if (version.isBlank() || downloadUri.scheme != "https" ||
-                    downloadUri.host != DOWNLOAD_HOST || downloadUri.path?.startsWith("/v1/download/") != true
+                val tag = manifest.optString("tag").trim()
+                val downloadUrl = manifest.optString("downloadUrl").trim()
+                val sha = manifest.optString("sha256").trim()
+                if (!UpdateVersion.isValid(version) ||
+                    !isValidDownloadUrl(downloadUrl, version, tag) ||
+                    !sha.matches(Regex("(?i)^[a-f0-9]{64}$"))
                 ) {
-                    throw IOException("Thông tin bản phát hành mới nhất không hợp lệ.")
+                    throw IOException("Thông tin phiên bản, tag, đường tải hoặc SHA-256 không hợp lệ.")
                 }
 
                 val apiBase = BuildConfig.COC_API_BASE_URL.trim().trimEnd('/')
@@ -463,6 +565,7 @@ object AppUpdateManager {
 
     fun resume(activity: Activity) {
         val context = activity.applicationContext
+        if (hasPendingInstallerSession(context)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val pendingUrl = prefs.getString(KEY_PENDING_URL, null) ?: return
         val pendingVersion = prefs.getString(KEY_PENDING_VERSION, null).orEmpty()
@@ -486,18 +589,35 @@ object AppUpdateManager {
             val currentPublishedVersion = manifest?.optString("versionName")?.trim().orEmpty()
             val currentPublishedUrl = manifest?.optString("downloadUrl")?.trim().orEmpty()
             val pendingFullUrl = prefs.getString(KEY_PENDING_FALLBACK_URL, null) ?: pendingUrl
+            val pendingTag = prefs.getString(KEY_PENDING_TAG, null).orEmpty()
+            val pendingIsDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
+            val pendingBaseVersion = prefs.getString(KEY_PENDING_BASE_VERSION, null).orEmpty()
             val currentPublishedSha = manifest?.optString("sha256")?.trim().orEmpty()
+            val currentTag = manifest?.optString("tag")?.trim().orEmpty()
+            val transferUrlIsValid = if (pendingIsDelta) {
+                isValidDeltaDownloadUrl(pendingUrl.orEmpty(), pendingTag, pendingBaseVersion)
+            } else {
+                pendingUrl == pendingFullUrl &&
+                    isValidDownloadUrl(pendingUrl.orEmpty(), pendingVersion, pendingTag)
+            }
             val isStillPublished = manifest != null &&
+                UpdateVersion.isValid(pendingVersion) &&
                 published.optString("requiredVersion") == pendingVersion &&
                 currentPublishedVersion == pendingVersion &&
                 manifest.optString("applicationId") == context.packageName &&
+                currentTag == pendingTag &&
+                UpdateVersion.tagMatchesVersion(currentTag, pendingVersion) &&
+                isValidDownloadUrl(currentPublishedUrl, pendingVersion, currentTag) &&
                 currentPublishedUrl == pendingFullUrl &&
+                transferUrlIsValid &&
+                currentPublishedSha.matches(Regex("(?i)^[a-f0-9]{64}$")) &&
                 currentPublishedSha.equals(pendingSha, ignoreCase = true)
             if (!isStillPublished) {
                 synchronized(this) {
                     val stateStillMatches = prefs.getString(KEY_PENDING_VERSION, null) == pendingVersion &&
                         prefs.getString(KEY_PENDING_URL, null) == pendingUrl &&
                         (prefs.getString(KEY_PENDING_FALLBACK_URL, null) ?: pendingUrl) == pendingFullUrl &&
+                        prefs.getString(KEY_PENDING_TAG, null) == pendingTag &&
                         prefs.getString(KEY_PENDING_SHA256, null) == pendingSha
                     if (stateStillMatches) {
                         val oldId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
@@ -523,6 +643,7 @@ object AppUpdateManager {
     private fun requestUpdate(
         activity: Activity,
         version: String,
+        tag: String,
         fullUrl: String,
         sha: String?,
         delta: DeltaUpdate? = null
@@ -533,6 +654,7 @@ object AppUpdateManager {
             .putString(KEY_PENDING_URL, transferUrl)
             .putString(KEY_PENDING_FALLBACK_URL, fullUrl)
             .putString(KEY_PENDING_VERSION, version)
+            .putString(KEY_PENDING_TAG, tag)
             .putString(KEY_PENDING_SHA256, sha)
             .putBoolean(KEY_PENDING_IS_DELTA, delta != null)
         if (delta != null) {
@@ -556,7 +678,7 @@ object AppUpdateManager {
     }
 
     private fun maybeRequestNotificationPermission(activity: Activity) {
-        if (Build.VERSION.SDK_INT < 33 ||
+        if (!AndroidUpdaterApiPolicy.isRuntimeAtLeast(33) ||
             activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         ) return
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -566,7 +688,7 @@ object AppUpdateManager {
             .setTitle("Cho phép thông báo cập nhật")
             .setMessage("Android đôi khi yêu cầu xác nhận cài đặt sau khi tải APK. Cho phép thông báo để có thể mở bước xác nhận nếu ứng dụng đang chạy nền. Bạn vẫn có thể tiếp tục tải nếu không bật.")
             .setPositiveButton("Cho phép") { _, _ ->
-                if (Build.VERSION.SDK_INT >= 33) {
+                if (AndroidUpdaterApiPolicy.isRuntimeAtLeast(33)) {
                     activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7822)
                 }
             }
@@ -578,18 +700,38 @@ object AppUpdateManager {
     private fun beginDownload(activity: Activity, version: String, url: String, sha: String?) {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(KEY_DOWNLOAD_ID, -1L) > 0L) return
+        val tag = prefs.getString(KEY_PENDING_TAG, null).orEmpty()
+        val isDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
+        val transferUrlIsValid = if (isDelta) {
+            isValidDeltaDownloadUrl(
+                url,
+                tag,
+                prefs.getString(KEY_PENDING_BASE_VERSION, null).orEmpty()
+            )
+        } else {
+            url == prefs.getString(KEY_PENDING_FALLBACK_URL, null) &&
+                isValidDownloadUrl(url, version, tag)
+        }
+        if (!UpdateVersion.isValid(version) ||
+            !sha.orEmpty().matches(Regex("(?i)^[a-f0-9]{64}$")) ||
+            !transferUrlIsValid) {
+            clearPending(activity.applicationContext)
+            closeDownloadProgress()
+            showUpdateMessage(activity, "Đường tải APK không hợp lệ hoặc không còn khớp bản phát hành. Hãy kiểm tra cập nhật lại.")
+            return
+        }
         try {
-            val isDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
+            val downloadingDelta = prefs.getBoolean(KEY_PENDING_IS_DELTA, false)
             val request = DownloadManager.Request(Uri.parse(url))
                 .setTitle("COC-LIO ${version}")
-                .setDescription(if (isDelta) "Đang tải bản cập nhật rút gọn…" else "Đang tải bản cập nhật chính thức…")
-                .setMimeType(if (isDelta) "application/gzip" else APK_MIME)
+                .setDescription(if (downloadingDelta) "Đang tải bản cập nhật rút gọn…" else "Đang tải bản cập nhật chính thức…")
+                .setMimeType(if (downloadingDelta) "application/gzip" else APK_MIME)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS,
-                    "COC-LIO-${version}-${System.currentTimeMillis()}.${if (isDelta) "lio.gz" else "apk"}")
-            val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                .setDestinationInExternalFilesDir(activity.applicationContext, Environment.DIRECTORY_DOWNLOADS,
+                    "COC-LIO-${version}-${System.currentTimeMillis()}.${if (downloadingDelta) "lio.gz" else "apk"}")
+            val manager = activity.applicationContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val id = manager.enqueue(request)
             // Keep the URL while downloading so a missing DownloadManager row can be recovered on resume.
             prefs.edit().putLong(KEY_DOWNLOAD_ID, id).putString(KEY_PENDING_URL, url)
@@ -598,7 +740,7 @@ object AppUpdateManager {
             pollDownload(activity, id)
         } catch (_: Exception) {
             closeDownloadProgress()
-            Toast.makeText(activity, "Không thể bắt đầu tải bản cập nhật.", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity.applicationContext, "Không thể bắt đầu tải bản cập nhật.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -669,6 +811,7 @@ object AppUpdateManager {
                                 .getBoolean(KEY_PENDING_IS_DELTA, false)) {
                             fallbackToFullDownload(activity, id, downloadFailureMessage(reason))
                         } else {
+                            manager.remove(id)
                             clearPending(context)
                             handler.post {
                                 Toast.makeText(context, downloadFailureMessage(reason), Toast.LENGTH_LONG).show()
@@ -709,6 +852,15 @@ object AppUpdateManager {
     }
 
     private fun installDownloaded(activity: Activity, id: Long) {
+        if (!activeInstallDownloads.add(id)) return
+        try {
+            performInstallDownloaded(activity, id)
+        } finally {
+            activeInstallDownloads.remove(id)
+        }
+    }
+
+    private fun performInstallDownloaded(activity: Activity, id: Long) {
         val uiActivity = foregroundActivity?.get()
         val context = activity.applicationContext
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -728,14 +880,14 @@ object AppUpdateManager {
             return
         }
         if (!canInstallPackages(context)) {
+            // Keep the completed DownloadManager item and pending metadata. When the
+            // user returns from Android settings, onActivityResumed() reattaches to it
+            // and installDownloaded() is retried without downloading the APK again.
             closeDownloadProgress()
-            if (uiActivity != null && !uiActivity.isFinishing && !uiActivity.isDestroyed) handler.post {
-                AlertDialog.Builder(uiActivity).setTitle("Cần cho phép cài đặt")
-                    .setMessage("Android cần cho phép COC-LIO cài bản cập nhật tải từ máy chủ chính thức. Chỉ cần bật quyền này một lần.")
-                    .setPositiveButton("Mở cài đặt") { _, _ ->
-                        runCatching { uiActivity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + uiActivity.packageName))) }
-                    }.setNegativeButton("Để sau", null).show()
+            val visible = uiActivity?.takeUnless { it.isFinishing || it.isDestroyed }
+                ?: foregroundActivity?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+            if (visible != null) {
+                handler.post { promptInstallPermission(visible) }
             }
             return
         }
@@ -807,17 +959,48 @@ object AppUpdateManager {
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             params.setAppPackageName(context.packageName)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val apkSize = reconstructedApk?.length() ?: runCatching {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+            }.getOrNull() ?: -1L
+            if (apkSize > 0L) params.setSize(apkSize)
+            val canRequestNoUserAction =
+                AndroidUpdaterApiPolicy.isRuntimeAtLeast(Build.VERSION_CODES.S) &&
+                    AndroidUpdaterApiPolicy.canRequestNoUserAction(
+                        osSdkInt = Build.VERSION.SDK_INT,
+                        appTargetSdk = context.applicationInfo.targetSdkVersion,
+                        isUpdatingSelf = true,
+                        hasRequestInstallPackagesPermission = canInstallPackages(context),
+                        hasUpdatePackagesWithoutUserActionPermission =
+                            context.checkSelfPermission(android.Manifest.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                    )
+            if (AndroidUpdaterApiPolicy.isRuntimeAtLeast(Build.VERSION_CODES.S) && canRequestNoUserAction) {
+                // Keep a direct SDK_INT guard so Android Lint can verify this API-level boundary.
+                // Android may still return STATUS_PENDING_USER_ACTION; the callback handles it.
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             sessionId = installer.createSession(params)
+            activeInstallSessions.add(sessionId)
+            prefs.edit()
+                .putInt(KEY_PENDING_INSTALL_SESSION_ID, sessionId)
+                .remove(KEY_PENDING_INSTALL_COMMIT)
+                .apply()
             installer.openSession(sessionId).use { session ->
                 val input = reconstructedApk?.let { FileInputStream(it) }
                     ?: context.contentResolver.openInputStream(uri)
                     ?: throw IOException("Không thể đọc tệp APK đã tải.")
-                input.use {
-                    session.openWrite("base.apk", 0, -1).use { output ->
-                        it.copyTo(output, 64 * 1024)
+                input.use { source ->
+                    session.openWrite("base.apk", 0, apkSize).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var copiedBytes = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            output.write(buffer, 0, count)
+                            copiedBytes += count
+                            updateDownloadProgress("Đang chuyển APK cho Android…", copiedBytes, apkSize)
+                        }
                         session.fsync(output)
                     }
                 }
@@ -825,15 +1008,30 @@ object AppUpdateManager {
                     action = context.packageName + ".UPDATE_INSTALL_STATUS"
                 }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                    (if (AndroidUpdaterApiPolicy.isRuntimeAtLeast(Build.VERSION_CODES.S)) PendingIntent.FLAG_MUTABLE else 0)
                 val callback = PendingIntent.getBroadcast(context, sessionId, callbackIntent, flags)
+                val installStateSaved = prefs.edit()
+                    .putBoolean(KEY_PENDING_INSTALL_COMMIT, true)
+                    .putInt(KEY_PENDING_INSTALL_SESSION_ID, sessionId)
+                    .commit()
+                if (!installStateSaved) {
+                    throw IOException("Không lưu được trạng thái phiên cài đặt Android.")
+                }
+                // The durable marker must reach disk before commit(), otherwise process
+                // death in this narrow window could make a sealed session look orphaned.
                 session.commit(callback.intentSender)
             }
+            activeInstallSessions.remove(sessionId)
             manager.remove(id)
             clearPending(context)
             reconstructedApk?.delete()
             updateDownloadProgress("Đã chuyển APK đầy đủ cho Android. Chờ xác nhận cài đặt nếu được yêu cầu…", 0L, -1L)
         } catch (error: Exception) {
+            if (sessionId >= 0) activeInstallSessions.remove(sessionId)
+            prefs.edit()
+                .remove(KEY_PENDING_INSTALL_COMMIT)
+                .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                .apply()
             if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
             reconstructedApk?.delete()
             if (isDelta) {
@@ -869,7 +1067,7 @@ object AppUpdateManager {
         return try {
             val baseVersion = currentVersion(context)
             val tag = manifest.optString("tag").trim()
-            if (tag.isBlank() || !tag.matches(Regex("^[A-Za-z0-9._-]{1,100}$"))) return null
+            if (!UpdateVersion.tagMatchesVersion(tag, targetVersion)) return null
             val installedApk = File(context.applicationInfo.sourceDir)
             if (!installedApk.isFile || installedApk.length() <= 0L) return null
             val installedSha = FileInputStream(installedApk).use { sha256(it) }
@@ -903,9 +1101,14 @@ object AppUpdateManager {
                 !delta.optString("targetSha256").equals(targetSha256, ignoreCase = true) ||
                 !patchSha.matches(Regex("(?i)^[a-f0-9]{64}$")) ||
                 targetSize <= 0L || targetSize > 512L * 1024L * 1024L ||
-                patchSize <= 0L || patchSize >= targetSize * 9L / 10L ||
-                patchUri == null || patchUri.scheme != "https" || patchUri.host != DOWNLOAD_HOST ||
-                patchUri.path?.startsWith("/v1/delta-download/") != true) {
+                patchSize <= 0L || patchSize >= targetSize ||
+                patchSize * 10L >= targetSize * 9L ||
+                patchUri == null || patchUri.scheme != "https" ||
+                patchUri.host != DOWNLOAD_HOST || patchUri.userInfo != null ||
+                patchUri.port != -1 || patchUri.fragment != null ||
+                patchUri.pathSegments != listOf("v1", "delta-download", tag) ||
+                patchUri.queryParameterNames != setOf("from") ||
+                patchUri.getQueryParameter("from") != baseVersion) {
                 return null
             }
             DeltaUpdate(patchUrl, patchSha, baseVersion, baseSha, targetSize)
@@ -916,32 +1119,60 @@ object AppUpdateManager {
 
     private fun promptInstallPermission(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
-        AlertDialog.Builder(activity)
+        if (installPermissionDialog?.isShowing == true &&
+            installPermissionDialogActivity?.get() === activity) return
+
+        installPermissionDialog?.dismiss()
+        val dialog = AlertDialog.Builder(activity)
             .setTitle("Cho phép cài bản cập nhật")
-            .setMessage("Android cần bạn cho phép ứng dụng cài bản cập nhật tải từ máy chủ chính thức.")
+            .setMessage(
+                "Android cần bạn cho phép COC-LIO cài ứng dụng từ nguồn này. " +
+                    "Bản cập nhật sẽ được giữ lại; sau khi bật quyền và quay lại ứng dụng, " +
+                    "quá trình cài đặt sẽ tự tiếp tục."
+            )
             .setPositiveButton("Mở cài đặt") { _, _ ->
+                val permissionSettings = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.packageName)
+                )
                 runCatching {
-                    activity.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + activity.packageName)
-                        )
+                    activity.startActivity(permissionSettings)
+                }.onFailure {
+                    val appDetails = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + activity.packageName)
                     )
+                    runCatching { activity.startActivity(appDetails) }
+                        .onFailure {
+                            Toast.makeText(
+                                activity,
+                                "Không mở được cài đặt quyền cài ứng dụng. Hãy mở Cài đặt Android và cấp quyền cho COC-LIO.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                 }
             }
             .setNegativeButton("Để sau", null)
-            .show()
+            .create()
+        installPermissionDialog = dialog
+        installPermissionDialogActivity = WeakReference(activity)
+        dialog.setOnDismissListener {
+            if (installPermissionDialog === dialog) {
+                installPermissionDialog = null
+                installPermissionDialogActivity = null
+            }
+        }
+        dialog.show()
     }
 
     private fun fallbackToFullDownload(activity: Activity, id: Long, reason: String) {
         val context = activity.applicationContext
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val version = prefs.getString(KEY_PENDING_VERSION, null).orEmpty()
+        val tag = prefs.getString(KEY_PENDING_TAG, null).orEmpty()
         val fullUrl = prefs.getString(KEY_PENDING_FALLBACK_URL, null).orEmpty()
         val targetSha = prefs.getString(KEY_PENDING_SHA256, null).orEmpty()
-        val uri = runCatching { Uri.parse(fullUrl) }.getOrNull()
-        val safeFullUrl = uri != null && uri.scheme == "https" && uri.host == DOWNLOAD_HOST &&
-            uri.path?.startsWith("/v1/download/") == true
+        val safeFullUrl = isValidDownloadUrl(fullUrl, version, tag)
         activeDownloads.remove(id)
         runCatching {
             (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
@@ -953,6 +1184,22 @@ object AppUpdateManager {
             showUpdateMessage(activity, "Bản cập nhật rút gọn lỗi và không thể xác định APK đầy đủ an toàn. Hãy kiểm tra cập nhật lại.")
             return
         }
+
+        // Persist the exact, validated release before switching transfer mode. If the UI
+        // activity disappears, onActivityResumed() will re-validate the release and resume it.
+        prefs.edit()
+            .putString(KEY_PENDING_URL, fullUrl)
+            .putString(KEY_PENDING_FALLBACK_URL, fullUrl)
+            .putString(KEY_PENDING_VERSION, version)
+            .putString(KEY_PENDING_TAG, tag)
+            .putString(KEY_PENDING_SHA256, targetSha)
+            .putBoolean(KEY_PENDING_IS_DELTA, false)
+            .remove(KEY_PENDING_PATCH_SHA256)
+            .remove(KEY_PENDING_BASE_VERSION)
+            .remove(KEY_PENDING_BASE_SHA256)
+            .remove(KEY_PENDING_TARGET_SIZE)
+            .apply()
+
         handler.post {
             val visible = foregroundActivity?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
                 ?: activity.takeUnless { it.isFinishing || it.isDestroyed }
@@ -962,15 +1209,11 @@ object AppUpdateManager {
                     "Bản vá không áp dụng được ($reason). Đang chuyển sang tải APK đầy đủ.",
                     Toast.LENGTH_LONG
                 ).show()
-                requestUpdate(visible, version, fullUrl, targetSha, null)
-            } else {
-                prefs.edit()
-                    .putString(KEY_PENDING_URL, fullUrl)
-                    .putString(KEY_PENDING_FALLBACK_URL, fullUrl)
-                    .putString(KEY_PENDING_VERSION, version)
-                    .putString(KEY_PENDING_SHA256, targetSha)
-                    .putBoolean(KEY_PENDING_IS_DELTA, false)
-                    .apply()
+                requestUpdate(visible, version, tag, fullUrl, targetSha, null)
+            } else if (canInstallPackages(context)) {
+                // DownloadManager can continue without an attached Activity; the progress UI
+                // will be restored the next time COC-LIO enters the foreground.
+                beginDownload(activity, version, fullUrl, targetSha)
             }
         }
     }
@@ -981,83 +1224,7 @@ object AppUpdateManager {
         patchInput: InputStream,
         outputApk: File,
         expectedTargetSize: Long
-    ) {
-        if (!baseApk.isFile || !baseApk.canRead() ||
-            expectedTargetSize <= 0L || expectedTargetSize > 512L * 1024L * 1024L) {
-            throw IOException("Nguồn APK hoặc kích thước bản dựng không hợp lệ.")
-        }
-        outputApk.delete()
-        DataInputStream(BufferedInputStream(GZIPInputStream(BufferedInputStream(patchInput)))).use { input ->
-            val magic = ByteArray(9)
-            input.readFully(magic)
-            if (!magic.contentEquals("LIODELTA1".toByteArray(Charsets.US_ASCII))) {
-                throw IOException("Định dạng bản vá không được hỗ trợ.")
-            }
-            val declaredSize = input.readLong()
-            if (declaredSize != expectedTargetSize) {
-                throw IOException("Kích thước APK đích không khớp manifest.")
-            }
-            RandomAccessFile(baseApk, "r").use { source ->
-                FileOutputStream(outputApk).use { output ->
-                    val buffer = ByteArray(32 * 1024)
-                    var written = 0L
-                    var operations = 0
-                    while (true) {
-                        val type = input.read()
-                        if (type < 0) throw IOException("Bản vá bị thiếu dấu kết thúc.")
-                        if (type == 255) break
-                        operations++
-                        if (operations > 2_000_000) throw IOException("Bản vá có quá nhiều thao tác.")
-                        when (type) {
-                            0 -> {
-                                val offset = input.readLong()
-                                val length = input.readInt()
-                                if (offset < 0L || length <= 0 ||
-                                    offset > source.length() - length.toLong() ||
-                                    written > expectedTargetSize - length.toLong()) {
-                                    throw IOException("Tham chiếu nguồn trong bản vá không hợp lệ.")
-                                }
-                                source.seek(offset)
-                                var remaining = length
-                                while (remaining > 0) {
-                                    val count = source.read(buffer, 0, minOf(buffer.size, remaining))
-                                    if (count <= 0) throw IOException("Không đọc đủ dữ liệu APK nguồn.")
-                                    output.write(buffer, 0, count)
-                                    remaining -= count
-                                }
-                                written += length.toLong()
-                            }
-                            1 -> {
-                                val length = input.readInt()
-                                if (length <= 0 || length > 256 * 1024 ||
-                                    written > expectedTargetSize - length.toLong()) {
-                                    throw IOException("Khối dữ liệu trong bản vá không hợp lệ.")
-                                }
-                                var remaining = length
-                                while (remaining > 0) {
-                                    val count = minOf(buffer.size, remaining)
-                                    input.readFully(buffer, 0, count)
-                                    output.write(buffer, 0, count)
-                                    remaining -= count
-                                }
-                                written += length.toLong()
-                            }
-                            else -> throw IOException("Bản vá chứa thao tác không xác định.")
-                        }
-                    }
-                    if (written != expectedTargetSize) {
-                        throw IOException("APK dựng lại không đủ kích thước.")
-                    }
-                    if (input.read() != -1) throw IOException("Bản vá có dữ liệu thừa.")
-                    output.fd.sync()
-                }
-            }
-        }
-        if (!outputApk.isFile || outputApk.length() != expectedTargetSize) {
-            outputApk.delete()
-            throw IOException("Không xác minh được kích thước APK sau khi dựng.")
-        }
-    }
+    ) = LioDeltaApplier.apply(baseApk, patchInput, outputApk, expectedTargetSize)
 
     private fun downloadPausedMessage(reason: Int): String = when (reason) {
         DownloadManager.PAUSED_WAITING_TO_RETRY -> "Kết nối tải xuống bị gián đoạn. Android đang thử tải lại."
@@ -1081,7 +1248,16 @@ object AppUpdateManager {
     }
 
     private fun canInstallPackages(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+        !AndroidUpdaterApiPolicy.isRuntimeAtLeast(Build.VERSION_CODES.O) || context.packageManager.canRequestPackageInstalls()
+
+    private fun hasPendingInstallerSession(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return pendingInstallConfirmation != null ||
+            prefs.contains(KEY_PENDING_INSTALL_CONFIRMATION) ||
+            prefs.getBoolean(KEY_PENDING_INSTALL_COMMIT, false) ||
+            activeInstallDownloads.isNotEmpty() ||
+            activeInstallSessions.isNotEmpty()
+    }
 
     private fun clearDownloadId(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_DOWNLOAD_ID).apply()
@@ -1092,6 +1268,7 @@ object AppUpdateManager {
             .remove(KEY_DOWNLOAD_ID)
             .remove(KEY_PENDING_URL)
             .remove(KEY_PENDING_FALLBACK_URL)
+            .remove(KEY_PENDING_TAG)
             .remove(KEY_PENDING_IS_DELTA)
             .remove(KEY_PENDING_PATCH_SHA256)
             .remove(KEY_PENDING_BASE_VERSION)
@@ -1107,17 +1284,8 @@ object AppUpdateManager {
     private fun currentVersion(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
 
-    private fun isNewerVersion(current: String, latest: String): Boolean {
-        fun parts(value: String): List<Long> =
-            Regex("\\d+").findAll(value).mapNotNull { it.value.toLongOrNull() }.toList()
-        val left = parts(current); val right = parts(latest)
-        if (right.isEmpty()) return false
-        for (i in 0 until maxOf(left.size, right.size)) {
-            val a = left.getOrElse(i) { 0L }; val b = right.getOrElse(i) { 0L }
-            if (a != b) return b > a
-        }
-        return false
-    }
+    private fun isNewerVersion(current: String, latest: String): Boolean =
+        UpdateVersion.isNewer(current, latest)
 
     private fun sha256(input: InputStream): String {
         val digest = MessageDigest.getInstance("SHA-256")
