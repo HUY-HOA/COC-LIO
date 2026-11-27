@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - "cloudflare/update-worker.js"
+      - "cloudflare/update-worker.test.mjs"
       - "tools/create_lio_delta.py"
       - ".github/workflows/delta-update-checks.yml"
   push:
     branches: [main]
     paths:
       - "cloudflare/update-worker.js"
+      - "cloudflare/update-worker.test.mjs"
       - "tools/create_lio_delta.py"
       - ".github/workflows/delta-update-checks.yml"
 
@@ -40,6 +42,9 @@ jobs:
 
       - name: Check Cloudflare Worker JavaScript syntax
         run: cp cloudflare/update-worker.js "$RUNNER_TEMP/update-worker.mjs" && node --check "$RUNNER_TEMP/update-worker.mjs"
+
+      - name: Test updater release metadata validation
+        run: node --test cloudflare/update-worker.test.mjs
 
       - name: Verify patch generator syntax and binary reconstruction
         shell: bash
