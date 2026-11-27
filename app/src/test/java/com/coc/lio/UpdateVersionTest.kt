@@ -16,6 +16,7 @@ class UpdateVersionTest {
         assertFalse(UpdateVersion.isValid("1..2"))
         assertFalse(UpdateVersion.isValid("1.2.3-beta"))
         assertFalse(UpdateVersion.isValid("v1.2.3"))
+        assertFalse(UpdateVersion.isValid("01.2.3"))
         assertFalse(UpdateVersion.isValid("1.2.3.4.5"))
         assertFalse(UpdateVersion.isValid("1.9007199254740992.3"))
     }
