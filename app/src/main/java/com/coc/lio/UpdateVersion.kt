@@ -8,7 +8,7 @@ package com.coc.lio
  */
 internal object UpdateVersion {
     private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991L
-    private val VERSION_PATTERN = Regex("""^\d+(?:\.\d+){1,3}$""")
+    private val VERSION_PATTERN = Regex("""^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){1,3}$""")
     private val TAG_PATTERN = Regex("""^[A-Za-z0-9._-]{1,100}$""")
 
     private fun parts(value: String): List<Long>? {
