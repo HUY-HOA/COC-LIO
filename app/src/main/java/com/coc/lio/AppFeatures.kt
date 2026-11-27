@@ -1209,8 +1209,15 @@ private class UpgradeWidgetListFactory(
         val rowPadding = (4f * displayScale * context.resources.displayMetrics.density).roundToInt()
         views.setViewPadding(R.id.row_root, rowPadding, rowPadding, rowPadding, rowPadding)
         if (Build.VERSION.SDK_INT >= 31) {
-            views.setViewLayoutWidth(R.id.row_icon, 40f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
-            views.setViewLayoutHeight(R.id.row_icon, 40f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutWidth(R.id.row_icon_container, 40f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutHeight(R.id.row_icon_container, 40f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutWidth(
+                R.id.row_level_badge,
+                if ((entry.level ?: 0) >= 100) 26f * displayScale else if ((entry.level ?: 0) >= 10) 22f * displayScale else 18f * displayScale,
+                TypedValue.COMPLEX_UNIT_DIP
+            )
+            views.setViewLayoutHeight(R.id.row_level_badge, 15f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
+            views.setTextViewTextSize(R.id.row_level_badge, TypedValue.COMPLEX_UNIT_SP, 8f * combinedScale)
             views.setViewLayoutWidth(R.id.row_timer, 84f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
             views.setViewLayoutHeight(R.id.row_timer, 24f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
             views.setViewLayoutHeight(R.id.row_progress_container, 30f * displayScale, TypedValue.COMPLEX_UNIT_DIP)
@@ -1236,6 +1243,13 @@ private class UpgradeWidgetListFactory(
             views.setViewVisibility(R.id.row_icon, View.VISIBLE)
         } else {
             views.setViewVisibility(R.id.row_icon, View.GONE)
+        }
+        val badgeLevel = entry.level?.takeIf { it > 0 && iconBitmap != null }
+        if (badgeLevel != null) {
+            views.setTextViewText(R.id.row_level_badge, badgeLevel.toString())
+            views.setViewVisibility(R.id.row_level_badge, View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.row_level_badge, View.GONE)
         }
         val levelText = when {
             entry.gearUp -> entry.level?.let { "CẤP $it • TẤN CÔNG NHANH" } ?: "TẤN CÔNG NHANH"
