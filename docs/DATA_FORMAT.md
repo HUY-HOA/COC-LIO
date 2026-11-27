@@ -57,6 +57,14 @@ These are independent community references, not official Supercell API documenta
 - Unknown fields on known item objects and unknown top-level JSON fields are retained and shown as extra metadata. The full raw JSON remains stored as before.
 - If a cosmetic or scenery ID has no verified localized name or image mapping, the app shows its category and numeric ID instead of inventing a name or icon.
 
+## Level badge display
+
+- The imported JSON entry field `lvl` is the only source for an item's current numeric level badge.
+- COC-LIO renders one reusable, compact badge over the bottom-right corner of each corresponding game icon for all parsed `VillageItem` sections: Home Village and Builder Base buildings, traps, troops, siege machines, heroes, spells, pets, guardians, equipment, squads and helpers.
+- The badge is UI-only. It does not alter the raw JSON, add synthetic fields, or require a Clash of Clans API request or a separate image for every level.
+- Missing, null, zero or invalid levels do not produce a badge. Unknown item IDs are not assigned invented names or artwork; a valid exported level may still be shown as a data-derived badge.
+- Existing level-specific building/trap artwork remains unchanged; the numeric badge is a shared overlay used consistently across icon categories.
+
 ## Upgrade notifications and widgets
 
 - Upgrade completion notifications and the floating bubble show the village name, base, section, localized item name and expected level transition. Numeric `dataId` values remain internal for matching and scheduling; they are not displayed. Unknown item names use a generic label without exposing the numeric ID. A large icon is attached only when a matching asset can be downloaded.
