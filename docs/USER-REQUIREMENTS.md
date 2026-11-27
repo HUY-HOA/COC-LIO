@@ -66,6 +66,9 @@
 - Supercharge là nhánh tiến trình riêng, không cộng lẫn vào tổng nâng cấp thông thường.
 - Không tuyên bố JSON có số dư tài nguyên, trạng thái online/offline trực tiếp hoặc dữ liệu mà game export không cung cấp.
 - Giữ quy tắc phát hiện bắt đầu/hoàn thành nâng cấp theo DATA_FORMAT.md; không kết luận hoàn thành chỉ vì timer biến mất.
+- Chồng một huy hiệu số cấp dùng chung lên góc icon của mọi nhóm đối tượng có `lvl` trong JSON Nhà chính và Builder Base; hiển thị nhất quán ở thẻ danh sách, trang chi tiết và widget nâng cấp. Chỉ dùng cấp thực tế từ JSON; thiếu/không hợp lệ thì ẩn huy hiệu.
+- Việc tải ảnh hoặc ánh xạ artwork không được quyết định việc hiển thị huy hiệu: nếu có `lvl` hợp lệ thì vẫn hiện số cấp khi ảnh chưa có, chưa tải được hoặc đang ngoại tuyến. Không tạo ảnh game giả, không gọi Clash of Clans API và không sửa JSON gốc để làm huy hiệu.
+- Không tự tạo huy hiệu Clan/cấp Clan từ Player Tag; chỉ hiển thị khi một trường cấp Clan thực sự có trong JSON và được xác minh. Định dạng export hiện được kiểm chứng không khai báo nhóm Clan.
 
 ### Cộng đồng và JSON chia sẻ
 - Chat cộng đồng có nút gửi JSON rõ ràng.

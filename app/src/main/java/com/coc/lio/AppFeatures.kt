@@ -1244,7 +1244,8 @@ private class UpgradeWidgetListFactory(
         } else {
             views.setViewVisibility(R.id.row_icon, View.GONE)
         }
-        val badgeLevel = entry.level?.takeIf { it > 0 && iconBitmap != null }
+        // Render the JSON level badge even when the optional artwork is unavailable offline.
+        val badgeLevel = entry.level?.takeIf { it > 0 }
         if (badgeLevel != null) {
             views.setTextViewText(R.id.row_level_badge, badgeLevel.toString())
             views.setViewVisibility(R.id.row_level_badge, View.VISIBLE)
