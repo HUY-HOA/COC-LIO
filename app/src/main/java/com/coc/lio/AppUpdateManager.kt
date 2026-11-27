@@ -53,6 +53,7 @@ object AppUpdateManager {
     private const val APK_MIME = "application/vnd.android.package-archive"
     private val handler = Handler(Looper.getMainLooper())
     private val activeDownloads = ConcurrentHashMap.newKeySet<Long>()
+    private val activeInstallSessions = ConcurrentHashMap.newKeySet<Int>()
     @Volatile private var lastManualCheckAtMs = 0L
     @Volatile private var lastStartupCheckAtMs = 0L
 
@@ -82,8 +83,10 @@ object AppUpdateManager {
             val sessionInfo = if (sessionId > 0) {
                 runCatching { activity.packageManager.packageInstaller.getSessionInfo(sessionId) }.getOrNull()
             } else null
-            val sessionIsCommitted = sessionInfo != null &&
-                (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || sessionInfo.isSealed)
+            val sessionIsCommitted = sessionId in activeInstallSessions || (
+                sessionInfo != null &&
+                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || sessionInfo.isSealed)
+                )
             if (!sessionIsCommitted) {
                 if (sessionInfo != null && sessionId > 0) {
                     runCatching { activity.packageManager.packageInstaller.abandonSession(sessionId) }
@@ -940,6 +943,7 @@ object AppUpdateManager {
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             sessionId = installer.createSession(params)
+            activeInstallSessions.add(sessionId)
             installer.openSession(sessionId).use { session ->
                 val input = reconstructedApk?.let { FileInputStream(it) }
                     ?: context.contentResolver.openInputStream(uri)
@@ -971,11 +975,13 @@ object AppUpdateManager {
                     .apply()
                 session.commit(callback.intentSender)
             }
+            activeInstallSessions.remove(sessionId)
             manager.remove(id)
             clearPending(context)
             reconstructedApk?.delete()
             updateDownloadProgress("Đã chuyển APK đầy đủ cho Android. Chờ xác nhận cài đặt nếu được yêu cầu…", 0L, -1L)
         } catch (error: Exception) {
+            if (sessionId >= 0) activeInstallSessions.remove(sessionId)
             prefs.edit()
                 .remove(KEY_PENDING_INSTALL_COMMIT)
                 .remove(KEY_PENDING_INSTALL_SESSION_ID)
