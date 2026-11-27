@@ -131,9 +131,14 @@ object AppUpdateManager {
                     prefs.getString(KEY_PENDING_VERSION, "").orEmpty(),
                     "Đang khôi phục tiến trình tải bản cập nhật…"
                 )
-                // Reattach to DownloadManager after process death. A completed download
-                // is re-verified and installed instead of remaining stuck at 100%.
-                pollDownload(activity, downloadId)
+                // Revalidate the exact currently published release before reattaching.
+                // resume() checks version, tag, SHA-256 and both transfer URLs before it polls
+                // the persisted DownloadManager item or starts another transfer.
+                if (canInstallPackages(activity)) {
+                    resume(activity)
+                } else {
+                    promptInstallPermission(activity)
+                }
             }
             InstallResumeAction.RESUME_PENDING_DOWNLOAD -> {
                 if (canInstallPackages(activity)) {
