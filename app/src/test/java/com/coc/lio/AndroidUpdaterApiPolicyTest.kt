@@ -52,6 +52,65 @@ class AndroidUpdaterApiPolicyTest {
         assertNull(AndroidUpdaterApiPolicy.minimumTargetForNoUserAction(38))
     }
 
+
+    @Test
+    fun noUserActionRequiresEveryPackageInstallerEligibilityCondition() {
+        val eligible = AndroidUpdaterApiPolicy.canRequestNoUserAction(
+            osSdkInt = 35,
+            appTargetSdk = 35,
+            isUpdatingSelf = true,
+            hasRequestInstallPackagesPermission = true,
+            hasUpdatePackagesWithoutUserActionPermission = true
+        )
+        assertTrue(eligible)
+
+        assertFalse(
+            AndroidUpdaterApiPolicy.canRequestNoUserAction(
+                osSdkInt = 35,
+                appTargetSdk = 32,
+                isUpdatingSelf = true,
+                hasRequestInstallPackagesPermission = true,
+                hasUpdatePackagesWithoutUserActionPermission = true
+            )
+        )
+        assertFalse(
+            AndroidUpdaterApiPolicy.canRequestNoUserAction(
+                osSdkInt = 35,
+                appTargetSdk = 35,
+                isUpdatingSelf = false,
+                hasRequestInstallPackagesPermission = true,
+                hasUpdatePackagesWithoutUserActionPermission = true
+            )
+        )
+        assertFalse(
+            AndroidUpdaterApiPolicy.canRequestNoUserAction(
+                osSdkInt = 35,
+                appTargetSdk = 35,
+                isUpdatingSelf = true,
+                hasRequestInstallPackagesPermission = false,
+                hasUpdatePackagesWithoutUserActionPermission = true
+            )
+        )
+        assertFalse(
+            AndroidUpdaterApiPolicy.canRequestNoUserAction(
+                osSdkInt = 35,
+                appTargetSdk = 35,
+                isUpdatingSelf = true,
+                hasRequestInstallPackagesPermission = true,
+                hasUpdatePackagesWithoutUserActionPermission = false
+            )
+        )
+        assertFalse(
+            AndroidUpdaterApiPolicy.canRequestNoUserAction(
+                osSdkInt = 30,
+                appTargetSdk = 35,
+                isUpdatingSelf = true,
+                hasRequestInstallPackagesPermission = true,
+                hasUpdatePackagesWithoutUserActionPermission = true
+            )
+        )
+    }
+
     @Test
     fun configuredTargetSdk35MeetsCurrentAndroid35SelfUpdateThreshold() {
         val targetSdk = 35
