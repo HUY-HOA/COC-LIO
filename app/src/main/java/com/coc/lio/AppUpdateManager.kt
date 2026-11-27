@@ -175,15 +175,22 @@ object AppUpdateManager {
     ) {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                val safeIntent = confirmation?.let { Intent(it) }
+                val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putBoolean(KEY_PENDING_INSTALL_COMMIT, true)
-                    .apply()
-                if (confirmation != null) {
-                    val safeIntent = Intent(confirmation)
+                if (safeIntent != null) {
                     pendingInstallConfirmation = safeIntent
-                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putString(KEY_PENDING_INSTALL_CONFIRMATION, safeIntent.toUri(Intent.URI_INTENT_SCHEME))
-                        .apply()
+                    editor.putString(
+                        KEY_PENDING_INSTALL_CONFIRMATION,
+                        safeIntent.toUri(Intent.URI_INTENT_SCHEME)
+                    )
+                }
+                // This callback contains the only durable copy of Android's confirmation
+                // action. Persist it synchronously before the receiver can be terminated.
+                if (!editor.commit()) {
+                    android.util.Log.e("COC-LIO-UPDATER", "Could not persist PackageInstaller confirmation state.")
+                }
+                if (safeIntent != null) {
                     foregroundActivity?.get()?.let { showInstallConfirmation(it, safeIntent) }
                 }
             }
@@ -1003,10 +1010,15 @@ object AppUpdateManager {
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (AndroidUpdaterApiPolicy.supportsMutablePendingIntent(Build.VERSION.SDK_INT)) PendingIntent.FLAG_MUTABLE else 0)
                 val callback = PendingIntent.getBroadcast(context, sessionId, callbackIntent, flags)
-                prefs.edit()
+                val installStateSaved = prefs.edit()
                     .putBoolean(KEY_PENDING_INSTALL_COMMIT, true)
                     .putInt(KEY_PENDING_INSTALL_SESSION_ID, sessionId)
-                    .apply()
+                    .commit()
+                if (!installStateSaved) {
+                    throw IOException("Không lưu được trạng thái phiên cài đặt Android.")
+                }
+                // The durable marker must reach disk before commit(), otherwise process
+                // death in this narrow window could make a sealed session look orphaned.
                 session.commit(callback.intentSender)
             }
             activeInstallSessions.remove(sessionId)
