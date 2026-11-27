@@ -62,6 +62,9 @@ object AppUpdateManager {
     private var progressStats: TextView? = null
     private var progressBar: ProgressBar? = null
     private var installConfirmationDialog: AlertDialog? = null
+    private var installConfirmationDialogActivity: WeakReference<Activity>? = null
+    private var installPermissionDialog: AlertDialog? = null
+    private var installPermissionDialogActivity: WeakReference<Activity>? = null
 
     /** Tracks the visible screen so download and installer state can be shown in-app. */
     fun onActivityResumed(activity: Activity) {
@@ -69,23 +72,35 @@ object AppUpdateManager {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val confirmation = pendingInstallConfirmation ?: prefs.getString(KEY_PENDING_INSTALL_CONFIRMATION, null)
             ?.let { stored -> runCatching { Intent.parseUri(stored, Intent.URI_INTENT_SCHEME) }.getOrNull() }
-        if (confirmation != null) {
-            pendingInstallConfirmation = confirmation
-            showInstallConfirmation(activity, confirmation)
-            return
-        }
-        if (prefs.getLong(KEY_DOWNLOAD_ID, -1L) > 0L) {
-            showDownloadProgress(
-                activity,
-                prefs.getString(KEY_PENDING_VERSION, "").orEmpty(),
-                "Đang khôi phục tiến trình tải bản cập nhật…"
-            )
-        } else if (!prefs.getString(KEY_PENDING_URL, null).isNullOrBlank()) {
-            if (canInstallPackages(activity)) {
-                resume(activity)
-            } else {
-                promptInstallPermission(activity)
+        val downloadId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
+        val pendingUrl = prefs.getString(KEY_PENDING_URL, null)
+        when (InstallResumePolicy.decide(confirmation != null, downloadId, pendingUrl)) {
+            InstallResumeAction.SHOW_INSTALL_CONFIRMATION -> {
+                if (confirmation != null) {
+                    pendingInstallConfirmation = confirmation
+                    showInstallConfirmation(activity, confirmation)
+                } else {
+                    showUpdateMessage(activity, "Android đang chờ xác nhận cài đặt. Mở thông báo cập nhật hoặc kiểm tra lại trong ứng dụng.")
+                }
             }
+            InstallResumeAction.POLL_DOWNLOAD -> {
+                showDownloadProgress(
+                    activity,
+                    prefs.getString(KEY_PENDING_VERSION, "").orEmpty(),
+                    "Đang khôi phục tiến trình tải bản cập nhật…"
+                )
+                // Reattach to DownloadManager after process death. A completed download
+                // is re-verified and installed instead of remaining stuck at 100%.
+                pollDownload(activity, downloadId)
+            }
+            InstallResumeAction.RESUME_PENDING_DOWNLOAD -> {
+                if (canInstallPackages(activity)) {
+                    resume(activity)
+                } else {
+                    promptInstallPermission(activity)
+                }
+            }
+            InstallResumeAction.NONE -> Unit
         }
     }
 
@@ -94,6 +109,12 @@ object AppUpdateManager {
         handler.post {
             if (progressDialogActivity?.get() === activity) {
                 progressDialog?.dismiss()
+            }
+            if (installConfirmationDialogActivity?.get() === activity) {
+                installConfirmationDialog?.dismiss()
+            }
+            if (installPermissionDialogActivity?.get() === activity) {
+                installPermissionDialog?.dismiss()
             }
         }
     }
@@ -176,8 +197,12 @@ object AppUpdateManager {
                 .setNegativeButton("Để sau", null)
                 .create()
             installConfirmationDialog = dialog
+            installConfirmationDialogActivity = WeakReference(activity)
             dialog.setOnDismissListener {
-                if (installConfirmationDialog === dialog) installConfirmationDialog = null
+                if (installConfirmationDialog === dialog) {
+                    installConfirmationDialog = null
+                    installConfirmationDialogActivity = null
+                }
             }
             dialog.show()
         }
@@ -781,14 +806,14 @@ object AppUpdateManager {
             return
         }
         if (!canInstallPackages(context)) {
+            // Keep the completed DownloadManager item and pending metadata. When the
+            // user returns from Android settings, onActivityResumed() reattaches to it
+            // and installDownloaded() is retried without downloading the APK again.
             closeDownloadProgress()
-            if (uiActivity != null && !uiActivity.isFinishing && !uiActivity.isDestroyed) handler.post {
-                AlertDialog.Builder(uiActivity).setTitle("Cần cho phép cài đặt")
-                    .setMessage("Android cần cho phép COC-LIO cài bản cập nhật tải từ máy chủ chính thức. Chỉ cần bật quyền này một lần.")
-                    .setPositiveButton("Mở cài đặt") { _, _ ->
-                        runCatching { uiActivity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + uiActivity.packageName))) }
-                    }.setNegativeButton("Để sau", null).show()
+            val visible = uiActivity?.takeUnless { it.isFinishing || it.isDestroyed }
+                ?: foregroundActivity?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+            if (visible != null) {
+                handler.post { promptInstallPermission(visible) }
             }
             return
         }
@@ -860,7 +885,13 @@ object AppUpdateManager {
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             params.setAppPackageName(context.packageName)
+            val apkSize = reconstructedApk?.length() ?: runCatching {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+            }.getOrNull() ?: -1L
+            if (apkSize > 0L) params.setSize(apkSize)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Android may still return STATUS_PENDING_USER_ACTION. The callback below
+                // handles that path; this flag only requests the least disruptive eligible flow.
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             sessionId = installer.createSession(params)
@@ -868,9 +899,18 @@ object AppUpdateManager {
                 val input = reconstructedApk?.let { FileInputStream(it) }
                     ?: context.contentResolver.openInputStream(uri)
                     ?: throw IOException("Không thể đọc tệp APK đã tải.")
-                input.use {
-                    session.openWrite("base.apk", 0, -1).use { output ->
-                        it.copyTo(output, 64 * 1024)
+                input.use { source ->
+                    session.openWrite("base.apk", 0, apkSize).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var copiedBytes = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            output.write(buffer, 0, count)
+                            copiedBytes += count
+                            updateDownloadProgress("Đang chuyển APK cho Android…", copiedBytes, apkSize)
+                        }
                         session.fsync(output)
                     }
                 }
@@ -974,21 +1014,50 @@ object AppUpdateManager {
 
     private fun promptInstallPermission(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
-        AlertDialog.Builder(activity)
+        if (installPermissionDialog?.isShowing == true &&
+            installPermissionDialogActivity?.get() === activity) return
+
+        installPermissionDialog?.dismiss()
+        val dialog = AlertDialog.Builder(activity)
             .setTitle("Cho phép cài bản cập nhật")
-            .setMessage("Android cần bạn cho phép ứng dụng cài bản cập nhật tải từ máy chủ chính thức.")
+            .setMessage(
+                "Android cần bạn cho phép COC-LIO cài ứng dụng từ nguồn này. " +
+                    "Bản cập nhật sẽ được giữ lại; sau khi bật quyền và quay lại ứng dụng, " +
+                    "quá trình cài đặt sẽ tự tiếp tục."
+            )
             .setPositiveButton("Mở cài đặt") { _, _ ->
+                val permissionSettings = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.packageName)
+                )
                 runCatching {
-                    activity.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + activity.packageName)
-                        )
+                    activity.startActivity(permissionSettings)
+                }.onFailure {
+                    val appDetails = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + activity.packageName)
                     )
+                    runCatching { activity.startActivity(appDetails) }
+                        .onFailure {
+                            Toast.makeText(
+                                activity,
+                                "Không mở được cài đặt quyền cài ứng dụng. Hãy mở Cài đặt Android và cấp quyền cho COC-LIO.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                 }
             }
             .setNegativeButton("Để sau", null)
-            .show()
+            .create()
+        installPermissionDialog = dialog
+        installPermissionDialogActivity = WeakReference(activity)
+        dialog.setOnDismissListener {
+            if (installPermissionDialog === dialog) {
+                installPermissionDialog = null
+                installPermissionDialogActivity = null
+            }
+        }
+        dialog.show()
     }
 
     private fun fallbackToFullDownload(activity: Activity, id: Long, reason: String) {
