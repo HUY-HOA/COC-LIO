@@ -2,7 +2,7 @@ name: Validate LIO differential APK updates
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/updater-version-validation-step-2]
     paths:
       - "cloudflare/update-worker.js"
       - "cloudflare/update-worker.test.mjs"
