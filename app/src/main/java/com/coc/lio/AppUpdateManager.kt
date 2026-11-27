@@ -388,14 +388,7 @@ object AppUpdateManager {
     }
 
     private fun isValidDeltaDownloadUrl(rawUrl: String, tag: String, baseVersion: String): Boolean =
-        UpdateVersion.isValid(baseVersion) &&
-            UpdateVersion.tagMatchesVersion(tag, versionFromTag(tag)) &&
-            UpdateVersion.isValid(versionFromTag(tag)) &&
-            UpdateVersion.isValid(baseVersion) &&
-            UpdateVersion.isValidDeltaDownloadUrl(rawUrl, DOWNLOAD_HOST, tag, baseVersion)
-
-    private fun versionFromTag(tag: String): String =
-        if (tag.startsWith("v", ignoreCase = true)) tag.substring(1) else tag
+        UpdateVersion.isValidDeltaDownloadUrl(rawUrl, DOWNLOAD_HOST, tag, baseVersion)
 
     private fun showUpdateMessage(activity: Activity, message: String) {
         handler.post {
