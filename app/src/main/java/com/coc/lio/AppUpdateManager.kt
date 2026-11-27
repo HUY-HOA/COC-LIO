@@ -48,6 +48,8 @@ object AppUpdateManager {
     private const val KEY_PENDING_TARGET_SIZE = "pending_target_size"
     private const val KEY_NOTIFICATION_PERMISSION_PROMPTED = "notification_permission_prompted"
     private const val KEY_PENDING_INSTALL_CONFIRMATION = "pending_install_confirmation_uri"
+    private const val KEY_PENDING_INSTALL_COMMIT = "pending_install_commit"
+    private const val KEY_PENDING_INSTALL_SESSION_ID = "pending_install_session_id"
     private const val APK_MIME = "application/vnd.android.package-archive"
     private val handler = Handler(Looper.getMainLooper())
     private val activeDownloads = ConcurrentHashMap.newKeySet<Long>()
@@ -70,18 +72,50 @@ object AppUpdateManager {
     fun onActivityResumed(activity: Activity) {
         foregroundActivity = WeakReference(activity)
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val confirmation = pendingInstallConfirmation ?: prefs.getString(KEY_PENDING_INSTALL_CONFIRMATION, null)
+        val storedConfirmation = prefs.getString(KEY_PENDING_INSTALL_CONFIRMATION, null)
+        val confirmation = pendingInstallConfirmation ?: storedConfirmation
             ?.let { stored -> runCatching { Intent.parseUri(stored, Intent.URI_INTENT_SCHEME) }.getOrNull() }
+
+        var installCommitPending = prefs.getBoolean(KEY_PENDING_INSTALL_COMMIT, false)
+        if (installCommitPending) {
+            val sessionId = prefs.getInt(KEY_PENDING_INSTALL_SESSION_ID, -1)
+            val sessionInfo = if (sessionId > 0) {
+                runCatching { activity.packageManager.packageInstaller.getSessionInfo(sessionId) }.getOrNull()
+            } else null
+            val sessionIsCommitted = sessionInfo != null &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || sessionInfo.isSealed)
+            if (!sessionIsCommitted) {
+                if (sessionInfo != null && sessionId > 0) {
+                    runCatching { activity.packageManager.packageInstaller.abandonSession(sessionId) }
+                }
+                prefs.edit()
+                    .remove(KEY_PENDING_INSTALL_COMMIT)
+                    .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                    .apply()
+                installCommitPending = false
+            }
+        }
+
+        val hasConfirmation = confirmation != null || !storedConfirmation.isNullOrBlank()
         val downloadId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
         val pendingUrl = prefs.getString(KEY_PENDING_URL, null)
-        when (InstallResumePolicy.decide(confirmation != null, downloadId, pendingUrl)) {
+        when (InstallResumePolicy.decide(
+            hasConfirmation,
+            installCommitPending,
+            downloadId,
+            pendingUrl
+        )) {
             InstallResumeAction.SHOW_INSTALL_CONFIRMATION -> {
                 if (confirmation != null) {
                     pendingInstallConfirmation = confirmation
                     showInstallConfirmation(activity, confirmation)
                 } else {
-                    showUpdateMessage(activity, "Android đang chờ xác nhận cài đặt. Mở thông báo cập nhật hoặc kiểm tra lại trong ứng dụng.")
+                    prefs.edit().remove(KEY_PENDING_INSTALL_CONFIRMATION).apply()
+                    showUpdateMessage(activity, "Không khôi phục được màn hình xác nhận. Hãy mở thông báo cập nhật Android hoặc kiểm tra lại.")
                 }
+            }
+            InstallResumeAction.WAIT_FOR_INSTALLER -> {
+                showUpdateMessage(activity, "Android đang xử lý cài đặt COC-LIO. Hãy xác nhận trong thông báo hệ thống nếu được yêu cầu.")
             }
             InstallResumeAction.POLL_DOWNLOAD -> {
                 showDownloadProgress(
@@ -128,6 +162,9 @@ object AppUpdateManager {
     ) {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_PENDING_INSTALL_COMMIT, true)
+                    .apply()
                 if (confirmation != null) {
                     val safeIntent = Intent(confirmation)
                     pendingInstallConfirmation = safeIntent
@@ -140,13 +177,19 @@ object AppUpdateManager {
             PackageInstaller.STATUS_SUCCESS -> {
                 pendingInstallConfirmation = null
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .remove(KEY_PENDING_INSTALL_CONFIRMATION).apply()
+                    .remove(KEY_PENDING_INSTALL_CONFIRMATION)
+                    .remove(KEY_PENDING_INSTALL_COMMIT)
+                    .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                    .apply()
                 closeDownloadProgress()
             }
             else -> {
                 pendingInstallConfirmation = null
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .remove(KEY_PENDING_INSTALL_CONFIRMATION).apply()
+                    .remove(KEY_PENDING_INSTALL_CONFIRMATION)
+                    .remove(KEY_PENDING_INSTALL_COMMIT)
+                    .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                    .apply()
                 closeDownloadProgress()
                 val detail = statusMessage.take(140)
                 val message = if (detail.isBlank()) {
@@ -303,6 +346,7 @@ object AppUpdateManager {
     /** Checks only the exact release snapshot last published by OWNER. */
     private fun checkPublishedRelease(activity: Activity, startup: Boolean) {
         val context = activity.applicationContext
+        if (hasPendingInstallerSession(context)) return
         val now = System.currentTimeMillis()
         synchronized(this) {
             if (startup) {
@@ -501,6 +545,7 @@ object AppUpdateManager {
 
     fun resume(activity: Activity) {
         val context = activity.applicationContext
+        if (hasPendingInstallerSession(context)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val pendingUrl = prefs.getString(KEY_PENDING_URL, null) ?: return
         val pendingVersion = prefs.getString(KEY_PENDING_VERSION, null).orEmpty()
@@ -920,6 +965,10 @@ object AppUpdateManager {
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 val callback = PendingIntent.getBroadcast(context, sessionId, callbackIntent, flags)
+                prefs.edit()
+                    .putBoolean(KEY_PENDING_INSTALL_COMMIT, true)
+                    .putInt(KEY_PENDING_INSTALL_SESSION_ID, sessionId)
+                    .apply()
                 session.commit(callback.intentSender)
             }
             manager.remove(id)
@@ -927,6 +976,10 @@ object AppUpdateManager {
             reconstructedApk?.delete()
             updateDownloadProgress("Đã chuyển APK đầy đủ cho Android. Chờ xác nhận cài đặt nếu được yêu cầu…", 0L, -1L)
         } catch (error: Exception) {
+            prefs.edit()
+                .remove(KEY_PENDING_INSTALL_COMMIT)
+                .remove(KEY_PENDING_INSTALL_SESSION_ID)
+                .apply()
             if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
             reconstructedApk?.delete()
             if (isDelta) {
@@ -1144,6 +1197,13 @@ object AppUpdateManager {
 
     private fun canInstallPackages(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    private fun hasPendingInstallerSession(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return pendingInstallConfirmation != null ||
+            prefs.contains(KEY_PENDING_INSTALL_CONFIRMATION) ||
+            prefs.getBoolean(KEY_PENDING_INSTALL_COMMIT, false)
+    }
 
     private fun clearDownloadId(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_DOWNLOAD_ID).apply()
