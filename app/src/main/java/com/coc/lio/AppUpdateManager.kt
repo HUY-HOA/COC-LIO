@@ -54,6 +54,7 @@ object AppUpdateManager {
     private val handler = Handler(Looper.getMainLooper())
     private val activeDownloads = ConcurrentHashMap.newKeySet<Long>()
     private val activeInstallSessions = ConcurrentHashMap.newKeySet<Int>()
+    private val activeInstallDownloads = ConcurrentHashMap.newKeySet<Long>()
     @Volatile private var lastManualCheckAtMs = 0L
     @Volatile private var lastStartupCheckAtMs = 0L
 
@@ -78,18 +79,16 @@ object AppUpdateManager {
             ?.let { stored -> runCatching { Intent.parseUri(stored, Intent.URI_INTENT_SCHEME) }.getOrNull() }
 
         var installCommitPending = prefs.getBoolean(KEY_PENDING_INSTALL_COMMIT, false)
-        if (installCommitPending) {
-            val sessionId = prefs.getInt(KEY_PENDING_INSTALL_SESSION_ID, -1)
-            val sessionInfo = if (sessionId > 0) {
-                runCatching { activity.packageManager.packageInstaller.getSessionInfo(sessionId) }.getOrNull()
-            } else null
-            val sessionIsCommitted = sessionId in activeInstallSessions || (
-                sessionInfo != null &&
-                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || sessionInfo.isSealed)
-                )
+        val trackedSessionId = prefs.getInt(KEY_PENDING_INSTALL_SESSION_ID, -1)
+        if (trackedSessionId > 0 && trackedSessionId !in activeInstallSessions) {
+            val sessionInfo = runCatching {
+                activity.packageManager.packageInstaller.getSessionInfo(trackedSessionId)
+            }.getOrNull()
+            val sessionIsCommitted = installCommitPending && sessionInfo != null &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || sessionInfo.isSealed)
             if (!sessionIsCommitted) {
-                if (sessionInfo != null && sessionId > 0) {
-                    runCatching { activity.packageManager.packageInstaller.abandonSession(sessionId) }
+                if (sessionInfo != null) {
+                    runCatching { activity.packageManager.packageInstaller.abandonSession(trackedSessionId) }
                 }
                 prefs.edit()
                     .remove(KEY_PENDING_INSTALL_COMMIT)
@@ -97,7 +96,13 @@ object AppUpdateManager {
                     .apply()
                 installCommitPending = false
             }
+        } else if (installCommitPending && trackedSessionId <= 0 && activeInstallSessions.isEmpty()) {
+            prefs.edit().remove(KEY_PENDING_INSTALL_COMMIT).apply()
+            installCommitPending = false
         }
+        installCommitPending = installCommitPending ||
+            activeInstallDownloads.isNotEmpty() ||
+            activeInstallSessions.isNotEmpty()
 
         val hasConfirmation = confirmation != null || !storedConfirmation.isNullOrBlank()
         val downloadId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
@@ -835,6 +840,15 @@ object AppUpdateManager {
     }
 
     private fun installDownloaded(activity: Activity, id: Long) {
+        if (!activeInstallDownloads.add(id)) return
+        try {
+            performInstallDownloaded(activity, id)
+        } finally {
+            activeInstallDownloads.remove(id)
+        }
+    }
+
+    private fun performInstallDownloaded(activity: Activity, id: Long) {
         val uiActivity = foregroundActivity?.get()
         val context = activity.applicationContext
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -944,6 +958,10 @@ object AppUpdateManager {
             }
             sessionId = installer.createSession(params)
             activeInstallSessions.add(sessionId)
+            prefs.edit()
+                .putInt(KEY_PENDING_INSTALL_SESSION_ID, sessionId)
+                .remove(KEY_PENDING_INSTALL_COMMIT)
+                .apply()
             installer.openSession(sessionId).use { session ->
                 val input = reconstructedApk?.let { FileInputStream(it) }
                     ?: context.contentResolver.openInputStream(uri)
@@ -1208,7 +1226,9 @@ object AppUpdateManager {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return pendingInstallConfirmation != null ||
             prefs.contains(KEY_PENDING_INSTALL_CONFIRMATION) ||
-            prefs.getBoolean(KEY_PENDING_INSTALL_COMMIT, false)
+            prefs.getBoolean(KEY_PENDING_INSTALL_COMMIT, false) ||
+            activeInstallDownloads.isNotEmpty() ||
+            activeInstallSessions.isNotEmpty()
     }
 
     private fun clearDownloadId(context: Context) {
