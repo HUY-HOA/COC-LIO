@@ -182,7 +182,7 @@ def apply_patch(old_path: Path, patch_path: Path, result_path: Path) -> None:
                         if len(record) != 4:
                             raise ValueError("truncated data record")
                         length = struct.unpack(">I", record)[0]
-                        if length <= 0 or length > 256 * 1024:
+                        if length <= 0 or length > MAX_DATA_RECORD_BYTES:
                             raise ValueError("invalid data record length")
                         literal = patch.read(length)
                         if len(literal) != length:
