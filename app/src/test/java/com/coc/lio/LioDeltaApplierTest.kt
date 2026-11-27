@@ -11,6 +11,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
 import java.util.zip.GZIPOutputStream
 
 class LioDeltaApplierTest {
@@ -146,17 +147,15 @@ class LioDeltaApplierTest {
         targetSize: Long,
         writeOperations: (DataOutputStream) -> Unit
     ) {
-        GZIPOutputStream(FileOutputStream(file)).use { gzip ->
-            DataOutputStream(gzip).use { data ->
-                data.write("LIODELTA1".toByteArray(Charsets.US_ASCII))
-                data.writeLong(targetSize)
-                writeOperations(data)
-            }
+        DataOutputStream(GZIPOutputStream(FileOutputStream(file))).use { data ->
+            data.write("LIODELTA1".toByteArray(Charsets.US_ASCII))
+            data.writeLong(targetSize)
+            writeOperations(data)
         }
     }
 
     private fun withTempDirectory(block: (File) -> Unit) {
-        val directory = kotlin.io.path.createTempDirectory("lio-delta-test").toFile()
+        val directory = Files.createTempDirectory("lio-delta-test").toFile()
         try {
             block(directory)
         } finally {
