@@ -23,6 +23,7 @@ MASK = (1 << 13) - 1  # ~8 KiB average chunk size
 COPY = 0
 DATA = 1
 END = 255
+MAX_DATA_RECORD_BYTES = 256 * 1024
 
 
 def _rotl64(value: int, count: int = 1) -> int:
@@ -124,8 +125,14 @@ def build_patch(old_path: Path, new_path: Path, output_path: Path) -> tuple[int,
                                 pending_copy = (match, target_length)
                         else:
                             flush_copy()
-                            pending_data.extend(new_map[target_offset:target_offset + target_length])
-                            if len(pending_data) >= 256 * 1024:
+                            chunk = new_map[target_offset:target_offset + target_length]
+                            # The Android decoder rejects literal records larger than 256 KiB.
+                            # Flush before appending so a final 1-16 KiB chunk cannot overflow
+                            # the cross-platform record limit.
+                            if pending_data and len(pending_data) + target_length > MAX_DATA_RECORD_BYTES:
+                                flush_data()
+                            pending_data.extend(chunk)
+                            if len(pending_data) == MAX_DATA_RECORD_BYTES:
                                 flush_data()
                     flush_copy()
                     flush_data()
