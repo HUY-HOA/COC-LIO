@@ -5232,14 +5232,69 @@ private fun CategoryImage(item: VillageItem, size: Int) {
                 .build()
         }
     }
-    if (imageRequest == null) {
-        Spacer(Modifier.size(size.dp))
-    } else {
-        AsyncImage(
-            model = imageRequest,
-            contentDescription = item.name,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(size.dp)
+
+    Box(modifier = Modifier.size(size.dp)) {
+        if (imageRequest != null) {
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = item.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        item.level
+            ?.takeIf { it > 0 }
+            ?.let { level ->
+                CocLevelBadge(
+                    level = level,
+                    iconSize = size,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                )
+            }
+    }
+}
+
+/**
+ * Reusable numeric level marker for every game item icon.
+ * The badge is rendered by COC-LIO; it does not modify the original game artwork
+ * or add fields to the imported JSON.
+ */
+@Composable
+private fun CocLevelBadge(
+    level: Int,
+    iconSize: Int,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(5.dp)
+    val badgeHeight = (iconSize * 0.34f).coerceIn(14f, 19f).dp
+    val badgeFontSize = when {
+        iconSize >= 56 -> 10.sp
+        iconSize <= 40 -> 8.sp
+        else -> 9.sp
+    }
+
+    Box(
+        modifier = modifier
+            .shadow(2.dp, shape)
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF73572D), Color(0xFF261B12))
+                )
+            )
+            .border(1.dp, Color(0xFFFFD477), shape)
+            .height(badgeHeight)
+            .widthIn(min = badgeHeight)
+            .padding(horizontal = 3.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = level.toString(),
+            color = Color(0xFFFFF0C4),
+            fontSize = badgeFontSize,
+            fontWeight = FontWeight.Black,
+            maxLines = 1
         )
     }
 }
