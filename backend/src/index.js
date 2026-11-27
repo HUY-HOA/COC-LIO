@@ -539,6 +539,11 @@ async function logout(request, env, session) {
   return { signedOut: true };
 }
 
+function isValidAppUpdateVersion(value) {
+  if (typeof value !== "string" || !/^\d+(?:\.\d+){1,3}$/.test(value)) return false;
+  return value.split(".").every(part => Number.isSafeInteger(Number(part)));
+}
+
 async function readAppUpdatePolicy(env) {
   const row = await env.DB.prepare(
     "SELECT mandatory, required_version, announced_manifest_json, updated_at FROM app_update_policy WHERE id = 1"
@@ -564,20 +569,26 @@ async function normalizeAnnouncedUpdateManifest(value, expectedVersion) {
   }
   const applicationId = typeof value.applicationId === "string" ? value.applicationId.trim() : "";
   const versionName = typeof value.versionName === "string" ? value.versionName.trim() : "";
+  const tag = typeof value.tag === "string" ? value.tag.trim() : "";
   const downloadUrl = typeof value.downloadUrl === "string" ? value.downloadUrl.trim() : "";
   const sha256 = typeof value.sha256 === "string" ? value.sha256.trim().toLowerCase() : "";
   let parsedUrl;
   try { parsedUrl = new URL(downloadUrl); } catch {}
+  const tagVersion = tag.replace(/^v/i, "");
   if (applicationId !== "com.coc.lio" ||
-      !/^[0-9A-Za-z._+-]{1,40}$/.test(versionName) || versionName !== expectedVersion ||
-      !parsedUrl || parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "coc-lio-updates.coc-lio-huyhoahaikba.workers.dev" ||
-      !/^\/v1\/download\/[A-Za-z0-9._%+-]{1,180}$/.test(parsedUrl.pathname) ||
+      !isValidAppUpdateVersion(versionName) || versionName !== expectedVersion ||
+      !/^[A-Za-z0-9._-]{1,100}$/.test(tag) || tagVersion !== versionName ||
+      !parsedUrl || parsedUrl.protocol !== "https:" ||
+      parsedUrl.hostname !== "coc-lio-updates.coc-lio-huyhoahaikba.workers.dev" ||
+      parsedUrl.username || parsedUrl.password || parsedUrl.port ||
+      parsedUrl.search || parsedUrl.hash ||
+      parsedUrl.pathname !== "/v1/download/" + tag ||
       !/^[a-f0-9]{64}$/.test(sha256)) {
-    throw new HttpError(400, "update_manifest_invalid", "Manifest không khớp ứng dụng, phiên bản, đường tải hoặc SHA-256 hợp lệ.");
+    throw new HttpError(400, "update_manifest_invalid", "Manifest không khớp ứng dụng, phiên bản số, tag, đường tải hoặc SHA-256 hợp lệ.");
   }
   return {
     applicationId, versionName,
-    tag: typeof value.tag === "string" ? value.tag.slice(0, 180) : "",
+    tag,
     downloadUrl: parsedUrl.toString(), sha256,
     releaseNotes: typeof value.releaseNotes === "string" ? value.releaseNotes.slice(0, 1200) : ""
   };
@@ -631,8 +642,8 @@ async function updateAppUpdatePolicy(request, env, session) {
     throw new HttpError(400, "update_announcement_required", "Chỉ chấp nhận lệnh thông báo cập nhật không bắt buộc.");
   }
   const version = typeof body.version === "string" ? body.version.trim() : "";
-  if (!/^[0-9A-Za-z._+-]{1,40}$/.test(version)) {
-    throw new HttpError(400, "update_version_invalid", "Phiên bản công bố không hợp lệ.");
+  if (!isValidAppUpdateVersion(version)) {
+    throw new HttpError(400, "update_version_invalid", "Phiên bản phải có định dạng số x.y, x.y.z hoặc x.y.z.w.");
   }
   const announcedManifest = await normalizeAnnouncedUpdateManifest(body.manifest, version);
 
