@@ -93,7 +93,7 @@ internal object CocPushManager {
         val app = FirebaseApp.getApps(context)
             .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME } ?: return null
         return suspendCancellableCoroutine { continuation ->
-            FirebaseMessaging.getInstance(app).token
+            FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { token ->
                     if (continuation.isActive) continuation.resume(token)
                 }
@@ -130,7 +130,7 @@ internal object CocPushManager {
                 initialize(appContext)
                 FirebaseApp.getApps(appContext)
                     .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
-                    ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
+                    ?.let { FirebaseMessaging.getInstance().isAutoInitEnabled = true }
                 val token = obtainToken(appContext) ?: return@withLock
                 runCatching { registerTokenForCurrentAccount(appContext, token) }
             }
