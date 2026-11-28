@@ -693,6 +693,10 @@ private fun CocLioApp(
     var accountProfileReady by remember { mutableStateOf(false) }
     var googleSignInSubmitting by remember { mutableStateOf(false) }
     var accountProfileError by remember { mutableStateOf<String?>(null) }
+    var accountDataConsentChecked by remember { mutableStateOf(false) }
+    var showAccountConsentGate by remember { mutableStateOf(false) }
+    var accountConsentSaving by remember { mutableStateOf(false) }
+    var accountConsentError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         try {
@@ -706,6 +710,8 @@ private fun CocLioApp(
                 ) savedProfile else restored.email
                 accountProfileReadyForEmail = restored.email
                 accountProfileReady = true
+                showAccountConsentGate =
+                    restored.requiredConsentVersion != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION
             } else {
                 activeProfile = "local"
                 googleAccountEmail = null
@@ -1204,8 +1210,16 @@ private fun CocLioApp(
             googleAuthError = null
             accountProfileError = null
             try {
+                if (!accountDataConsentChecked) {
+                    googleSignInSubmitting = false
+                    interactiveGoogleSignIn = false
+                    accountProfileError = "Vui lòng xác nhận đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư."
+                    return@launch
+                }
                 val selection = GoogleAccountAuth.selectAccount(context)
                 val googleAccount = GoogleAccountAuth.authenticateSelectedAccount(selection, context)
+                CocCloudApi.saveConsent(context, AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION)
+                showAccountConsentGate = false
                 finishGoogleSignIn(googleAccount)
             } catch (error: Exception) {
                 googleSignInSubmitting = false
@@ -1348,6 +1362,8 @@ private fun CocLioApp(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
                     isBusy = googleSignInSubmitting || interactiveGoogleSignIn,
                     readError = accountProfileError,
+                    consentChecked = accountDataConsentChecked,
+                    onConsentCheckedChange = { accountDataConsentChecked = it },
                     onGoogleSignIn = { signInWithGoogle() }
                 )
             }
@@ -1626,6 +1642,72 @@ private fun CocLioApp(
         )
     }
 
+
+    if (showAccountConsentGate && isGoogleSignedIn) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("CẬP NHẬT ĐỒNG Ý DỮ LIỆU") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(
+                        "Để dùng tra cứu và theo dõi tự động, COC-LIO cần lưu Player Tag/Clan Tag, tên hiển thị và các trường dữ liệu công khai bạn chọn theo dõi trong Cloudflare D1. Máy chủ kiểm tra khoảng mỗi phút và gửi thông báo đẩy khi phát hiện thay đổi. Tệp JSON làng và lịch sử JSON vẫn ở trên điện thoại.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = accountDataConsentChecked,
+                            onCheckedChange = { accountDataConsentChecked = it },
+                            enabled = !accountConsentSaving
+                        )
+                        Text("Tôi đã đọc và đồng ý với nội dung xử lý dữ liệu nêu trên.", fontSize = 11.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")))
+                        }) { Text("Điều khoản", fontSize = 10.sp) }
+                        TextButton(onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")))
+                        }) { Text("Chính sách quyền riêng tư", fontSize = 10.sp) }
+                    }
+                    if (!accountConsentError.isNullOrBlank()) {
+                        Text(accountConsentError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = accountDataConsentChecked && !accountConsentSaving,
+                    onClick = {
+                        scope.launch {
+                            accountConsentSaving = true
+                            accountConsentError = null
+                            runCatching {
+                                AccountPrivacyConsent.saveRequiredAccountDataConsent(context)
+                            }.onSuccess {
+                                showAccountConsentGate = false
+                                accountDataConsentChecked = false
+                                CocPushRegistrar.sync(context)
+                                snackbar.showAppSnackbar(context, "Đã cập nhật xác nhận dữ liệu.")
+                            }.onFailure { error ->
+                                accountConsentError = error.message ?: "Không thể lưu xác nhận. Hãy kiểm tra kết nối."
+                            }
+                            accountConsentSaving = false
+                        }
+                    }
+                ) {
+                    if (accountConsentSaving) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("ĐỒNG Ý VÀ TIẾP TỤC")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !accountConsentSaving,
+                    onClick = { leaveGoogleAccount("Đã đăng xuất vì chưa chấp thuận chính sách dữ liệu mới.") }
+                ) { Text("ĐĂNG XUẤT") }
+            }
+        )
+    }
 
     if (showImportDialog && isGoogleSignedIn) {
         CompositionLocalProvider(
