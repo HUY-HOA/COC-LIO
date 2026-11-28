@@ -455,6 +455,62 @@ test("COC lookup requires the current account-data consent", async () => {
   assert.equal((await response.json()).error, "account_data_consent_required");
 });
 
+test("legacy APK consent v3 remains valid for basic access without enabling remote tracking", async () => {
+  const { token } = await bearerToken();
+  const user = {
+    id: "legacy-player",
+    email: "legacy@example.com",
+    display_name: "Legacy Player",
+    preferred_name: "Legacy Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  };
+  const db = authenticatedDb(user, 0);
+  const accepted = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/account/consent", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ version: 3 })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(accepted.status, 200);
+  assert.equal((await accepted.json()).version, 3);
+
+  const tracking = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/tracking/targets", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ targetType: "player", tag: "#2PPQ" })
+    }),
+    { DB: authenticatedDb(user, 3), ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(tracking.status, 403);
+  assert.equal((await tracking.json()).error, "account_data_consent_required");
+});
+
+test("consent v3 cannot downgrade an account that has accepted v4", async () => {
+  const { token } = await bearerToken();
+  const user = {
+    id: "current-player",
+    email: "current@example.com",
+    display_name: "Current Player",
+    preferred_name: "Current Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  };
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/account/consent", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ version: 3 })
+    }),
+    { DB: authenticatedDb(user, 4), ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_consent_version");
+});
+
 test("COC lookup validates tags and fails closed when the separate API key is missing", async () => {
   const { token } = await bearerToken();
   const user = {
