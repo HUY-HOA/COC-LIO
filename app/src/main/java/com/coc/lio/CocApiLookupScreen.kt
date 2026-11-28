@@ -847,7 +847,7 @@ fun CocApiLookupScreen() {
                                         CocTrackedClanStore.remove(context, clan.tag)
                                         serverTrackedTags = serverTrackedTags - clan.tag
                                         reloadLocalLists()
-                                        if (trackedItems.isEmpty() && serverTrackedTags.isEmpty()) {
+                                        if (serverTrackedTags.isEmpty()) {
                                             runCatching { CocPushManager.unregisterCurrentToken(context) }
                                         }
                                         feedbackMessage = "Đã xóa mục theo dõi của ${clan.name}."
