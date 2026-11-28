@@ -19,7 +19,7 @@ FORBIDDEN_PATHS = [
     "app/google-services.json",
 ]
 PATTERNS = [
-    re.compile(r"com\.google\.firebase:(?!firebase-(?:messaging|bom)(?:$|:))", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase:(?!firebase-(?:messaging|bom)(?:$|[:\"\)\s]))", re.IGNORECASE),
     re.compile(r"com\.google\.gms\.google-services", re.IGNORECASE),
     re.compile(r"Firebase(?:Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions|Admin)", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
