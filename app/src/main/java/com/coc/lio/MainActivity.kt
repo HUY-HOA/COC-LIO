@@ -1246,6 +1246,41 @@ private fun CocLioApp(
         }
     }
 
+    fun acceptExistingSessionConsent() {
+        if (googleSignInSubmitting || interactiveGoogleSignIn) return
+        scope.launch {
+            googleSignInSubmitting = true
+            accountProfileError = null
+            try {
+                val previousUser = CocCloudApi.restoreSession(context)
+                    ?: throw IllegalStateException("Phiên đăng nhập không còn hợp lệ. Hãy đăng nhập Google lại.")
+                if (previousUser.requiredConsentVersion != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+                    CocCloudApi.saveConsent(context, AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION)
+                }
+                val consentedUser = CocCloudApi.restoreSession(context)
+                    ?: throw IllegalStateException("Không thể xác nhận phiên tài khoản sau khi lưu đồng ý.")
+                check(consentedUser.requiredConsentVersion == AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+                    "Chưa xác nhận được phiên bản Điều khoản và Chính sách quyền riêng tư hiện hành."
+                }
+                AccountProfileStore.setActive(context, consentedUser.email)
+                googleAccountEmail = consentedUser.email
+                activeProfile = consentedUser.email
+                accountProfileReadyForEmail = consentedUser.email
+                accountProfileReady = true
+                requiresConsentUpdate = false
+                requiredConsentAccepted = false
+                AccountActivityTracker.start(context)
+                selectedTab = 2
+                jsonSection = 0
+                snackbar.showAppSnackbar(context, "Đã lưu xác nhận chính sách dữ liệu mới.")
+            } catch (error: Exception) {
+                accountProfileError = appErrorMessage(error.message, "Không thể lưu xác nhận quyền riêng tư.")
+            } finally {
+                googleSignInSubmitting = false
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalLedTheme provides ledTheme,
         LocalDensity provides Density(baseDensity.density * appDisplayScale, baseDensity.fontScale * appFontScale)
@@ -1374,7 +1409,12 @@ private fun CocLioApp(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
                     isBusy = googleSignInSubmitting || interactiveGoogleSignIn,
                     readError = accountProfileError,
-                    onGoogleSignIn = { signInWithGoogle() }
+                    consentAccepted = requiredConsentAccepted,
+                    onConsentAcceptedChange = { requiredConsentAccepted = it },
+                    requiresConsentUpdate = requiresConsentUpdate,
+                    onGoogleSignIn = {
+                        if (requiresConsentUpdate) acceptExistingSessionConsent() else signInWithGoogle()
+                    }
                 )
             }
         } else {
