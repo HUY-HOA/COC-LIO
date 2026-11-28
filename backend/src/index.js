@@ -585,7 +585,7 @@ async function fetchCocClanUpstream(env, tag) {
     clearTimeout(timeout);
   }
   if (!response.ok) {
-    const retryHeader = Number(response.headers.get("x-ratelimit-retry-after") || 0);
+    const retryHeader = Number(response.headers.get("retry-after") || response.headers.get("x-ratelimit-retry-after") || 60);
     const error = new HttpError(
       response.status === 429 ? 429 : response.status >= 500 ? 503 : response.status,
       response.status === 429 ? "coc_upstream_rate_limited" : "coc_upstream_error",
@@ -595,7 +595,7 @@ async function fetchCocClanUpstream(env, tag) {
           ? "API Clash of Clans đang giới hạn yêu cầu."
           : "Không thể lấy dữ liệu Clan từ API Clash of Clans."
     );
-    error.retryAfterSeconds = retryHeader > 0 ? Math.ceil(retryHeader / 1000000) : 60;
+    error.retryAfterSeconds = retryHeader > 0 ? Math.ceil(retryHeader) : 60;
     throw error;
   }
   let data;
@@ -988,8 +988,9 @@ async function dispatchPushOutbox(env) {
   if (!await acquireMonitorLock(env, lockName, now, 300)) return;
   try {
     const due = await env.DB.prepare(
-      "SELECT id, notification_id, user_id, token, title, body, data_json, attempts " +
-      "FROM push_outbox WHERE next_attempt_at <= ? ORDER BY created_at ASC LIMIT 15"
+      "SELECT p.id, p.notification_id, p.user_id, p.token, p.title, p.body, p.data_json, p.attempts " +
+      "FROM push_outbox p INNER JOIN users u ON u.id = p.user_id " +
+      "WHERE p.next_attempt_at <= ? AND u.status = 'ACTIVE' ORDER BY p.created_at ASC LIMIT 15"
     ).bind(now).all();
     if (!due.results?.length) return;
 
@@ -1075,7 +1076,17 @@ async function runScheduledMonitoring(env) {
   await runClanMonitor(env);
   await dispatchPushOutbox(env);
   const cutoff = Math.floor(Date.now() / 1000) - 30 * 24 * 60 * 60;
-  await env.DB.prepare("DELETE FROM clan_change_events WHERE created_at < ?").bind(cutoff).run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM clan_change_events WHERE created_at < ?").bind(cutoff),
+    env.DB.prepare(
+      "DELETE FROM clan_monitor_state WHERE NOT EXISTS (" +
+      "SELECT 1 FROM clan_watchlist WHERE clan_watchlist.clan_tag = clan_monitor_state.clan_tag)"
+    ),
+    env.DB.prepare(
+      "DELETE FROM push_outbox WHERE NOT EXISTS (" +
+      "SELECT 1 FROM users WHERE users.id = push_outbox.user_id AND users.status = 'ACTIVE')"
+    )
+  ]);
 }
 
 function requireOwner(session) {
@@ -1203,7 +1214,7 @@ async function googleLogin(request, env) {
   ).bind(sessionId, user.id, await sha256(rawToken), now, expiresAt, now, deviceLabel).run();
 
   const fresh = await env.DB.prepare(
-    "SELECT id, email, display_name, preferred_name, role, email_verified, required_consent_version FROM users WHERE id = ?"
+    "SELECT id, email, display_name, preferred_name, role, email_verified, required_consent_version, monitoring_consent_version FROM users WHERE id = ?"
   ).bind(user.id).first();
   return {
     accessToken: rawToken,
