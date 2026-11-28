@@ -26,7 +26,7 @@ The existing Cloudflare deployment workflow applies D1 migrations, deploys the W
 
 - A user explicitly adds a Clan to the watchlist. The app sends only that Clan Tag and display name to COC-LIO Worker; the JSON village import/history remains on-device.
 - D1 stores at most 10 Clan tags per account and one shared public-profile snapshot per unique Clan Tag across all watching accounts.
-- Cloudflare Cron runs once per minute. It processes up to 15 unique due Clan tags per invocation, fetches the public Clan profile through the COC-LIO API credential, compares the projection with the previous snapshot, writes a change event and a per-account inbox notification, then queues FCM sends.
+- Cloudflare Cron runs once per minute. It processes up to 5 unique due Clan tags per invocation, fetches the public Clan profile through the COC-LIO API credential, compares the projection with the previous snapshot, writes a change event and a per-account inbox notification, then queues FCM sends.
 - Snapshot comparison includes Clan profile fields and public member list data (member Player Tag, name, role, and Town Hall level). It can identify joins, departures, and Town Hall level changes if the upstream API exposes them.
 - FCM sends data-only high-priority Android messages. The Android messaging service displays a local notification. The D1 inbox remains the fallback and is synced by WorkManager.
 - A user removing a Clan from the watchlist stops monitoring for that account. The shared snapshot is deleted once no account follows that Clan. Change-event history is retained for 30 days.
