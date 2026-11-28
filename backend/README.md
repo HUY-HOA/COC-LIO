@@ -92,6 +92,16 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 - FCM registration token được ghi trong bảng push_devices theo tài khoản; đăng xuất xóa đăng ký trên máy chủ.
 - Secret Worker bắt buộc để gửi push: `FCM_SERVICE_ACCOUNT_JSON`, là JSON của Google service account có quyền gửi Firebase Cloud Messaging HTTP v1. Không đưa khóa này vào APK, repository hoặc vars công khai.
 - Ứng dụng cần các GitHub Actions secrets `COC_LIO_FIREBASE_API_KEY`, `COC_LIO_FIREBASE_APP_ID`, `COC_LIO_FIREBASE_PROJECT_ID`, `COC_LIO_FIREBASE_SENDER_ID` để khởi tạo Firebase Messaging.
+
+### Firebase Cloud Messaging setup (one-time)
+
+1. Tạo/chọn một Firebase project riêng cho COC-LIO; thêm Android app với package `com.coc.lio` và bật Firebase Cloud Messaging API (HTTP v1).
+2. Trong Firebase Console → Project settings → Your apps, lấy Web API key (API key), App ID, Project ID và Sender ID. Đưa lần lượt vào GitHub Actions Secrets `COC_LIO_FIREBASE_API_KEY`, `COC_LIO_FIREBASE_APP_ID`, `COC_LIO_FIREBASE_PROJECT_ID`, `COC_LIO_FIREBASE_SENDER_ID` của repository này. Đây là giá trị cấu hình client; không dùng Google OAuth Web Client ID thay cho Firebase API key.
+3. Tạo service account có quyền gửi FCM HTTP v1, tải JSON key rồi lưu nguyên JSON vào GitHub Actions Secret `COC_LIO_FCM_SERVICE_ACCOUNT_JSON`. Workflow deploy chỉ đọc secret này và cài vào Worker secret `FCM_SERVICE_ACCOUNT_JSON`; tuyệt đối không commit file JSON hoặc gửi private key vào chat.
+4. Sau khi secrets có đủ, deploy Worker và cài bản APK được build từ commit đã chứa Firebase client config. Người dùng đăng nhập, chấp nhận phiên bản quyền riêng tư mới và cấp quyền thông báo Android 13+.
+5. Kiểm tra `GET /health`: `trackingSchedulerConfigured: true` xác nhận Worker có handler Cron trong mã; `pushConfigured: true` xác nhận service account đã được đặt. Hai giá trị này chưa thay thế bài kiểm tra thực tế gửi/nhận FCM.
+
+Nếu chưa có service account hoặc Firebase app config, Cron vẫn theo dõi và ghi sự kiện vào D1, nhưng push chưa gửi được. Không cần Firebase Authentication, Firestore, Analytics, Crashlytics, Google Services Gradle plugin hoặc `google-services.json`.
 - Nếu FCM chưa cấu hình, tracking vẫn lưu thay đổi/thông báo vào D1 nhưng không gửi push; Android chỉ lấy inbox theo WorkManager khi ứng dụng/đồng bộ nền hoạt động.
 
 
