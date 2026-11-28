@@ -406,7 +406,7 @@ test("COC lookup validates tags and fails closed when the separate API key is mi
   assert.equal((await invalidTag.json()).error, "invalid_coc_tag");
 
   const missingKey = await worker.fetch(
-    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%232PPQ", {
       headers: { Authorization: "Bearer " + token }
     }),
     { DB: authenticatedDb(user, 3), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) } }
@@ -427,7 +427,7 @@ test("COC lookup has an isolated per-account rate limit", async () => {
   };
   let limiterKey = "";
   const response = await worker.fetch(
-    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%232PPQ", {
       headers: { Authorization: "Bearer " + token }
     }),
     {
@@ -459,7 +459,7 @@ test("COC lookup proxies only a validated public-data GET and keeps the API key 
       upstreamUrl = String(input);
       authorization = init.headers?.Authorization || "";
       return new Response(JSON.stringify({
-        tag: "#ABC123",
+        tag: "#2PPQ",
         name: "Test Player",
         townHallLevel: 19
       }), {
@@ -468,7 +468,7 @@ test("COC lookup proxies only a validated public-data GET and keeps the API key 
       });
     };
     const response = await worker.fetch(
-      new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+      new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%232PPQ", {
         headers: { Authorization: "Bearer " + token }
       }),
       {
@@ -478,7 +478,7 @@ test("COC lookup proxies only a validated public-data GET and keeps the API key 
       }
     );
     assert.equal(response.status, 200);
-    assert.match(upstreamUrl, /cocproxy\.royaleapi\.dev\/v1\/players\/%23ABC123$/);
+    assert.match(upstreamUrl, /cocproxy\.royaleapi\.dev\/v1\/players\/%232PPQ$/);
     assert.equal(authorization, "Bearer coc-lio-only-secret");
     const body = await response.json();
     assert.equal(body.data.name, "Test Player");
