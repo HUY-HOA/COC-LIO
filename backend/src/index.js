@@ -659,11 +659,15 @@ function trackedSnapshot(targetType, data) {
         id: numberOrNull(data.location.id)
       };
     }
-    if (data.clanCapital && typeof data.clanCapital === "object") {
+    if (
+      data.clanCapital &&
+      typeof data.clanCapital === "object" &&
+      Array.isArray(data.clanCapital.districts)
+    ) {
       const capital = data.clanCapital;
       snapshot.clanCapital = {
         capitalHallLevel: numberOrNull(capital.capitalHallLevel),
-        districts: (Array.isArray(capital.districts) ? capital.districts : []).map((district) => ({
+        districts: capital.districts.map((district) => ({
           name: String(
             typeof district.name === "object" && district.name !== null
               ? district.name.en || district.name.name || JSON.stringify(district.name)
@@ -673,8 +677,6 @@ function trackedSnapshot(targetType, data) {
           districtHallLevel: numberOrNull(district.districtHallLevel)
         })).sort((a, b) => a.name.localeCompare(b.name))
       };
-    } else {
-      snapshot.clanCapital = null;
     }
     for (const key of ["warLeague", "capitalLeague"]) {
       const league = data[key];
@@ -766,13 +768,13 @@ export function diffTrackedSnapshots(targetType, previous, current) {
       }
     }
   }
-  if (targetType === "clan") {
-    const oldMembers = new Map(
-      (Array.isArray(previous.memberRoster) ? previous.memberRoster : []).map((member) => [member.tag, member])
-    );
-    const newMembers = new Map(
-      (Array.isArray(current.memberRoster) ? current.memberRoster : []).map((member) => [member.tag, member])
-    );
+  if (
+    targetType === "clan" &&
+    Array.isArray(previous.memberRoster) &&
+    Array.isArray(current.memberRoster)
+  ) {
+    const oldMembers = new Map(previous.memberRoster.map((member) => [member.tag, member]));
+    const newMembers = new Map(current.memberRoster.map((member) => [member.tag, member]));
     for (const [tag, member] of newMembers) {
       const oldMember = oldMembers.get(tag);
       if (!oldMember) {
