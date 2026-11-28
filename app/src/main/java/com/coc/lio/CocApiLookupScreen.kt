@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,9 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 internal object CocLookupApi {
     private const val BASE_URL = BuildConfig.COC_API_BASE_URL
@@ -67,6 +72,8 @@ internal object CocLookupApi {
             if (value.isNotBlank()) builder.appendQueryParameter(key, value)
         }
 
+        val token = CocCloudSessionStore.accessToken(context)
+            ?: throw IllegalStateException("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.")
         val connection = (URL(builder.build().toString()).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = false
@@ -74,8 +81,6 @@ internal object CocLookupApi {
             readTimeout = 25_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "COC-LIO-Android/" + BuildConfig.VERSION_NAME)
-            val token = CocCloudSessionStore.accessToken(context)
-                ?: throw IllegalStateException("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.")
             setRequestProperty("Authorization", "Bearer " + token)
         }
 
@@ -106,7 +111,7 @@ internal object CocLookupApi {
                 val message = response.optString("message").ifBlank {
                     when (status) {
                         401 -> "Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại."
-                        403 -> "Tài khoản chưa được cấp quyền tra cứu."
+                        403 -> "Tài khoản chưa được cấp quyền tra cứu hoặc chưa xác nhận điều khoản."
                         404 -> "Không tìm thấy dữ liệu công khai phù hợp."
                         429 -> "Bạn tra cứu quá nhanh. Hãy chờ một lúc rồi thử lại."
                         503 -> "API Clash of Clans chưa được cấu hình hoặc đang tạm thời không khả dụng."
@@ -122,35 +127,361 @@ internal object CocLookupApi {
     }
 }
 
+private data class CocLookupCommand(
+    val resource: String,
+    val params: Map<String, String>,
+    val subject: String,
+    val tag: String = "",
+    val title: String
+)
+
+private data class CocLookupHistoryItem(
+    val id: Long,
+    val resource: String,
+    val params: Map<String, String>,
+    val subject: String,
+    val tag: String,
+    val title: String,
+    val searchedAt: Long
+) {
+    fun command() = CocLookupCommand(resource, params, subject, tag, title)
+}
+
+private object CocLookupHistoryStore {
+    private const val PREFS = "coc_lio_lookup_history"
+    private const val LIMIT = 25
+
+    private fun key(context: Context): String {
+        val account = CocCloudSessionStore.cachedUserId(context)
+            ?: CocCloudSessionStore.cachedEmail(context)
+            ?: "no-account"
+        return "history_" + account.hashCode().toUInt().toString(16)
+    }
+
+    fun list(context: Context): List<CocLookupHistoryItem> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(context), null)
+            ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val paramsObject = item.optJSONObject("params") ?: JSONObject()
+                    val params = buildMap {
+                        val iterator = paramsObject.keys()
+                        while (iterator.hasNext()) {
+                            val name = iterator.next()
+                            put(name, paramsObject.optString(name))
+                        }
+                    }
+                    add(
+                        CocLookupHistoryItem(
+                            id = item.optLong("id"),
+                            resource = item.optString("resource"),
+                            params = params,
+                            subject = item.optString("subject"),
+                            tag = item.optString("tag"),
+                            title = item.optString("title"),
+                            searchedAt = item.optLong("searchedAt")
+                        )
+                    )
+                }
+            }.sortedByDescending { it.searchedAt }.take(LIMIT)
+        }.getOrDefault(emptyList())
+    }
+
+    fun add(context: Context, command: CocLookupCommand): List<CocLookupHistoryItem> {
+        val now = System.currentTimeMillis()
+        val params = JSONObject().apply { command.params.forEach { (key, value) -> put(key, value) } }
+        val entry = JSONObject()
+            .put("id", now)
+            .put("resource", command.resource)
+            .put("params", params)
+            .put("subject", command.subject)
+            .put("tag", command.tag)
+            .put("title", command.title)
+            .put("searchedAt", now)
+        val array = JSONArray().put(entry)
+        list(context).forEach { old ->
+            if (old.resource != command.resource || old.tag != command.tag || old.params != command.params) {
+                array.put(
+                    JSONObject()
+                        .put("id", old.id)
+                        .put("resource", old.resource)
+                        .put("params", JSONObject().apply { old.params.forEach { (key, value) -> put(key, value) } })
+                        .put("subject", old.subject)
+                        .put("tag", old.tag)
+                        .put("title", old.title)
+                        .put("searchedAt", old.searchedAt)
+                )
+            }
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(key(context), JSONArray((0 until minOf(array.length(), LIMIT)).map { array.get(it) }).toString()).apply()
+        return list(context)
+    }
+
+    fun delete(context: Context, id: Long): List<CocLookupHistoryItem> {
+        val remaining = list(context).filterNot { it.id == id }
+        save(context, remaining)
+        return remaining
+    }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(key(context)).apply()
+    }
+
+    private fun save(context: Context, items: List<CocLookupHistoryItem>) {
+        val array = JSONArray()
+        items.take(LIMIT).forEach { item ->
+            array.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("resource", item.resource)
+                    .put("params", JSONObject().apply { item.params.forEach { (key, value) -> put(key, value) } })
+                    .put("subject", item.subject)
+                    .put("tag", item.tag)
+                    .put("title", item.title)
+                    .put("searchedAt", item.searchedAt)
+            )
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key(context), array.toString()).apply()
+    }
+}
+
+private fun cocFieldLabel(key: String): String = when (key) {
+    "name" -> "Tên"
+    "tag" -> "Mã tag"
+    "townHallLevel" -> "Nhà chính"
+    "townHallWeaponLevel" -> "Vũ khí Nhà chính"
+    "builderHallLevel" -> "Nhà thợ xây"
+    "expLevel" -> "Cấp kinh nghiệm"
+    "trophies" -> "Cúp"
+    "bestTrophies" -> "Cúp cao nhất"
+    "versusTrophies" -> "Cúp Builder Base"
+    "bestVersusTrophies" -> "Cúp Builder Base cao nhất"
+    "warStars" -> "Sao chiến tranh"
+    "attackWins" -> "Thắng tấn công"
+    "defenseWins" -> "Thắng phòng thủ"
+    "donations" -> "Quân đã cho"
+    "donationsReceived" -> "Quân đã nhận"
+    "clan" -> "Bang hội"
+    "role" -> "Vai trò"
+    "league" -> "League"
+    "leagueTier" -> "Bậc League"
+    "clanLevel" -> "Cấp bang hội"
+    "members" -> "Thành viên"
+    "clanPoints" -> "Điểm bang hội"
+    "clanBuilderBasePoints" -> "Điểm Builder Base của hội"
+    "capitalPoints" -> "Điểm Thủ đô"
+    "capitalContributions" -> "Đóng góp Thủ đô"
+    "warWins" -> "Trận thắng"
+    "warLosses" -> "Trận thua"
+    "warTies" -> "Trận hòa"
+    "warFrequency" -> "Tần suất War"
+    "isWarLogPublic" -> "War Log công khai"
+    "requiredTrophies" -> "Cúp yêu cầu"
+    "requiredTownhallLevel" -> "Nhà chính yêu cầu"
+    "requiredBuilderBaseTrophies" -> "Cúp Builder Base yêu cầu"
+    "type" -> "Loại hội"
+    "description" -> "Mô tả"
+    "location" -> "Địa điểm"
+    "badgeUrls" -> "Huy hiệu"
+    "level" -> "Cấp"
+    "village" -> "Căn cứ"
+    "heroEquipment" -> "Trang bị anh hùng"
+    "equipment" -> "Trang bị"
+    "heroes" -> "Anh hùng"
+    "troops" -> "Quân đội"
+    "spells" -> "Thần chú"
+    "pets" -> "Thú cưng"
+    "achievements" -> "Thành tựu"
+    "labels" -> "Nhãn"
+    "items" -> "Danh sách kết quả"
+    "players" -> "Người chơi"
+    "clans" -> "Bang hội"
+    "attacks" -> "Lượt tấn công"
+    "opponent" -> "Đối thủ"
+    "teamSize" -> "Quy mô đội"
+    "state" -> "Trạng thái"
+    "startTime" -> "Bắt đầu"
+    "endTime" -> "Kết thúc"
+    "preparationStartTime" -> "Bắt đầu chuẩn bị"
+    "warStartTime" -> "Bắt đầu chiến tranh"
+    "destructionPercentage" -> "Phần trăm phá hủy"
+    "stars" -> "Sao"
+    "season" -> "Mùa"
+    "seasonId" -> "Mã mùa"
+    "leagueId" -> "Mã League"
+    "id" -> "ID"
+    "rank" -> "Thứ hạng"
+    "previousRank" -> "Hạng trước"
+    "countryCode" -> "Mã quốc gia"
+    "isWarLogPublic" -> "War Log công khai"
+    "raidWeekends" -> "Raid Weekend"
+    "capitalLeague" -> "League Thủ đô"
+    else -> key.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+}
+
+private fun cocJsonScalar(value: Any?): String? = when (value) {
+    null, JSONObject.NULL -> null
+    is JSONObject, is JSONArray -> null
+    is Boolean -> if (value) "Có" else "Không"
+    else -> value.toString().takeIf { it.isNotBlank() && it != "null" }
+}
+
+@Composable
+private fun CocJsonObjectCard(
+    value: JSONObject,
+    depth: Int = 0,
+    compact: Boolean = false
+) {
+    val keys = value.keys().asSequence().toList()
+    val nested = keys.filter { value.opt(it) is JSONObject || value.opt(it) is JSONArray }
+    val scalar = keys.filter { value.opt(it) !is JSONObject && value.opt(it) !is JSONArray && !value.isNull(it) }
+    val title = value.optString("name").ifBlank {
+        value.optString("tag").ifBlank { value.optString("id") }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            Modifier.padding(if (compact) 8.dp else 11.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (title.isNotBlank()) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = if (compact) 11.sp else 13.sp)
+            }
+            scalar.forEach { key ->
+                val textValue = cocJsonScalar(value.opt(key)) ?: return@forEach
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(cocFieldLabel(key), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text(textValue, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.weight(1.2f))
+                }
+            }
+            if (depth < 3) {
+                nested.forEach { key ->
+                    val child = value.opt(key)
+                    when (child) {
+                        is JSONObject -> {
+                            Text(cocFieldLabel(key), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            CocJsonObjectCard(child, depth + 1, compact = true)
+                        }
+                        is JSONArray -> CocJsonArraySection(cocFieldLabel(key), child, depth + 1)
+                    }
+                }
+            } else if (nested.isNotEmpty()) {
+                Text("Còn dữ liệu lồng nhau; mở dữ liệu API gốc để xem đầy đủ.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CocJsonArraySection(label: String, values: JSONArray, depth: Int = 0) {
+    if (values.length() == 0) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("$label · ${values.length()}", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+        val visible = minOf(values.length(), 50)
+        for (index in 0 until visible) {
+            when (val item = values.opt(index)) {
+                is JSONObject -> CocJsonObjectCard(item, depth + 1, compact = true)
+                is JSONArray -> CocJsonArraySection("Mục ${index + 1}", item, depth + 1)
+                else -> {
+                    val text = cocJsonScalar(item) ?: continue
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Text(text, modifier = Modifier.padding(9.dp), fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+        if (values.length() > visible) {
+            Text("Đã hiển thị $visible/${values.length()} mục. Dùng phân trang API nếu có trang tiếp theo.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun CocJsonDataView(data: Any?) {
+    when (data) {
+        is JSONObject -> CocJsonObjectCard(data)
+        is JSONArray -> CocJsonArraySection("Kết quả", data)
+        else -> Text(cocJsonScalar(data) ?: "API không trả về dữ liệu.")
+    }
+}
+
+@Composable
+private fun CocLookupAction(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+    ) {
+        Text(label, fontSize = 10.sp, maxLines = 2)
+    }
+}
+
 @Composable
 fun CocApiLookupScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedMode by rememberSaveable { mutableStateOf("player") }
+    var activePanel by rememberSaveable { mutableStateOf("search") }
     var searchInput by rememberSaveable { mutableStateOf("") }
     var locationIdInput by rememberSaveable { mutableStateOf("") }
     var leagueIdInput by rememberSaveable { mutableStateOf("") }
     var seasonIdInput by rememberSaveable { mutableStateOf("") }
     var warTagInput by rememberSaveable { mutableStateOf("") }
+    var minMembersInput by rememberSaveable { mutableStateOf("") }
+    var maxMembersInput by rememberSaveable { mutableStateOf("") }
+    var minClanLevelInput by rememberSaveable { mutableStateOf("") }
+    var minClanPointsInput by rememberSaveable { mutableStateOf("") }
+    var labelsInput by rememberSaveable { mutableStateOf("") }
+    var warFrequency by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var response by remember { mutableStateOf<JSONObject?>(null) }
-    var activeResource by remember { mutableStateOf("") }
-    var activeSubject by remember { mutableStateOf("") }
-    var activeTag by remember { mutableStateOf("") }
+    var currentCommand by remember { mutableStateOf<CocLookupCommand?>(null) }
     var showRaw by rememberSaveable { mutableStateOf(false) }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var historyItems by remember { mutableStateOf(CocLookupHistoryStore.list(context)) }
+    var trackedItems by remember { mutableStateOf(CocTrackedClanStore.list(context)) }
 
-    fun performLookup(resource: String, params: Map<String, String>, subject: String, tag: String = activeTag) {
+    fun reloadLocalLists() {
+        historyItems = CocLookupHistoryStore.list(context)
+        trackedItems = CocTrackedClanStore.list(context)
+    }
+
+    fun runLookup(command: CocLookupCommand, saveHistory: Boolean = true) {
         scope.launch {
             isLoading = true
             errorMessage = null
+            feedbackMessage = null
             response = null
-            activeResource = resource
-            activeSubject = subject
-            activeTag = tag
+            currentCommand = command
             showRaw = false
             try {
-                response = CocLookupApi.lookup(context, resource, params)
+                val result = CocLookupApi.lookup(context, command.resource, command.params)
+                response = result
+                if (saveHistory) {
+                    historyItems = CocLookupHistoryStore.add(context, command)
+                }
+                activePanel = "search"
             } catch (error: Exception) {
                 errorMessage = error.message ?: "Không thể hoàn tất tra cứu."
             } finally {
@@ -159,10 +490,48 @@ fun CocApiLookupScreen() {
         }
     }
 
-    val data = response?.opt("data")
-    val objectData = data as? JSONObject
-    val locationItems = objectData?.optJSONArray("items")
-    val clanItems = objectData?.optJSONArray("items")
+    fun query(resource: String, params: Map<String, String> = emptyMap(), subject: String = "other", tag: String = "", title: String) {
+        runLookup(CocLookupCommand(resource, params, subject, tag, title))
+    }
+
+    fun refreshTrackedClan(clan: CocTrackedClan) {
+        scope.launch {
+            isLoading = true
+            errorMessage = null
+            feedbackMessage = null
+            try {
+                val result = CocLookupApi.lookup(context, "clan", mapOf("tag" to clan.tag))
+                val data = result.optJSONObject("data")
+                    ?: throw IllegalStateException("API không trả về hồ sơ bang hội.")
+                val changes = CocTrackedClanStore.changedFields(clan.snapshot, data)
+                CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
+                if (changes.isNotEmpty()) {
+                    val name = data.optString("name").ifBlank { clan.name }
+                    CocLocalNotificationCenter.show(
+                        context,
+                        "clan-manual:${clan.tag}:${data.toString().hashCode()}",
+                        "Bang hội có thay đổi: $name",
+                        changes.take(5).joinToString("\n")
+                    )
+                    feedbackMessage = "Đã phát hiện ${changes.size} thay đổi ở $name."
+                } else {
+                    feedbackMessage = "Chưa phát hiện thay đổi ở ${clan.name}."
+                }
+                trackedItems = CocTrackedClanStore.list(context)
+            } catch (error: Exception) {
+                errorMessage = error.message ?: "Không thể kiểm tra bang hội."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    val resultData = response?.opt("data")
+    val resultObject = resultData as? JSONObject
+    val paging = resultObject?.optJSONObject("paging")
+    val cursors = paging?.optJSONObject("cursors")
+    val nextCursor = cursors?.optString("after")?.takeIf { it.isNotBlank() && it != "null" }
+    val previousCursor = cursors?.optString("before")?.takeIf { it.isNotBlank() && it != "null" }
 
     Column(
         modifier = Modifier
@@ -178,432 +547,390 @@ fun CocApiLookupScreen() {
             fontSize = 16.sp
         )
         Text(
-            "Tra cứu dữ liệu công khai qua API riêng của COC-LIO. Chức năng này hoạt động độc lập với BOT Discord.",
+            "Bộ công cụ tra cứu của COC-LIO. Dữ liệu lấy trực tiếp từ API công khai; không sử dụng backend, API key hoặc dữ liệu của BOT Discord.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp
+            fontSize = 10.sp
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(
-                selected = selectedMode == "player",
-                onClick = { selectedMode = "player"; response = null; errorMessage = null },
-                label = { Text("Người chơi", fontSize = 11.sp) }
-            )
-            FilterChip(
-                selected = selectedMode == "clan",
-                onClick = { selectedMode = "clan"; response = null; errorMessage = null },
-                label = { Text("Bang hội", fontSize = 11.sp) }
-            )
-            FilterChip(
-                selected = selectedMode == "clan_search",
-                onClick = { selectedMode = "clan_search"; response = null; errorMessage = null },
-                label = { Text("Tìm hội", fontSize = 11.sp) }
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            FilterChip(selected = activePanel == "search", onClick = { activePanel = "search" }, label = { Text("Tra cứu", fontSize = 10.sp) })
+            FilterChip(selected = activePanel == "history", onClick = { reloadLocalLists(); activePanel = "history" }, label = { Text("Lịch sử ${historyItems.size}", fontSize = 10.sp) })
+            FilterChip(selected = activePanel == "tracking", onClick = { reloadLocalLists(); activePanel = "tracking" }, label = { Text("Theo dõi ${trackedItems.size}", fontSize = 10.sp) })
+            FilterChip(selected = activePanel == "dashboard", onClick = { reloadLocalLists(); activePanel = "dashboard" }, label = { Text("Tổng quan", fontSize = 10.sp) })
         }
 
-        OutlinedTextField(
-            value = searchInput,
-            onValueChange = { searchInput = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = {
-                Text(
+        if (activePanel == "search") {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FilterChip(selected = selectedMode == "player", onClick = { selectedMode = "player"; response = null }, label = { Text("Người chơi", fontSize = 10.sp) })
+                FilterChip(selected = selectedMode == "clan", onClick = { selectedMode = "clan"; response = null }, label = { Text("Bang hội", fontSize = 10.sp) })
+                FilterChip(selected = selectedMode == "clan_search", onClick = { selectedMode = "clan_search"; response = null }, label = { Text("Tìm hội", fontSize = 10.sp) })
+            }
+
+            OutlinedTextField(
+                value = searchInput,
+                onValueChange = { searchInput = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(when (selectedMode) {
+                    "player" -> "Player Tag"
+                    "clan" -> "Clan Tag"
+                    else -> "Tên bang hội (tối thiểu 3 ký tự)"
+                }) },
+                placeholder = { Text(when (selectedMode) { "player" -> "#PLAYER"; "clan" -> "#CLAN"; else -> "Tên bang hội" }) },
+                singleLine = true
+            )
+            Button(
+                onClick = {
+                    val value = searchInput.trim()
                     when (selectedMode) {
-                        "player" -> "Player Tag"
-                        "clan" -> "Clan Tag"
-                        else -> "Tên bang hội (tối thiểu 3 ký tự)"
+                        "player" -> query("player", mapOf("tag" to value), "player", value, "Người chơi $value")
+                        "clan" -> query("clan", mapOf("tag" to value), "clan", value, "Bang hội $value")
+                        else -> query("clan_search", mapOf("name" to value), "search", "", "Tìm hội: $value")
                     }
-                )
-            },
-            placeholder = {
-                Text(
-                    when (selectedMode) {
-                        "player" -> "#PLAYER"
-                        "clan" -> "#CLAN"
-                        else -> "Tên bang hội"
-                    }
-                )
-            },
-            singleLine = true
-        )
-
-        Button(
-            onClick = {
-                val value = searchInput.trim()
-                if (selectedMode == "clan_search") {
-                    performLookup("clan_search", mapOf("name" to value), "search", "")
-                } else {
-                    performLookup(selectedMode, mapOf("tag" to value), selectedMode, value)
-                }
-            },
-            enabled = !isLoading && searchInput.trim().isNotEmpty(),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(if (isLoading) "ĐANG TRA CỨU..." else "TRA CỨU")
-        }
-
-        Text(
-            "Chỉ gửi tag hoặc từ khóa bạn tự nhập khi nhấn Tra cứu. COC-LIO không tự lấy tag từ JSON đã lưu và không gửi tệp JSON làng lên máy chủ.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp,
-            lineHeight = 14.sp
-        )
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(
-                Modifier.padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("TRA CỨU NÂNG CAO", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                OutlinedTextField(
-                    value = locationIdInput,
-                    onValueChange = { locationIdInput = it.filter(Char::isDigit).take(12) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Location ID") },
-                    singleLine = true
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { performLookup("locations", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Danh sách địa điểm", fontSize = 10.sp) }
-                    OutlinedButton(
-                        onClick = {
-                            performLookup("location", mapOf("locationId" to locationIdInput), "other", "")
-                        },
-                        enabled = !isLoading && locationIdInput.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Chi tiết địa điểm", fontSize = 10.sp) }
-                }
-                Text("BẢNG XẾP HẠNG", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                val rankingActions = listOf(
-                    "Người chơi nhà chính" to "ranking_players",
-                    "Bang hội nhà chính" to "ranking_clans",
-                    "Người chơi Builder Base" to "ranking_builder_players",
-                    "Bang hội Builder Base" to "ranking_builder_clans",
-                    "Clan Capital" to "ranking_capitals"
-                )
-                rankingActions.chunked(2).forEach { group ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        group.forEach { (label, resource) ->
-                            OutlinedButton(
-                                onClick = {
-                                    performLookup(resource, mapOf("locationId" to locationIdInput), "other", "")
-                                },
-                                enabled = !isLoading && locationIdInput.isNotBlank(),
-                                modifier = Modifier.weight(1f)
-                            ) { Text(label, fontSize = 9.sp, maxLines = 2) }
-                        }
-                        if (group.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-                Text("LEAGUE VÀ GOLD PASS", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { performLookup("leagues", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("League", fontSize = 10.sp) }
-                    OutlinedButton(
-                        onClick = { performLookup("league_tiers", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("League tiers", fontSize = 10.sp) }
-                    OutlinedButton(
-                        onClick = { performLookup("goldpass_current", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Gold Pass", fontSize = 10.sp) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { performLookup("warleagues", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("War League", fontSize = 10.sp) }
-                    OutlinedButton(
-                        onClick = { performLookup("builderbaseleagues", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Builder League", fontSize = 10.sp) }
-                    OutlinedButton(
-                        onClick = { performLookup("capitalleagues", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Capital League", fontSize = 10.sp) }
-                }
-                OutlinedTextField(
-                    value = leagueIdInput,
-                    onValueChange = { leagueIdInput = it.filter(Char::isDigit).take(7) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("League ID") },
-                    singleLine = true
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { performLookup("league_seasons", mapOf("leagueId" to leagueIdInput), "other", "") },
-                        enabled = !isLoading && leagueIdInput.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Mùa League", fontSize = 10.sp) }
-                    OutlinedButton(
-                        onClick = {
-                            performLookup(
-                                "league_season_rankings",
-                                mapOf("leagueId" to leagueIdInput, "seasonId" to seasonIdInput),
-                                "other",
-                                ""
-                            )
-                        },
-                        enabled = !isLoading && leagueIdInput.isNotBlank() && seasonIdInput.matches(Regex("\\d{4}-\\d{2}")),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("BXH mùa", fontSize = 10.sp) }
-                }
-                OutlinedTextField(
-                    value = seasonIdInput,
-                    onValueChange = { seasonIdInput = it.take(7) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Season ID (YYYY-MM)") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = warTagInput,
-                    onValueChange = { warTagInput = it.uppercase().take(20) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("War Tag") },
-                    singleLine = true
-                )
-                OutlinedButton(
-                    onClick = { performLookup("cwl_war", mapOf("warTag" to warTagInput), "other", "") },
-                    enabled = !isLoading && warTagInput.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("TRA CỨU TRẬN CWL") }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { performLookup("clan_labels", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Nhãn bang hội", fontSize = 10.sp) }
-                    OutlinedButton(
-                        onClick = { performLookup("player_labels", emptyMap(), "other", "") },
-                        enabled = !isLoading,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Nhãn người chơi", fontSize = 10.sp) }
-                }
-            }
-        }
-
-        errorMessage?.let { message ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    message,
-                    modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        if (response != null) {
-            Text(
-                when (activeResource) {
-                    "player" -> "HỒ SƠ NGƯỜI CHƠI"
-                    "clan", "clan_search" -> "THÔNG TIN BANG HỘI"
-                    "player_battlelog" -> "NHẬT KÝ GIAO TRANH"
-                    "player_leaguehistory" -> "LỊCH SỬ LEAGUE"
-                    "clan_members" -> "THÀNH VIÊN BANG HỘI"
-                    "clan_currentwar" -> "CHIẾN TRANH HIỆN TẠI"
-                    "clan_warlog" -> "LỊCH SỬ CHIẾN TRANH"
-                    "clan_cwl_group" -> "NHÓM CWL"
-                    "clan_raid" -> "RAID WEEKEND"
-                    "cwl_war" -> "TRẬN CWL"
-                    else -> "KẾT QUẢ API"
                 },
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-
-            if (activeResource == "locations" && locationItems != null) {
-                val locations = locationItems
-                Text("Chọn một địa điểm để dùng cho bảng xếp hạng:", fontSize = 11.sp)
-                for (index in 0 until locations.length()) {
-                    val item = locations.optJSONObject(index) ?: continue
-                    val id = item.opt("id")?.toString().orEmpty()
-                    val name = item.optString("name").ifBlank { "Địa điểm" }
-                    OutlinedButton(
-                        onClick = {
-                            locationIdInput = id
-                            errorMessage = null
-                        },
-                        enabled = id.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("$name  •  ID $id", fontSize = 10.sp) }
-                }
-            }
-
-            if (activeResource == "clan_search" && clanItems != null) {
-                if (clanItems.length() == 0) {
-                    Text("Không tìm thấy bang hội phù hợp.", fontSize = 12.sp)
-                } else {
-                    for (index in 0 until clanItems.length()) {
-                        val item = clanItems.optJSONObject(index) ?: continue
-                        val clanName = item.optString("name").ifBlank { "Bang hội" }
-                        val clanTag = item.optString("tag")
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Column(Modifier.padding(10.dp)) {
-                                Text(clanName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(
-                                    listOf(
-                                        clanTag,
-                                        item.optString("clanLevel").takeIf { it.isNotBlank() }?.let { "Cấp $it" },
-                                        item.optString("members").takeIf { it.isNotBlank() }?.let { "$it thành viên" }
-                                    ).filterNotNull().filter { it.isNotBlank() }.joinToString("  •  "),
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                OutlinedButton(
-                                    onClick = {
-                                        searchInput = clanTag
-                                        performLookup("clan", mapOf("tag" to clanTag), "clan", clanTag)
-                                    },
-                                    enabled = clanTag.isNotBlank()
-                                ) { Text("MỞ HỒ SƠ", fontSize = 10.sp) }
-                            }
-                        }
-                    }
-                }
-            } else if (objectData != null) {
-                val fields = when (activeSubject) {
-                    "player" -> listOf(
-                        "name" to "Tên",
-                        "tag" to "Player Tag",
-                        "townHallLevel" to "Nhà chính",
-                        "townHallWeaponLevel" to "Vũ khí Nhà chính",
-                        "expLevel" to "Cấp kinh nghiệm",
-                        "trophies" to "Cúp",
-                        "bestTrophies" to "Cúp cao nhất",
-                        "warStars" to "Sao chiến tranh",
-                        "attackWins" to "Thắng tấn công",
-                        "defenseWins" to "Thắng phòng thủ",
-                        "donations" to "Quân đã cho",
-                        "donationsReceived" to "Quân đã nhận"
-                    )
-                    "clan" -> listOf(
-                        "name" to "Tên bang hội",
-                        "tag" to "Clan Tag",
-                        "clanLevel" to "Cấp bang hội",
-                        "members" to "Thành viên",
-                        "clanPoints" to "Điểm bang hội",
-                        "warWins" to "Thắng chiến tranh",
-                        "warLosses" to "Thua chiến tranh",
-                        "warTies" to "Hòa chiến tranh",
-                        "warFrequency" to "Tần suất chiến tranh",
-                        "type" to "Loại bang hội",
-                        "isWarLogPublic" to "War Log công khai"
-                    )
-                    else -> emptyList()
-                }
-                val visibleFields = fields.mapNotNull { (key, label) ->
-                    if (!objectData.has(key) || objectData.isNull(key)) null
-                    else {
-                        val value = objectData.opt(key)?.toString()?.takeIf { it.isNotBlank() && it != "null" } ?: return@mapNotNull null
-                        label to value
-                    }
-                }
-                if (visibleFields.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(
-                            Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            visibleFields.forEach { (label, value) ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                                    Text(value, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            val detailActions = when (activeSubject) {
-                "player" -> listOf(
-                    Triple("Battle Log", "player_battlelog", "player"),
-                    Triple("Lịch sử League", "player_leaguehistory", "player")
-                )
-                "clan" -> listOf(
-                    Triple("Thành viên", "clan_members", "clan"),
-                    Triple("War hiện tại", "clan_currentwar", "clan"),
-                    Triple("War Log", "clan_warlog", "clan"),
-                    Triple("CWL", "clan_cwl_group", "clan"),
-                    Triple("Raid Weekend", "clan_raid", "clan")
-                )
-                else -> emptyList()
-            }
-            if (detailActions.isNotEmpty()) {
-                Text("DỮ LIỆU CHI TIẾT", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                detailActions.chunked(2).forEach { group ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        group.forEach { (label, resource, subject) ->
-                            OutlinedButton(
-                                onClick = {
-                                    performLookup(resource, mapOf("tag" to activeTag), subject, activeTag)
-                                },
-                                enabled = !isLoading,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(label, fontSize = 10.sp, maxLines = 1)
-                            }
-                        }
-                        if (group.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-
-            OutlinedButton(
-                onClick = { showRaw = !showRaw },
+                enabled = !isLoading && searchInput.trim().isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (showRaw) "ẨN DỮ LIỆU API GỐC" else "XEM TOÀN BỘ DỮ LIỆU API") }
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(7.dp))
+                }
+                Text(if (isLoading) "ĐANG TRA CỨU..." else "TRA CỨU")
+            }
 
-            if (showRaw) {
+            if (selectedMode == "clan_search") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("BỘ LỌC TÌM BANG HỘI", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        OutlinedTextField(
+                            value = locationIdInput,
+                            onValueChange = { locationIdInput = it.filter(Char::isDigit).take(12) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Location ID (chọn từ danh sách địa điểm)") },
+                            singleLine = true
+                        )
+                        CocLookupAction(
+                            label = "LẤY DANH SÁCH ĐỊA ĐIỂM",
+                            onClick = { query("locations", emptyMap(), title = "Danh sách địa điểm") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(value = minMembersInput, onValueChange = { minMembersInput = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), label = { Text("Ít nhất thành viên") }, singleLine = true)
+                            OutlinedTextField(value = maxMembersInput, onValueChange = { maxMembersInput = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), label = { Text("Nhiều nhất") }, singleLine = true)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(value = minClanLevelInput, onValueChange = { minClanLevelInput = it.filter(Char::isDigit).take(3) }, modifier = Modifier.weight(1f), label = { Text("Cấp hội tối thiểu") }, singleLine = true)
+                            OutlinedTextField(value = minClanPointsInput, onValueChange = { minClanPointsInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier.weight(1f), label = { Text("Điểm hội tối thiểu") }, singleLine = true)
+                        }
+                        Text("TẦN SUẤT CHIẾN TRANH", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("" to "Bất kỳ", "always" to "Luôn", "moreThanOncePerWeek" to ">1/tuần").forEach { (value, label) ->
+                                FilterChip(selected = warFrequency == value, onClick = { warFrequency = value }, label = { Text(label, fontSize = 9.sp) })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("oncePerWeek" to "1/tuần", "lessThanOncePerWeek" to "<1/tuần", "never" to "Không").forEach { (value, label) ->
+                                FilterChip(selected = warFrequency == value, onClick = { warFrequency = value }, label = { Text(label, fontSize = 9.sp) })
+                            }
+                        }
+                        OutlinedTextField(value = labelsInput, onValueChange = { labelsInput = it.filter { ch -> ch.isDigit() || ch == ',' }.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("ID nhãn hội, cách nhau bằng dấu phẩy") }, singleLine = true)
+                        Button(
+                            onClick = {
+                                val params = buildMap {
+                                    put("name", searchInput.trim())
+                                    if (locationIdInput.isNotBlank()) put("locationId", locationIdInput)
+                                    if (minMembersInput.isNotBlank()) put("minMembers", minMembersInput)
+                                    if (maxMembersInput.isNotBlank()) put("maxMembers", maxMembersInput)
+                                    if (minClanLevelInput.isNotBlank()) put("minClanLevel", minClanLevelInput)
+                                    if (minClanPointsInput.isNotBlank()) put("minClanPoints", minClanPointsInput)
+                                    if (warFrequency.isNotBlank()) put("warFrequency", warFrequency)
+                                    if (labelsInput.isNotBlank()) put("labels", labelsInput)
+                                }
+                                query("clan_search", params, "search", "", "Tìm hội có bộ lọc: ${searchInput.trim()}")
+                            },
+                            enabled = !isLoading && searchInput.trim().length >= 3,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("TÌM THEO BỘ LỌC") }
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("HỘI & CHIẾN TRANH", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Nhập Clan Tag ở phía trên, sau đó mở từng dữ liệu chi tiết.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CocLookupAction("Danh sách địa điểm", onClick = { query("locations", title = "Địa điểm") }, modifier = Modifier.weight(1f))
+                        CocLookupAction("League", onClick = { query("leagues", title = "Danh sách League") }, modifier = Modifier.weight(1f))
+                        CocLookupAction("Gold Pass", onClick = { query("goldpass_current", title = "Gold Pass hiện tại") }, modifier = Modifier.weight(1f))
+                    }
+                    Text("BẢNG XẾP HẠNG", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    OutlinedTextField(value = locationIdInput, onValueChange = { locationIdInput = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("Location ID") }, singleLine = true)
+                    val rankings = listOf(
+                        "Người chơi Nhà chính" to "ranking_players",
+                        "Bang hội Nhà chính" to "ranking_clans",
+                        "Người chơi Builder Base" to "ranking_builder_players",
+                        "Bang hội Builder Base" to "ranking_builder_clans",
+                        "Clan Capital" to "ranking_capitals"
+                    )
+                    rankings.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            row.forEach { (label, resource) ->
+                                CocLookupAction(label, enabled = !isLoading && locationIdInput.isNotBlank(), onClick = { query(resource, mapOf("locationId" to locationIdInput), "ranking", title = label) }, modifier = Modifier.weight(1f))
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    Text("LEAGUE & DỮ LIỆU", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CocLookupAction("War League", onClick = { query("warleagues", title = "War League") }, modifier = Modifier.weight(1f))
+                        CocLookupAction("Builder League", onClick = { query("builderbaseleagues", title = "Builder League") }, modifier = Modifier.weight(1f))
+                        CocLookupAction("Capital League", onClick = { query("capitalleagues", title = "Capital League") }, modifier = Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CocLookupAction("League tiers", onClick = { query("league_tiers", title = "League tiers") }, modifier = Modifier.weight(1f))
+                        CocLookupAction("Nhãn người chơi", onClick = { query("player_labels", title = "Nhãn người chơi") }, modifier = Modifier.weight(1f))
+                        CocLookupAction("Nhãn bang hội", onClick = { query("clan_labels", title = "Nhãn bang hội") }, modifier = Modifier.weight(1f))
+                    }
+                    OutlinedTextField(value = leagueIdInput, onValueChange = { leagueIdInput = it.filter(Char::isDigit).take(7) }, modifier = Modifier.fillMaxWidth(), label = { Text("League ID") }, singleLine = true)
+                    OutlinedTextField(value = seasonIdInput, onValueChange = { seasonIdInput = it.take(7) }, modifier = Modifier.fillMaxWidth(), label = { Text("Season ID (YYYY-MM)") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CocLookupAction("Mùa League", enabled = !isLoading && leagueIdInput.isNotBlank(), onClick = { query("league_seasons", mapOf("leagueId" to leagueIdInput), "league", title = "Mùa League") }, modifier = Modifier.weight(1f))
+                        CocLookupAction("BXH mùa", enabled = !isLoading && leagueIdInput.isNotBlank() && seasonIdInput.matches(Regex("\\d{4}-\\d{2}")), onClick = { query("league_season_rankings", mapOf("leagueId" to leagueIdInput, "seasonId" to seasonIdInput), "ranking", title = "Bảng xếp hạng mùa") }, modifier = Modifier.weight(1f))
+                    }
+                    OutlinedTextField(value = warTagInput, onValueChange = { warTagInput = it.uppercase().take(20) }, modifier = Modifier.fillMaxWidth(), label = { Text("War Tag") }, singleLine = true)
+                    CocLookupAction("TRA CỨU TRẬN CWL", enabled = !isLoading && warTagInput.isNotBlank(), onClick = { query("cwl_war", mapOf("warTag" to warTagInput), "war", title = "Trận CWL") }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            Text(
+                "Chỉ tag, từ khóa và bộ lọc bạn chủ động nhập mới được gửi đến API. JSON làng và dữ liệu đã lưu không được gửi đi.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp
+            )
+        }
+
+        if (activePanel == "history") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text("LỊCH SỬ TRA CỨU", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                TextButton(onClick = { showClearHistoryDialog = true }, enabled = historyItems.isNotEmpty()) { Text("Xóa tất cả", fontSize = 10.sp) }
+            }
+            Text("Lưu cục bộ trên thiết bị, tối đa 25 mục cho tài khoản đang đăng nhập. Không đồng bộ lên máy chủ.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (historyItems.isEmpty()) Text("Chưa có lịch sử tra cứu.", fontSize = 11.sp)
+            historyItems.forEach { item ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(item.title, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(item.searchedAt)), fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CocLookupAction("MỞ LẠI", onClick = { runLookup(item.command(), saveHistory = false) }, modifier = Modifier.weight(1f))
+                            CocLookupAction("XÓA", onClick = { historyItems = CocLookupHistoryStore.delete(context, item.id) }, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (activePanel == "tracking") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text("BANG HỘI ĐANG THEO DÕI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                TextButton(onClick = {
+                    trackedItems = CocTrackedClanStore.list(context)
+                    trackedItems.firstOrNull()?.let { refreshTrackedClan(it) }
+                }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra đầu tiên", fontSize = 9.sp) }
+            }
+            Text("Tối đa 10 hội trên thiết bị. COC-LIO tự kiểm tra nền khoảng 6 giờ/lần khi có mạng; Android có thể trì hoãn tác vụ.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (trackedItems.isEmpty()) Text("Chưa theo dõi hội nào. Mở hồ sơ bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
+            trackedItems.forEach { clan ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(clan.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(clan.tag, fontFamily = FontFamily.Monospace, fontSize = 9.sp)
+                        Text(
+                            if (clan.lastCheckedAt > 0L) "Kiểm tra gần nhất: " + SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(clan.lastCheckedAt)) else "Chưa kiểm tra",
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            CocLookupAction("Hồ sơ", onClick = { query("clan", mapOf("tag" to clan.tag), "clan", clan.tag, "Bang hội ${clan.name}") }, modifier = Modifier.weight(1f))
+                            CocLookupAction("Kiểm tra", enabled = !isLoading, onClick = { refreshTrackedClan(clan) }, modifier = Modifier.weight(1f))
+                            CocLookupAction("Bỏ theo dõi", onClick = { CocTrackedClanStore.remove(context, clan.tag); reloadLocalLists() }, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (activePanel == "dashboard") {
+            Text("TỔNG QUAN TRA CỨU", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("Lịch sử", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(historyItems.size.toString(), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("Hội theo dõi", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(trackedItems.size.toString(), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+            Text("Tra cứu gần đây", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            historyItems.take(5).forEach { item ->
+                CocLookupAction(item.title, onClick = { runLookup(item.command(), saveHistory = false) }, modifier = Modifier.fillMaxWidth())
+            }
+            Text("Danh sách hội đang theo dõi", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            trackedItems.forEach { clan ->
+                CocLookupAction("${clan.name} · ${clan.tag}", onClick = { query("clan", mapOf("tag" to clan.tag), "clan", clan.tag, "Bang hội ${clan.name}") }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+
+        if (errorMessage != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                Text(errorMessage.orEmpty(), modifier = Modifier.padding(11.dp), color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 11.sp)
+            }
+        }
+        if (feedbackMessage != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                Text(feedbackMessage.orEmpty(), modifier = Modifier.padding(11.dp), fontSize = 10.sp)
+            }
+        }
+
+        if (activePanel == "search" && response != null && currentCommand != null) {
+            val command = currentCommand!!
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text(command.title.uppercase(Locale.getDefault()), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Ẩn JSON" else "JSON gốc", fontSize = 9.sp) }
+            }
+
+            if (command.subject == "clan" && resultObject != null) {
+                val tag = resultObject.optString("tag").ifBlank { command.tag }
+                val name = resultObject.optString("name").ifBlank { tag }
+                val alreadyTracked = trackedItems.any { it.tag.equals(tag, ignoreCase = true) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CocLookupAction(
+                        if (alreadyTracked) "ĐÃ THEO DÕI" else "THEO DÕI HỘI",
+                        enabled = !alreadyTracked && tag.isNotBlank() && trackedItems.size < 10,
+                        onClick = {
+                            val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
+                            reloadLocalLists()
+                            feedbackMessage = if (saved) "Đã thêm $name vào danh sách theo dõi trên thiết bị." else "Đã đạt giới hạn 10 bang hội theo dõi."
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    CocLookupAction("MỞ DANH SÁCH THEO DÕI", onClick = { reloadLocalLists(); activePanel = "tracking" }, modifier = Modifier.weight(1f))
+                }
+            }
+
+            if (command.subject == "player") {
+                Text("Hồ sơ người chơi bao gồm quân đội, anh hùng, thần chú, thú cưng, trang bị, thành tựu và thông tin căn cứ do API trả về.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    CocLookupAction("Battle Log", onClick = { query("player_battlelog", mapOf("tag" to command.tag), "player_detail", command.tag, "Battle Log ${command.tag}") }, modifier = Modifier.weight(1f))
+                    CocLookupAction("Lịch sử League", onClick = { query("player_leaguehistory", mapOf("tag" to command.tag), "player_detail", command.tag, "Lịch sử League ${command.tag}") }, modifier = Modifier.weight(1f))
+                }
+            }
+            if (command.subject == "clan") {
+                val actions = listOf(
+                    "Thành viên" to "clan_members",
+                    "War hiện tại" to "clan_currentwar",
+                    "War Log" to "clan_warlog",
+                    "Nhóm CWL" to "clan_cwl_group",
+                    "Raid Weekend" to "clan_raid"
+                )
+                actions.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        row.forEach { (label, resource) ->
+                            CocLookupAction(label, onClick = { query(resource, mapOf("tag" to command.tag), "clan_detail", command.tag, "$label ${command.tag}") }, modifier = Modifier.weight(1f))
+                        }
+                        if (row.size < 3) repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+
+            if (command.resource == "locations" && resultObject?.optJSONArray("items") != null) {
+                Text("Chọn địa điểm để sử dụng cho bảng xếp hạng hoặc bộ lọc hội.", fontSize = 10.sp)
+                val locations = resultObject.optJSONArray("items")!!
+                for (index in 0 until minOf(locations.length(), 50)) {
+                    val location = locations.optJSONObject(index) ?: continue
+                    val id = location.opt("id")?.toString().orEmpty()
+                    val name = location.optString("name").ifBlank { "Địa điểm" }
+                    CocLookupAction("$name · ID $id", enabled = id.isNotBlank(), onClick = {
+                        locationIdInput = id
+                        feedbackMessage = "Đã chọn $name (ID $id)."
+                    }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            if (resultData != null) CocJsonDataView(resultData)
+            else Text("API không trả về trường data.", fontSize = 10.sp)
+
+            if (showRaw) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        (data?.toString() ?: response?.toString() ?: "").let { raw ->
-                            if (raw.length > 80_000) raw.take(80_000) + "\n… Đã rút gọn nội dung hiển thị."
-                            else raw
+                        (resultData?.toString() ?: response.toString()).let { raw ->
+                            if (raw.length > 80_000) raw.take(80_000) + "\n… Đã rút gọn nội dung hiển thị." else raw
                         },
                         modifier = Modifier.padding(10.dp),
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 9.sp,
-                        lineHeight = 12.sp
+                        fontSize = 8.sp,
+                        lineHeight = 11.sp
+                    )
+                }
+            }
+
+            if (nextCursor != null || previousCursor != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    CocLookupAction(
+                        "TRANG TRƯỚC",
+                        enabled = !isLoading && previousCursor != null,
+                        onClick = {
+                            val params = command.params.toMutableMap().apply {
+                                remove("after")
+                                put("before", previousCursor.orEmpty())
+                            }
+                            runLookup(command.copy(params = params), saveHistory = false)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    CocLookupAction(
+                        "TRANG SAU",
+                        enabled = !isLoading && nextCursor != null,
+                        onClick = {
+                            val params = command.params.toMutableMap().apply {
+                                remove("before")
+                                put("after", nextCursor.orEmpty())
+                            }
+                            runLookup(command.copy(params = params), saveHistory = false)
+                        },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+
+        Spacer(Modifier.height(14.dp))
+    }
+
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            title = { Text("Xóa toàn bộ lịch sử?") },
+            text = { Text("Lịch sử tra cứu cục bộ của tài khoản hiện tại sẽ bị xóa khỏi thiết bị.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    CocLookupHistoryStore.clear(context)
+                    historyItems = emptyList()
+                    showClearHistoryDialog = false
+                }) { Text("Xóa") }
+            },
+            dismissButton = { TextButton(onClick = { showClearHistoryDialog = false }) { Text("Hủy") } }
+        )
     }
 }
