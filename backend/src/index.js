@@ -935,6 +935,7 @@ async function updateAppUpdatePolicy(request, env, session) {
 
 const MAX_TRACKING_TARGETS_PER_USER = 10;
 const MAX_TRACKING_CHECKS_PER_CRON = 5;
+const MAX_FCM_SENDS_PER_CRON = 20;
 const TRACKING_INTERVAL_SECONDS = 60;
 let cachedFcmAccessToken = "";
 let cachedFcmAccessTokenExpiresAt = 0;
@@ -1226,6 +1227,7 @@ async function runCocTrackingMonitor(env) {
   ).bind(REQUIRED_CONSENT_VERSION, now, now, MAX_TRACKING_CHECKS_PER_CRON).all();
   let checked = 0;
   let changedCount = 0;
+  let fcmSendCount = 0;
   for (const target of dueResult.results || []) {
     const claim = await env.DB.prepare(
       "UPDATE coc_tracking_snapshots SET lease_until = ? " +
@@ -1292,40 +1294,52 @@ async function runCocTrackingMonitor(env) {
     checked++;
     if (!changes.length) continue;
     changedCount++;
-    const subscribers = await env.DB.prepare(
-      "SELECT t.user_id FROM coc_tracking_targets t JOIN users u ON u.id = t.user_id " +
-      "WHERE t.kind = ? AND t.tag = ? AND u.status = 'ACTIVE' AND u.required_consent_version = ?"
+    const watchers = await env.DB.prepare(
+      "SELECT t.user_id, f.token_hash, f.token FROM coc_tracking_targets t " +
+      "JOIN users u ON u.id = t.user_id " +
+      "LEFT JOIN fcm_devices f ON f.user_id = t.user_id " +
+      "WHERE t.kind = ? AND t.tag = ? AND u.status = 'ACTIVE' " +
+      "AND u.required_consent_version = ?"
     ).bind(target.kind, target.tag, REQUIRED_CONSENT_VERSION).all();
     const title = (target.kind === "player" ? "Làng người chơi thay đổi: " : "Bang hội thay đổi: ") +
       String(data.name || target.display_name || "#" + target.tag).slice(0, 100);
     const body = changes.slice(0, 5).join("\n").slice(0, 1000);
-    for (const subscriber of subscribers.results || []) {
+    const payloadJson = JSON.stringify({ kind: target.kind + "_change", tag: target.tag, changes });
+    const notificationByUser = new Map();
+    const insertStatements = [];
+    for (const watcher of watchers.results || []) {
+      if (notificationByUser.has(watcher.user_id)) continue;
       const notificationId = crypto.randomUUID().replace(/-/g, "");
-      await env.DB.prepare(
-        "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
-        "VALUES (?, ?, 'community', ?, ?, ?, ?)"
-      ).bind(notificationId, subscriber.user_id, title, body,
-        JSON.stringify({ kind: target.kind + "_change", tag: target.tag, changes }), now).run();
-      const devices = await env.DB.prepare(
-        "SELECT token_hash, token FROM fcm_devices WHERE user_id = ?"
-      ).bind(subscriber.user_id).all();
-      for (const device of devices.results || []) {
-        try {
-          const sent = await sendFcmData(env, device.token, {
-            id: notificationId,
-            type: "community",
-            title,
-            body,
-            kind: target.kind + "_change",
-            tag: target.tag
-          });
-          if (sent === "invalid") {
-            await env.DB.prepare("DELETE FROM fcm_devices WHERE token_hash = ?")
-              .bind(device.token_hash).run();
-          }
-        } catch {
-          // Keep the D1 inbox item for the existing Android sync fallback.
+      notificationByUser.set(watcher.user_id, notificationId);
+      insertStatements.push(
+        env.DB.prepare(
+          "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+          "VALUES (?, ?, 'community', ?, ?, ?, ?)"
+        ).bind(notificationId, watcher.user_id, title, body, payloadJson, now)
+      );
+    }
+    if (insertStatements.length) await env.DB.batch(insertStatements);
+    for (const watcher of watchers.results || []) {
+      if (!watcher.token || fcmSendCount >= MAX_FCM_SENDS_PER_CRON) continue;
+      const notificationId = notificationByUser.get(watcher.user_id);
+      if (!notificationId) continue;
+      try {
+        const sent = await sendFcmData(env, watcher.token, {
+          id: notificationId,
+          type: "community",
+          title,
+          body,
+          kind: target.kind + "_change",
+          tag: target.tag
+        });
+        fcmSendCount++;
+        if (sent === "invalid" && watcher.token_hash) {
+          await env.DB.prepare("DELETE FROM fcm_devices WHERE token_hash = ?")
+            .bind(watcher.token_hash).run();
         }
+      } catch {
+        fcmSendCount++;
+        // Keep the D1 inbox item for the existing Android sync fallback.
       }
     }
   }
