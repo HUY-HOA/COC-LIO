@@ -699,7 +699,7 @@ private fun CocLioApp(
     LaunchedEffect(Unit) {
         try {
             val restored = CocCloudApi.restoreSession(context)
-            if (restored != null) {
+            if (restored != null && restored.requiredConsentVersion == AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
                 val savedProfile = AccountProfileStore.active(context)
                 googleAccountEmail = restored.email
                 activeProfile = if (
@@ -708,11 +708,20 @@ private fun CocLioApp(
                 ) savedProfile else restored.email
                 accountProfileReadyForEmail = restored.email
                 accountProfileReady = true
+                requiresConsentUpdate = false
+            } else if (restored != null) {
+                // Keep the server session, but block app access until the current data notice is accepted.
+                googleAccountEmail = null
+                activeProfile = "local"
+                accountProfileReadyForEmail = null
+                accountProfileReady = false
+                requiresConsentUpdate = true
             } else {
                 activeProfile = "local"
                 googleAccountEmail = null
                 accountProfileReadyForEmail = null
                 accountProfileReady = false
+                requiresConsentUpdate = false
             }
         } catch (error: Exception) {
             activeProfile = "local"
