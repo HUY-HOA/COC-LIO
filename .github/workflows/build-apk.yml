@@ -75,6 +75,24 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Validate Firebase Cloud Messaging release configuration
+        shell: bash
+        env:
+          COC_LIO_FIREBASE_API_KEY: ${{ secrets.COC_LIO_FIREBASE_API_KEY }}
+          COC_LIO_FIREBASE_APP_ID: ${{ secrets.COC_LIO_FIREBASE_APP_ID }}
+          COC_LIO_FIREBASE_PROJECT_ID: ${{ secrets.COC_LIO_FIREBASE_PROJECT_ID }}
+          COC_LIO_FIREBASE_SENDER_ID: ${{ secrets.COC_LIO_FIREBASE_SENDER_ID }}
+          COC_LIO_FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.COC_LIO_FCM_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          for name in COC_LIO_FIREBASE_API_KEY COC_LIO_FIREBASE_APP_ID COC_LIO_FIREBASE_PROJECT_ID COC_LIO_FIREBASE_SENDER_ID COC_LIO_FCM_SERVICE_ACCOUNT_JSON; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Thiếu GitHub Actions secret $name. Cần cấu hình Firebase Messaging trước khi phát hành APK có thông báo đẩy."
+              exit 1
+            fi
+          done
+          printf '%s' "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" | python3 -c 'import json,os,sys; x=json.load(sys.stdin); assert x.get("client_email") and x.get("private_key"), "FCM service account JSON is incomplete"; assert str(x.get("project_id", "")).strip() == os.environ["COC_LIO_FIREBASE_PROJECT_ID"].strip(), "FCM service account project does not match the Android Firebase project"; print("Android Firebase and FCM service-account configuration match.")'
+
       - name: Prepare Android signing key
         id: signing
         shell: bash
