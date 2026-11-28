@@ -565,6 +565,7 @@ async function lookupCocApi(request, env, session) {
 
 
 const MAX_TRACKED_TARGETS_PER_USER = 10;
+const MAX_PUSH_DEVICES_PER_USER = 3;
 const TRACKING_BATCH_SIZE = 5;
 const TRACKING_CONCURRENCY = 2;
 const TRACKING_INTERVAL_SECONDS = 60;
@@ -975,7 +976,11 @@ async function registerPushDevice(request, env, session) {
     "VALUES (?, ?, 'android', ?, ?, ?, ?) ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id, " +
     "platform = 'android', device_label = excluded.device_label, updated_at = excluded.updated_at, last_seen_at = excluded.last_seen_at"
   ).bind(token, session.user_id, deviceLabel, Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000)).run();
-  return { registered: true };
+  await env.DB.prepare(
+    "DELETE FROM push_devices WHERE user_id = ? AND token NOT IN (" +
+    "SELECT token FROM push_devices WHERE user_id = ? ORDER BY last_seen_at DESC, updated_at DESC LIMIT ?)"
+  ).bind(session.user_id, session.user_id, MAX_PUSH_DEVICES_PER_USER).run();
+  return { registered: true, deviceLimit: MAX_PUSH_DEVICES_PER_USER };
 }
 
 async function unregisterPushDevice(request, env, session) {
