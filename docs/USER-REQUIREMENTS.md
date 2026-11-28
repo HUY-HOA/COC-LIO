@@ -75,7 +75,7 @@
 - COC-LIO có proxy API riêng trên Worker COC-LIO, rate limit riêng và secret riêng. Có thể cùng dùng nguồn API dữ liệu Clash of Clans nhưng không phụ thuộc BOT Discord.
 - Chỉ gửi tag/từ khóa/bộ lọc do người dùng chủ động nhập; riêng Clan Tag trong danh sách theo dõi được gửi lại theo chu kỳ nền sau khi người dùng chủ động thêm hội vào danh sách. Không tự trích tag từ JSON đã lưu; không gửi JSON làng, lịch sử JSON hoặc hồ sơ Google cho nhà cung cấp API.
 - Lịch sử tra cứu tối đa 25 mục chỉ lưu cục bộ. Danh sách theo dõi tối đa 10 Clan/tài khoản được đồng bộ lên Cloudflare D1 để máy chủ kiểm tra độc lập; không tự trích Player Tag từ JSON làng.
-- Worker Cron kiểm tra theo chu kỳ khoảng 1 phút, tối đa 15 Clan duy nhất mỗi lượt; so sánh snapshot Clan và danh sách thành viên công khai, phát hiện thay đổi và gửi FCM. Snapshot được dùng chung theo Clan Tag và xóa khi không còn ai theo dõi; sự kiện thay đổi giữ 30 ngày.
+- Worker Cron kiểm tra theo chu kỳ khoảng 1 phút, tối đa 5 Clan duy nhất mỗi lượt; so sánh snapshot Clan và danh sách thành viên công khai, phát hiện thay đổi và gửi FCM. Snapshot được dùng chung theo Clan Tag và xóa khi không còn ai theo dõi; sự kiện thay đổi giữ 30 ngày.
 - FCM là dịch vụ push duy nhất; Firebase chỉ dùng Messaging, không bật Auth/Firestore/Analytics/Crashlytics. Cần quyền POST_NOTIFICATIONS. API upstream, FCM, Android/OEM và mạng có thể trì hoãn; không bảo đảm tức thời tuyệt đối.
 - Không nhúng khóa API vào APK. Chức năng API trực tuyến yêu cầu phiên COC-LIO hợp lệ và quyền truy cập ở phía Worker.
 
