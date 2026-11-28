@@ -1728,6 +1728,10 @@ private fun GoogleLoginStartScreen(
     onGoogleSignIn: () -> Unit
 ) {
     val context = LocalContext.current
+    var legacyTrackedClans by remember { mutableStateOf(emptyList<CocTrackedClan>()) }
+    LaunchedEffect(requiresConsentUpdate) {
+        legacyTrackedClans = if (requiresConsentUpdate) CocTrackedClanStore.list(context) else emptyList()
+    }
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1773,6 +1777,58 @@ private fun GoogleLoginStartScreen(
                     lineHeight = 14.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
+                if (requiresConsentUpdate && legacyTrackedClans.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            MaterialText(
+                                "Danh sách Clan đang theo dõi từ phiên bản cũ",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            MaterialText(
+                                "Các tag dưới đây vẫn chỉ lưu trên điện thoại. Xóa mục nào bạn không muốn chuyển lên máy chủ khi chấp nhận chính sách mới.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                                lineHeight = 13.sp
+                            )
+                            legacyTrackedClans.forEach { trackedClan ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        MaterialText(
+                                            trackedClan.name,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 10.sp
+                                        )
+                                        MaterialText(
+                                            trackedClan.tag,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 9.sp
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            CocTrackedClanStore.remove(context, trackedClan.tag)
+                                            legacyTrackedClans = CocTrackedClanStore.list(context)
+                                        },
+                                        enabled = !isBusy
+                                    ) {
+                                        MaterialText("XÓA", fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
