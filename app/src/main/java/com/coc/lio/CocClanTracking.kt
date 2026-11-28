@@ -24,7 +24,7 @@ internal data class CocTrackedClan(
 
 internal object CocTrackedClanStore {
     private const val PREFS = "coc_lio_clan_tracking"
-    private const val MAX_TRACKED = 10
+    private const val MAX_TRACKED = 20
 
     private fun profileKey(context: Context): String {
         val identity = CocCloudSessionStore.cachedUserId(context)
