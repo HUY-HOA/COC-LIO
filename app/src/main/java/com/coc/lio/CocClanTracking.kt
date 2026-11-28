@@ -88,7 +88,6 @@ internal object CocTrackedClanStore {
             existing.add(0, item)
         }
         write(context, existing)
-        CocClanTrackingScheduler.schedule(context)
         return true
     }
 
