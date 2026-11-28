@@ -55,32 +55,20 @@ internal object CocPushManager {
     }
 
     private suspend fun syncServerWatchlist(context: Context, accountId: String): Boolean {
-        val local = CocTrackedClanStore.list(context)
-        for (clan in local) {
-            try {
-                CocCloudApi.addTrackedClan(context, clan.tag, clan.name)
-            } catch (_: Exception) {
-                return false
-            }
-        }
-
         val remote = try {
             CocCloudApi.listServerTrackedClans(context).optJSONArray("clans")
                 ?: return false
         } catch (_: Exception) {
             return false
         }
+        val remoteTags = mutableSetOf<String>()
         for (index in 0 until remote.length()) {
             val item = remote.optJSONObject(index) ?: continue
             val tag = "#" + item.optString("tag").trim().removePrefix("#").uppercase()
-            if (tag.isBlank()) continue
+            if (tag == "#") continue
+            remoteTags.add(tag)
             val name = item.optString("name").ifBlank { tag }
-            CocTrackedClanStore.updateLastChecked(
-                context,
-                tag,
-                item.optLong("lastCheckedAt", 0L) * 1000L
-            )
-            if (CocTrackedClanStore.list(context).none { it.tag.equals(tag, true) }) {
+            if (CocTrackedClanStore.list(context).none { it.tag.equals(tag, ignoreCase = true) }) {
                 CocTrackedClanStore.add(
                     context,
                     tag,
@@ -88,7 +76,15 @@ internal object CocPushManager {
                     JSONObject().put("tag", tag).put("name", name)
                 )
             }
+            CocTrackedClanStore.updateServerMetadata(
+                context,
+                tag,
+                name,
+                item.optLong("lastCheckedAt", 0L) * 1000L
+            )
         }
+        // The server list is authoritative. Do not upload old local-only entries here:
+        // doing so could resurrect a Clan that the user removed on another device.
         syncedAccountId = accountId
         return true
     }
