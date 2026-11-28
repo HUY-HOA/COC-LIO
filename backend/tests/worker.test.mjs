@@ -437,5 +437,5 @@ test("COC lookup has an isolated per-account rate limit", async () => {
     }
   );
   assert.equal(response.status, 429);
-  assert.equal(limiterKey, "account:player-1");
+  assert.equal(limiterKey, "account:user-1");
 });
