@@ -815,7 +815,7 @@ async function runClanMonitor(env) {
       "SELECT s.clan_tag, s.clan_name, s.snapshot_json, s.failure_count " +
       "FROM clan_monitor_state s WHERE s.next_check_at <= ? " +
       "AND EXISTS (SELECT 1 FROM clan_watchlist w WHERE w.clan_tag = s.clan_tag) " +
-      "ORDER BY s.next_check_at ASC, s.last_checked_at ASC LIMIT 10"
+      "ORDER BY s.next_check_at ASC, s.last_checked_at ASC LIMIT 15"
     ).bind(now).all();
 
     const statements = [];
@@ -956,7 +956,7 @@ async function dispatchPushOutbox(env) {
   try {
     const due = await env.DB.prepare(
       "SELECT id, notification_id, user_id, token, title, body, data_json, attempts " +
-      "FROM push_outbox WHERE next_attempt_at <= ? ORDER BY created_at ASC LIMIT 20"
+      "FROM push_outbox WHERE next_attempt_at <= ? ORDER BY created_at ASC LIMIT 15"
     ).bind(now).all();
     if (!due.results?.length) return;
 
