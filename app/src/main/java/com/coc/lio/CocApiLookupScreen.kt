@@ -226,7 +226,7 @@ fun CocApiLookupScreen() {
             onClick = {
                 val value = searchInput.trim()
                 if (selectedMode == "clan_search") {
-                    performLookup("clan_search", mapOf("name" to value), "clan", "")
+                    performLookup("clan_search", mapOf("name" to value), "search", "")
                 } else {
                     performLookup(selectedMode, mapOf("tag" to value), selectedMode, value)
                 }
