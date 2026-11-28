@@ -1720,8 +1720,12 @@ private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
     isBusy: Boolean,
     readError: String?,
+    consentAccepted: Boolean,
+    onConsentAcceptedChange: (Boolean) -> Unit,
+    requiresConsentUpdate: Boolean,
     onGoogleSignIn: () -> Unit
 ) {
+    val context = LocalContext.current
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1752,12 +1756,72 @@ private fun GoogleLoginStartScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
-                GoogleSignInButton(
-                    onClick = onGoogleSignIn,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isBusy,
-                    loading = isBusy
-                )
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = consentAccepted,
+                        onCheckedChange = onConsentAcceptedChange,
+                        enabled = !isBusy
+                    )
+                    Column(Modifier.weight(1f)) {
+                        MaterialText(
+                            "Tôi đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")
+                                )
+                            )
+                        },
+                        enabled = !isBusy
+                    ) { MaterialText("Điều khoản", fontSize = 10.sp) }
+                    MaterialText("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")
+                                )
+                            )
+                        },
+                        enabled = !isBusy
+                    ) { MaterialText("Chi tiết dữ liệu", fontSize = 10.sp) }
+                }
+                if (requiresConsentUpdate) {
+                    Button(
+                        onClick = onGoogleSignIn,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isBusy && consentAccepted
+                    ) {
+                        MaterialText(
+                            if (isBusy) "ĐANG LƯU XÁC NHẬN…" else "ĐỒNG Ý VÀ TIẾP TỤC",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    GoogleSignInButton(
+                        onClick = onGoogleSignIn,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isBusy && consentAccepted,
+                        loading = isBusy
+                    )
+                }
             }
         }
     }
