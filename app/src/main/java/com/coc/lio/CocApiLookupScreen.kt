@@ -567,11 +567,6 @@ fun CocApiLookupScreen() {
                     }
                 }
                 serverTrackedTags = remoteTags
-                if (remoteTags.isNotEmpty()) {
-                    CocTrackedClanStore.list(context)
-                        .filterNot { remoteTags.contains(it.tag) }
-                        .forEach { CocTrackedClanStore.remove(context, it.tag) }
-                }
                 for (index in 0 until remote.length()) {
                     val item = remote.optJSONObject(index) ?: continue
                     val tag = "#" + item.optString("tag").trim().removePrefix("#").uppercase()
@@ -928,7 +923,7 @@ fun CocApiLookupScreen() {
                             alreadyTracked -> "BẬT THEO DÕI MÁY CHỦ"
                             else -> "THEO DÕI HỘI"
                         },
-                        enabled = tag.isNotBlank() && !alreadyTrackedOnServer && (alreadyTracked || trackedItems.size < 10),
+                        enabled = tag.isNotBlank() && !alreadyTrackedOnServer && serverTrackedTags.size < 10,
                         onClick = {
                             scope.launch {
                                 try {
