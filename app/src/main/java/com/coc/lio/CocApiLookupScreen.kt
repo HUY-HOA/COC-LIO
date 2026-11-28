@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -496,30 +497,19 @@ fun CocApiLookupScreen() {
 
     fun refreshTrackedClan(clan: CocTrackedClan) {
         scope.launch {
+            if (isLoading) return@launch
             isLoading = true
             errorMessage = null
             feedbackMessage = null
             try {
-                val result = CocLookupApi.lookup(context, "clan", mapOf("tag" to clan.tag))
-                val data = result.optJSONObject("data")
-                    ?: throw IllegalStateException("API không trả về hồ sơ bang hội.")
-                val changes = CocTrackedClanStore.changedFields(clan.snapshot, data)
-                CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
-                if (changes.isNotEmpty()) {
-                    val name = data.optString("name").ifBlank { clan.name }
-                    CocLocalNotificationCenter.show(
-                        context,
-                        "clan-manual:${clan.tag}:${data.toString().hashCode()}",
-                        "Bang hội có thay đổi: $name",
-                        changes.take(5).joinToString("\n")
-                    )
-                    feedbackMessage = "Đã phát hiện ${changes.size} thay đổi ở $name."
+                val queued = CocCloudApi.requestServerClanCheck(context, clan.tag)
+                feedbackMessage = if (queued > 0) {
+                    "Đã đưa ${clan.name} vào hàng đợi kiểm tra máy chủ. Cron sẽ xử lý ở lượt gần nhất."
                 } else {
-                    feedbackMessage = "Chưa phát hiện thay đổi ở ${clan.name}."
+                    "Không tìm thấy ${clan.name} trong danh sách theo dõi trên máy chủ."
                 }
-                trackedItems = CocTrackedClanStore.list(context)
             } catch (error: Exception) {
-                errorMessage = error.message ?: "Không thể kiểm tra bang hội."
+                errorMessage = error.message ?: "Không thể yêu cầu máy chủ kiểm tra bang hội."
             } finally {
                 isLoading = false
             }
@@ -532,39 +522,48 @@ fun CocApiLookupScreen() {
             isLoading = true
             errorMessage = null
             feedbackMessage = null
-            var changedClans = 0
-            var checkedClans = 0
-            var firstError: String? = null
             try {
-                CocTrackedClanStore.list(context).take(10).forEach { clan ->
-                    try {
-                        val result = CocLookupApi.lookup(context, "clan", mapOf("tag" to clan.tag))
-                        val data = result.optJSONObject("data")
-                            ?: throw IllegalStateException("API không trả về hồ sơ bang hội.")
-                        val changes = CocTrackedClanStore.changedFields(clan.snapshot, data)
-                        CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
-                        checkedClans++
-                        if (changes.isNotEmpty()) {
-                            changedClans++
-                            val name = data.optString("name").ifBlank { clan.name }
-                            CocLocalNotificationCenter.show(
-                                context,
-                                "clan-manual-all:${clan.tag}:${data.toString().hashCode()}",
-                                "Bang hội có thay đổi: $name",
-                                changes.take(5).joinToString("\n")
-                            )
-                        }
-                    } catch (error: Exception) {
-                        if (firstError == null) firstError = error.message ?: "Không thể kiểm tra ${clan.name}."
-                    }
-                }
-                feedbackMessage = "Đã kiểm tra $checkedClans/${trackedItems.size} bang hội; phát hiện thay đổi ở $changedClans hội."
-                if (firstError != null) errorMessage = firstError
-                trackedItems = CocTrackedClanStore.list(context)
+                val queued = CocCloudApi.requestServerClanCheck(context)
+                feedbackMessage = "Đã đưa $queued Clan đang theo dõi vào hàng đợi kiểm tra máy chủ."
+            } catch (error: Exception) {
+                errorMessage = error.message ?: "Không thể yêu cầu máy chủ kiểm tra."
             } finally {
                 isLoading = false
             }
         }
+    }
+
+    fun refreshServerTrackingMetadata() {
+        scope.launch {
+            try {
+                val remote = CocCloudApi.listServerTrackedClans(context).optJSONArray("clans")
+                    ?: JSONArray()
+                for (index in 0 until remote.length()) {
+                    val item = remote.optJSONObject(index) ?: continue
+                    val tag = item.optString("tag").trim().uppercase()
+                    if (tag.isBlank()) continue
+                    val name = item.optString("name").ifBlank { tag }
+                    val lastCheckedAt = item.optLong("lastCheckedAt", 0L) * 1000L
+                    if (CocTrackedClanStore.list(context).none { it.tag.equals(tag, ignoreCase = true) }) {
+                        CocTrackedClanStore.add(
+                            context,
+                            tag,
+                            name,
+                            JSONObject().put("tag", tag).put("name", name)
+                        )
+                    }
+                    CocTrackedClanStore.updateServerMetadata(context, tag, name, lastCheckedAt)
+                }
+                trackedItems = CocTrackedClanStore.list(context)
+            } catch (error: Exception) {
+                feedbackMessage = "Không đồng bộ được trạng thái theo dõi máy chủ: " +
+                    (error.message ?: "Lỗi kết nối.")
+            }
+        }
+    }
+
+    LaunchedEffect(activePanel) {
+        if (activePanel == "tracking") refreshServerTrackingMetadata()
     }
 
     val resultData = response?.opt("data")
