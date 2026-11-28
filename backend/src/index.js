@@ -632,8 +632,8 @@ function clanSnapshotProjection(clan) {
       id: Number(clan.location.id),
       name: String(clan.location.name || "")
     } : null,
-    warLeague: clan.warLeague?.name || "",
-    capitalLeague: clan.capitalLeague?.name || "",
+    warLeague: typeof clan.warLeague === "string" ? clan.warLeague : String(clan.warLeague?.name || ""),
+    capitalLeague: typeof clan.capitalLeague === "string" ? clan.capitalLeague : String(clan.capitalLeague?.name || ""),
     clanCapital: clan.clanCapital || null,
     memberList
   };
@@ -957,9 +957,11 @@ async function dispatchPushOutbox(env) {
     try {
       auth = await getFcmAccessToken(env);
     } catch {
-      await env.DB.prepare(
-        "UPDATE push_outbox SET attempts = attempts + 1, next_attempt_at = ?"
-      ).bind(now + 300).run();
+      for (const item of due.results) {
+        await env.DB.prepare(
+          "UPDATE push_outbox SET attempts = attempts + 1, next_attempt_at = ? WHERE id = ?"
+        ).bind(now + 300, item.id).run();
+      }
       return;
     }
 
