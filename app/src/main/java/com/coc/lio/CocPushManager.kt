@@ -88,8 +88,8 @@ internal object CocPushManager {
         return true
     }
 
-    private suspend fun obtainToken(): String? {
-        val app = FirebaseApp.getApps(null)
+    private suspend fun obtainToken(context: Context): String? {
+        val app = FirebaseApp.getApps(context)
             .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME } ?: return null
         return suspendCancellableCoroutine { continuation ->
             FirebaseMessaging.getInstance(app).token
@@ -133,7 +133,7 @@ internal object CocPushManager {
             if (CocTrackedClanStore.list(appContext).isEmpty()) return@launch
             if (!isConfigured() || !notificationsAllowed(appContext)) return@launch
             initialize(appContext)
-            val token = obtainToken() ?: return@launch
+            val token = obtainToken(appContext) ?: return@launch
             runCatching { registerTokenForCurrentAccount(appContext, token) }
         }
     }
@@ -155,7 +155,7 @@ internal object CocPushManager {
         val appContext = context.applicationContext
         if (!isConfigured() || CocCloudSessionStore.accessToken(appContext).isNullOrBlank()) return
         initialize(appContext)
-        val token = obtainToken()
+        val token = obtainToken(appContext)
         if (!token.isNullOrBlank()) {
             runCatching { CocCloudApi.unregisterPushToken(appContext, token) }
         }
