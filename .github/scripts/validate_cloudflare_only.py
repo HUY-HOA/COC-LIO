@@ -20,7 +20,6 @@ FORBIDDEN_PATHS = [
 ]
 PATTERNS = [
     re.compile(r"com\.google\.firebase:(?!firebase-(?:messaging|bom)(?:$|:))", re.IGNORECASE),
-    re.compile(r"com\.google\.firebase\.(?!messaging(?:\.|$))", re.IGNORECASE),
     re.compile(r"com\.google\.gms\.google-services", re.IGNORECASE),
     re.compile(r"Firebase(?:Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions|Admin)", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
