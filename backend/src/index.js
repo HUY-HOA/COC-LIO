@@ -626,9 +626,11 @@ function trackedSnapshot(targetType, data) {
   }
   if (targetType === "player") {
     for (const key of ["heroes", "troops", "spells", "achievements"]) {
-      snapshot[key] = normalizeTrackedCollection(data[key]);
+      if (Array.isArray(data[key])) snapshot[key] = normalizeTrackedCollection(data[key]);
     }
-    snapshot.heroEquipment = normalizeTrackedCollection(data.heroEquipment);
+    if (Array.isArray(data.heroEquipment)) {
+      snapshot.heroEquipment = normalizeTrackedCollection(data.heroEquipment);
+    }
     if (data.clan && typeof data.clan === "object") {
       snapshot.clan = {
         name: String(data.clan.name || "").slice(0, 100),
@@ -728,8 +730,10 @@ export function diffTrackedSnapshots(targetType, previous, current) {
       spells: "Thần chú", achievements: "Thành tựu", heroEquipment: "Trang bị anh hùng"
     };
     for (const [key, label] of Object.entries(collectionLabels)) {
-      const oldItems = new Map((Array.isArray(previous[key]) ? previous[key] : []).map((item) => [item.name, item]));
-      const newItems = new Map((Array.isArray(current[key]) ? current[key] : []).map((item) => [item.name, item]));
+      // Missing upstream arrays are unavailable data, not a signal that all units/equipment disappeared.
+      if (!Array.isArray(previous[key]) || !Array.isArray(current[key])) continue;
+      const oldItems = new Map(previous[key].map((item) => [item.name, item]));
+      const newItems = new Map(current[key].map((item) => [item.name, item]));
       for (const [name, item] of newItems) {
         const oldItem = oldItems.get(name);
         if (!oldItem) {
