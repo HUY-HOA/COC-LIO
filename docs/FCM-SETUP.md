@@ -30,7 +30,7 @@ The existing Cloudflare deployment workflow applies D1 migrations, deploys the W
 - Snapshot comparison includes Clan profile fields and public member list data (member Player Tag, name, role, and Town Hall level). It can identify joins, departures, and Town Hall level changes if the upstream API exposes them.
 - FCM sends data-only high-priority Android messages. The Android messaging service displays a local notification. The D1 inbox remains the fallback and is synced by WorkManager.
 - A user removing a Clan from the watchlist stops monitoring for that account. The shared snapshot is deleted once no account follows that Clan. Change-event history is retained for 30 days.
-- If the upstream API returns rate limits/errors, the monitor backs off and retries later. More than 15 unique watched Clans are queued across successive Cron cycles; monitoring interval per Clan therefore depends on the total active watchlist size.
+- If the upstream API returns rate limits/errors, the monitor backs off and retries later. More than five unique watched Clans are queued across successive Cron cycles; monitoring interval per Clan therefore depends on the total active watchlist size.
 
 ## Limits and accuracy
 
