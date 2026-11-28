@@ -73,7 +73,7 @@
 ### Tra cứu Clash of Clans qua API
 - COC-LIO và BOT-COC-LIO là hai sản phẩm độc lập; không gọi API, backend, Worker hoặc khóa bí mật của nhau.
 - COC-LIO có proxy API riêng trên Worker COC-LIO, rate limit riêng và secret riêng. Có thể cùng dùng nguồn API dữ liệu Clash of Clans nhưng không phụ thuộc BOT Discord.
-- Chỉ gửi tag/từ khóa/bộ lọc do người dùng chủ động nhập. Không tự trích tag từ JSON đã lưu; không gửi JSON làng, lịch sử JSON hoặc hồ sơ Google cho nhà cung cấp API.
+- Chỉ gửi tag/từ khóa/bộ lọc do người dùng chủ động nhập; riêng Clan Tag trong danh sách theo dõi được gửi lại theo chu kỳ nền sau khi người dùng chủ động thêm hội vào danh sách. Không tự trích tag từ JSON đã lưu; không gửi JSON làng, lịch sử JSON hoặc hồ sơ Google cho nhà cung cấp API.
 - Lịch sử tra cứu tối đa 25 mục và danh sách theo dõi tối đa 10 bang hội được lưu cục bộ trên thiết bị, phân tách theo tài khoản COC-LIO; không đồng bộ tag/lịch sử tìm kiếm lên máy chủ.
 - Theo dõi bang hội hỗ trợ kiểm tra thủ công và WorkManager nền khoảng 6 giờ/lần khi có mạng; đây là tác vụ best-effort, không cam kết thông báo tức thời. Có thể tắt/bỏ theo dõi bằng cách xóa hội khỏi danh sách.
 - Không nhúng khóa API vào APK. Chức năng API trực tuyến yêu cầu phiên COC-LIO hợp lệ và quyền truy cập ở phía Worker.
