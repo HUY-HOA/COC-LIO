@@ -1,0 +1,107 @@
+package com.coc.lio
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+internal object CocFcmRegistration {
+    private const val PREFS = "coc_lio_fcm"
+    private const val TOKEN_KEY = "registration_token"
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun initialize(context: Context) {
+        createTrackingChannel(context)
+        val app = firebaseApp(context) ?: return
+        FirebaseMessaging.getInstance(app).token
+            .addOnSuccessListener { token -> persistAndRegister(context, token) }
+    }
+
+    private fun firebaseApp(context: Context): FirebaseApp? {
+        val options = FirebaseOptions.Builder()
+            .setApiKey(BuildConfig.FIREBASE_API_KEY)
+            .setApplicationId(BuildConfig.FIREBASE_APP_ID)
+            .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
+            .setGcmSenderId(BuildConfig.FIREBASE_SENDER_ID)
+            .build()
+        if (
+            BuildConfig.FIREBASE_API_KEY.isBlank() ||
+            BuildConfig.FIREBASE_APP_ID.isBlank() ||
+            BuildConfig.FIREBASE_PROJECT_ID.isBlank() ||
+            BuildConfig.FIREBASE_SENDER_ID.isBlank()
+        ) return null
+        return runCatching { FirebaseApp.getInstance() }.getOrElse {
+            runCatching { FirebaseApp.initializeApp(context.applicationContext, options) }
+                .getOrNull() ?: runCatching { FirebaseApp.getInstance() }.getOrNull()
+        }
+    }
+
+    fun persistAndRegister(context: Context, token: String) {
+        if (token.isBlank()) return
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(TOKEN_KEY, token).apply()
+        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        ioScope.launch {
+            runCatching { CocCloudApi.registerPushDevice(context.applicationContext, token) }
+        }
+    }
+
+    fun registerStoredToken(context: Context) {
+        val app = firebaseApp(context) ?: return
+        FirebaseMessaging.getInstance(app).token
+            .addOnSuccessListener { token -> persistAndRegister(context, token) }
+    }
+
+    suspend fun unregisterCurrentDevice(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val token = prefs.getString(TOKEN_KEY, null).orEmpty()
+        if (token.isNotBlank() && !CocCloudSessionStore.accessToken(context).isNullOrBlank()) {
+            CocCloudApi.unregisterPushDevice(context, token)
+        }
+        prefs.edit().remove(TOKEN_KEY).apply()
+    }
+
+    private fun createTrackingChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel("coc_lio_tracking") == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    "coc_lio_tracking",
+                    "Theo dõi Clash of Clans",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Thông báo khi hồ sơ người chơi hoặc bang hội được theo dõi thay đổi."
+                }
+            )
+        }
+    }
+}
+
+class CocFcmMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        CocFcmRegistration.persistAndRegister(applicationContext, token)
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        val title = message.notification?.title
+            ?: message.data["title"]
+            ?: "COC-LIO"
+        val body = message.notification?.body
+            ?: message.data["body"]
+            ?: "Dữ liệu Clash of Clans đang theo dõi đã thay đổi."
+        val id = message.data["notificationId"]
+            ?: message.messageId
+            ?: "fcm-" + System.currentTimeMillis()
+        CocLocalNotificationCenter.show(applicationContext, id, title, body)
+    }
+}
