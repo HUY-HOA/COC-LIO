@@ -21,7 +21,7 @@ android {
         buildConfigField("String", "COC_API_BASE_URL", "\"" + cocApiBaseUrl.replace("\"", "") + "\"")
         fun buildConfigString(name: String): String {
             val value = System.getenv(name).orEmpty()
-            return "\"" + value.replace("\\\\", "\\\\\\\\").replace("\"", "\\\\\"") + "\""
+            return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
         }
         buildConfigField("String", "FCM_ANDROID_APP_ID", buildConfigString("FCM_ANDROID_APP_ID"))
         buildConfigField("String", "FCM_API_KEY", buildConfigString("FCM_API_KEY"))
