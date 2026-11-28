@@ -628,7 +628,11 @@ fun CocApiLookupScreen() {
                         else -> query("clan_search", mapOf("name" to value), "search", "", "Tìm hội: $value")
                     }
                 },
-                enabled = !isLoading && searchInput.trim().isNotEmpty(),
+                enabled = !isLoading && if (selectedMode == "clan_search") {
+                    searchInput.trim().length >= 3
+                } else {
+                    searchInput.trim().isNotEmpty()
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (isLoading) {
