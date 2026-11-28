@@ -818,6 +818,7 @@ async function runClanMonitor(env) {
       "ORDER BY s.next_check_at ASC, s.last_checked_at ASC LIMIT 10"
     ).bind(now).all();
 
+    const statements = [];
     for (const item of due.results || []) {
       try {
         const { data } = await fetchCocClanUpstream(env, item.clan_tag);
@@ -825,46 +826,52 @@ async function runClanMonitor(env) {
         const current = clanSnapshotProjection(data);
         const changes = clanSnapshotChanges(previous, data);
         const checkedAt = Math.floor(Date.now() / 1000);
+
         if (changes.length > 0) {
           const eventId = crypto.randomUUID();
           const clanName = String(data.name || item.clan_name || item.clan_tag).slice(0, 100);
           const title = "Bang hội có thay đổi: " + clanName;
           const body = changes.slice(0, 6).join("\n").slice(0, 1000);
           const dataJson = JSON.stringify({ type: "clan_change", clanTag: "#" + item.clan_tag, eventId });
-          await env.DB.prepare(
-            "INSERT INTO clan_change_events (id, clan_tag, clan_name, changes_json, snapshot_json, created_at) " +
-            "VALUES (?, ?, ?, ?, ?, ?)"
-          ).bind(eventId, item.clan_tag, clanName, JSON.stringify(changes), JSON.stringify(current), checkedAt).run();
-
-          await env.DB.prepare(
-            "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
-            "SELECT ? || '-' || w.user_id, w.user_id, 'system', ?, ?, ?, ? " +
-            "FROM clan_watchlist w WHERE w.clan_tag = ?"
-          ).bind(eventId, title, body, dataJson, checkedAt, item.clan_tag).run();
-
-          await env.DB.prepare(
-            "INSERT INTO push_outbox (id, notification_id, user_id, token, title, body, data_json, attempts, next_attempt_at, created_at) " +
-            "SELECT lower(hex(randomblob(16))), ? || '-' || p.user_id, p.user_id, p.token, ?, ?, ?, 0, ?, ? " +
-            "FROM push_tokens p INNER JOIN clan_watchlist w ON w.user_id = p.user_id " +
-            "WHERE w.clan_tag = ?"
-          ).bind(eventId, title, body, dataJson, checkedAt, checkedAt, item.clan_tag).run();
+          statements.push(
+            env.DB.prepare(
+              "INSERT INTO clan_change_events (id, clan_tag, clan_name, changes_json, snapshot_json, created_at) " +
+              "VALUES (?, ?, ?, ?, ?, ?)"
+            ).bind(eventId, item.clan_tag, clanName, JSON.stringify(changes), JSON.stringify(current), checkedAt),
+            env.DB.prepare(
+              "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+              "SELECT ? || '-' || w.user_id, w.user_id, 'system', ?, ?, ?, ? " +
+              "FROM clan_watchlist w WHERE w.clan_tag = ?"
+            ).bind(eventId, title, body, dataJson, checkedAt, item.clan_tag),
+            env.DB.prepare(
+              "INSERT INTO push_outbox (id, notification_id, user_id, token, title, body, data_json, attempts, next_attempt_at, created_at) " +
+              "SELECT lower(hex(randomblob(16))), ? || '-' || p.user_id, p.user_id, p.token, ?, ?, ?, 0, ?, ? " +
+              "FROM push_tokens p INNER JOIN clan_watchlist w ON w.user_id = p.user_id " +
+              "WHERE w.clan_tag = ?"
+            ).bind(eventId, title, body, dataJson, checkedAt, checkedAt, item.clan_tag)
+          );
         }
 
-        await env.DB.prepare(
-          "UPDATE clan_monitor_state SET clan_name = ?, snapshot_json = ?, last_checked_at = ?, " +
-          "next_check_at = ?, failure_count = 0 WHERE clan_tag = ?"
-        ).bind(String(data.name || item.clan_name || ""), JSON.stringify(current), checkedAt, checkedAt + 60, item.clan_tag).run();
+        statements.push(
+          env.DB.prepare(
+            "UPDATE clan_monitor_state SET clan_name = ?, snapshot_json = ?, last_checked_at = ?, " +
+            "next_check_at = ?, failure_count = 0 WHERE clan_tag = ?"
+          ).bind(String(data.name || item.clan_name || ""), JSON.stringify(current), checkedAt, checkedAt + 60, item.clan_tag)
+        );
       } catch (error) {
         const status = Number(error?.status || 0);
         const failures = Math.min(Number(item.failure_count || 0) + 1, 8);
         const retryDelay = status === 429
           ? Math.max(60, Math.min(Number(error?.retryAfterSeconds || 60), 900))
           : status === 404 ? 300 : Math.min(60 * (2 ** failures), 900);
-        await env.DB.prepare(
-          "UPDATE clan_monitor_state SET next_check_at = ?, failure_count = ? WHERE clan_tag = ?"
-        ).bind(Math.floor(Date.now() / 1000) + retryDelay, failures, item.clan_tag).run();
+        statements.push(
+          env.DB.prepare(
+            "UPDATE clan_monitor_state SET next_check_at = ?, failure_count = ? WHERE clan_tag = ?"
+          ).bind(Math.floor(Date.now() / 1000) + retryDelay, failures, item.clan_tag)
+        );
       }
     }
+    if (statements.length) await env.DB.batch(statements);
   } finally {
     await releaseMonitorLock(env, lockName);
   }
@@ -957,18 +964,17 @@ async function dispatchPushOutbox(env) {
     try {
       auth = await getFcmAccessToken(env);
     } catch {
-      for (const item of due.results) {
-        await env.DB.prepare(
-          "UPDATE push_outbox SET attempts = attempts + 1, next_attempt_at = ? WHERE id = ?"
-        ).bind(now + 300, item.id).run();
-      }
+      const retryStatements = due.results.map(item => env.DB.prepare(
+        "UPDATE push_outbox SET attempts = attempts + 1, next_attempt_at = ? WHERE id = ?"
+      ).bind(now + 300, item.id));
+      if (retryStatements.length) await env.DB.batch(retryStatements);
       return;
     }
 
+    const writes = [];
     for (const item of due.results) {
       try {
         const data = JSON.parse(item.data_json || "{}");
-        data.notificationId = item.notification_id;
         const response = await fetch(
           "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(auth.projectId) + "/messages:send",
           {
@@ -988,42 +994,44 @@ async function dispatchPushOutbox(env) {
                   clanTag: String(data.clanTag || ""),
                   eventId: String(data.eventId || "")
                 },
-                android: {
-                  priority: "HIGH",
-                  ttl: "3600s"
-                }
+                android: { priority: "HIGH", ttl: "3600s" }
               }
             })
           }
         );
         if (response.ok) {
-          await env.DB.prepare("DELETE FROM push_outbox WHERE id = ?").bind(item.id).run();
+          writes.push(env.DB.prepare("DELETE FROM push_outbox WHERE id = ?").bind(item.id));
           continue;
         }
         const responseText = await response.text();
         if (response.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(responseText)) {
-          await env.DB.prepare("DELETE FROM push_tokens WHERE token = ?").bind(item.token).run();
-          await env.DB.prepare("DELETE FROM push_outbox WHERE id = ?").bind(item.id).run();
+          writes.push(
+            env.DB.prepare("DELETE FROM push_tokens WHERE token = ?").bind(item.token),
+            env.DB.prepare("DELETE FROM push_outbox WHERE id = ?").bind(item.id)
+          );
           continue;
         }
         const nextAttempts = Number(item.attempts || 0) + 1;
         if (nextAttempts >= 8) {
-          await env.DB.prepare("DELETE FROM push_outbox WHERE id = ?").bind(item.id).run();
+          writes.push(env.DB.prepare("DELETE FROM push_outbox WHERE id = ?").bind(item.id));
         } else {
-          const delay = response.status === 429
-            ? 300
-            : Math.min(30 * (2 ** nextAttempts), 3600);
-          await env.DB.prepare(
-            "UPDATE push_outbox SET attempts = ?, next_attempt_at = ? WHERE id = ?"
-          ).bind(nextAttempts, now + delay, item.id).run();
+          const delay = response.status === 429 ? 300 : Math.min(30 * (2 ** nextAttempts), 3600);
+          writes.push(
+            env.DB.prepare(
+              "UPDATE push_outbox SET attempts = ?, next_attempt_at = ? WHERE id = ?"
+            ).bind(nextAttempts, now + delay, item.id)
+          );
         }
       } catch {
         const nextAttempts = Number(item.attempts || 0) + 1;
-        await env.DB.prepare(
-          "UPDATE push_outbox SET attempts = ?, next_attempt_at = ? WHERE id = ?"
-        ).bind(nextAttempts, now + Math.min(30 * (2 ** nextAttempts), 3600), item.id).run();
+        writes.push(
+          env.DB.prepare(
+            "UPDATE push_outbox SET attempts = ?, next_attempt_at = ? WHERE id = ?"
+          ).bind(nextAttempts, now + Math.min(30 * (2 ** nextAttempts), 3600), item.id)
+        );
       }
     }
+    if (writes.length) await env.DB.batch(writes);
   } finally {
     await releaseMonitorLock(env, lockName);
   }
