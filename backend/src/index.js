@@ -955,7 +955,7 @@ function makeTrackingSnapshot(kind, data) {
       "requiredTownhallLevel", "type", "description", "capitalPoints", "clanCapitalPoints"]
     : ["name", "townHallLevel", "townHallWeaponLevel", "builderHallLevel", "expLevel",
       "trophies", "bestTrophies", "warStars", "attackWins", "defenseWins",
-      "builderBaseTrophies", "bestBuilderBaseTrophies", "donations", "received",
+      "builderBaseTrophies", "bestBuilderBaseTrophies", "donations", "donationsReceived",
       "clan", "league", "builderBaseLeague"];
   const result = {};
   for (const key of scalarFields) {
@@ -1019,7 +1019,7 @@ function describeTrackingChanges(kind, previous, current) {
     builderBaseTrophies: "Cúp Builder Base",
     bestBuilderBaseTrophies: "Kỷ lục cúp Builder Base",
     donations: "Quân đã cho",
-    received: "Quân đã nhận",
+    donationsReceived: "Quân đã nhận",
     heroes: "Cấp Anh hùng",
     troops: "Cấp Quân",
     spells: "Cấp Thần chú",
@@ -1287,6 +1287,11 @@ async function runCocTrackingMonitor(env) {
     let previous = {};
     try { previous = target.snapshot_json ? JSON.parse(target.snapshot_json) : {}; } catch {}
     const hasBaseline = Object.keys(previous).length > 0;
+    if (hasBaseline) {
+      for (const [key, value] of Object.entries(previous)) {
+        if (!Object.hasOwn(current, key)) current[key] = value;
+      }
+    }
     const changes = hasBaseline ? describeTrackingChanges(target.kind, previous, current) : [];
     await env.DB.prepare(
       "UPDATE coc_tracking_snapshots SET snapshot_json = ?, last_checked_at = ?, next_check_at = ?, last_error = NULL, lease_until = 0 " +
