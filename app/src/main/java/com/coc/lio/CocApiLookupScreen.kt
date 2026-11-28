@@ -932,11 +932,11 @@ fun CocApiLookupScreen() {
                                         val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
                                         serverTrackedTags = serverTrackedTags + ("#" + tag.trim().removePrefix("#").uppercase())
                                         reloadLocalLists()
-                                        if (saved) {
-                                            CocPushManager.ensureRegistered(context)
-                                            feedbackMessage = "Đã bật theo dõi máy chủ cho $name. Máy chủ sẽ kiểm tra định kỳ và gửi thông báo đẩy khi phát hiện thay đổi."
+                                        CocPushManager.ensureRegistered(context)
+                                        feedbackMessage = if (saved) {
+                                            "Đã bật theo dõi máy chủ cho $name. Máy chủ sẽ kiểm tra định kỳ và gửi thông báo đẩy khi phát hiện thay đổi."
                                         } else {
-                                            feedbackMessage = "Danh sách trên thiết bị đã đạt giới hạn 10 bang hội."
+                                            "Máy chủ đã bật theo dõi cho $name; danh sách bộ nhớ cục bộ đã đầy nên mục này sẽ hiện lại sau khi đồng bộ."
                                         }
                                     } else {
                                         pendingClanToTrack = Triple(tag, name, JSONObject(resultObject.toString()))
@@ -1072,12 +1072,12 @@ fun CocApiLookupScreen() {
                                 )
                                 reloadLocalLists()
                                 serverTrackedTags = serverTrackedTags + ("#" + pending.first.trim().removePrefix("#").uppercase())
-                                if (saved) {
-                                    monitoringConsentGranted = true
-                                    CocPushManager.ensureRegistered(context)
-                                    feedbackMessage = "Đã đồng ý và bật theo dõi máy chủ cho ${pending.second}."
+                                monitoringConsentGranted = true
+                                CocPushManager.ensureRegistered(context)
+                                feedbackMessage = if (saved) {
+                                    "Đã đồng ý và bật theo dõi máy chủ cho ${pending.second}."
                                 } else {
-                                    feedbackMessage = "Danh sách theo dõi trên thiết bị đã đạt giới hạn 10 Clan."
+                                    "Máy chủ đã bật theo dõi cho ${pending.second}; danh sách bộ nhớ cục bộ đã đầy nên mục này sẽ hiện lại sau khi đồng bộ."
                                 }
                             } catch (error: Exception) {
                                 feedbackMessage = "Không bật được theo dõi: " + (error.message ?: "Lỗi kết nối.")
