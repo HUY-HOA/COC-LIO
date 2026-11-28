@@ -542,6 +542,496 @@ async function lookupCocApi(request, env, session) {
   return { ok: true, resource: url.searchParams.get("type"), data };
 }
 
+
+const MAX_TRACKED_TARGETS_PER_USER = 10;
+const TRACKING_BATCH_SIZE = 10;
+const TRACKING_CONCURRENCY = 5;
+const TRACKING_INTERVAL_SECONDS = 60;
+let fcmTokenCache = null;
+
+function cleanTrackedTag(value) {
+  const raw = String(value || "").trim().replace(/^#+/, "").toUpperCase();
+  if (!/^[0289PYLQGRJCUV]{3,15}$/.test(raw)) {
+    throw new HttpError(400, "invalid_coc_tag", "Player Tag hoặc Clan Tag không hợp lệ.");
+  }
+  return raw;
+}
+
+function numberOrNull(value) {
+  if (value === undefined || value === null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizeTrackedCollection(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    const row = item && typeof item === "object" ? item : {};
+    return {
+      name: String(row.name || "").trim().slice(0, 100),
+      level: numberOrNull(row.level),
+      maxLevel: numberOrNull(row.maxLevel),
+      village: String(row.village || "").slice(0, 40),
+      isActive: typeof row.isActive === "boolean" ? row.isActive : null
+    };
+  }).filter((item) => item.name).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function trackedSnapshot(targetType, data) {
+  const scalarKeys = targetType === "player"
+    ? [
+        "name", "tag", "expLevel", "townHallLevel", "townHallWeaponLevel",
+        "trophies", "bestTrophies", "warStars", "attackWins", "defenseWins",
+        "builderHallLevel", "builderBaseTrophies", "bestBuilderBaseTrophies",
+        "versusBattleWins", "versusBattleWinCount", "donations", "donationsReceived"
+      ]
+    : [
+        "name", "tag", "clanLevel", "clanPoints", "clanBuilderBasePoints",
+        "members", "warWins", "warLosses", "warTies", "warFrequency",
+        "isWarLogPublic", "requiredTrophies", "requiredTownhallLevel",
+        "type", "description", "capitalPoints"
+      ];
+  const snapshot = {};
+  for (const key of scalarKeys) {
+    if (data[key] !== undefined) {
+      snapshot[key] = typeof data[key] === "string" ? data[key].slice(0, 500) : data[key];
+    }
+  }
+  if (targetType === "player") {
+    for (const key of ["heroes", "troops", "spells", "pets", "equipment"]) {
+      snapshot[key] = normalizeTrackedCollection(data[key]);
+    }
+    if (data.clan && typeof data.clan === "object") {
+      snapshot.clan = {
+        name: String(data.clan.name || "").slice(0, 100),
+        tag: String(data.clan.tag || "").slice(0, 20),
+        level: numberOrNull(data.clan.clanLevel)
+      };
+    } else {
+      snapshot.clan = null;
+    }
+    if (data.league && typeof data.league === "object") {
+      snapshot.league = {
+        name: String(data.league.name || "").slice(0, 80),
+        id: numberOrNull(data.league.id)
+      };
+    } else {
+      snapshot.league = null;
+    }
+  } else if (data.location && typeof data.location === "object") {
+    snapshot.location = {
+      name: String(data.location.name || "").slice(0, 100),
+      id: numberOrNull(data.location.id)
+    };
+  }
+  return snapshot;
+}
+
+function trackingValue(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function diffTrackedSnapshots(targetType, previous, current) {
+  const changes = [];
+  const scalarLabels = targetType === "player"
+    ? {
+        name: "Tên người chơi", expLevel: "Cấp kinh nghiệm",
+        townHallLevel: "Nhà chính", townHallWeaponLevel: "Vũ khí Nhà chính",
+        trophies: "Cúp", bestTrophies: "Kỷ lục cúp", warStars: "Sao Clan War",
+        attackWins: "Thắng tấn công", defenseWins: "Thắng phòng thủ",
+        builderHallLevel: "Nhà thợ xây", builderBaseTrophies: "Cúp Builder Base",
+        bestBuilderBaseTrophies: "Kỷ lục Builder Base",
+        versusBattleWins: "Thắng Versus", versusBattleWinCount: "Số trận Versus thắng",
+        donations: "Đã cho quân", donationsReceived: "Đã nhận quân",
+        clan: "Bang hội", league: "Giải đấu"
+      }
+    : {
+        name: "Tên bang hội", clanLevel: "Cấp hội", clanPoints: "Điểm hội",
+        clanBuilderBasePoints: "Điểm Builder Base", members: "Số thành viên",
+        warWins: "Số trận thắng", warLosses: "Số trận thua", warTies: "Số trận hòa",
+        warFrequency: "Tần suất War", isWarLogPublic: "War Log công khai",
+        requiredTrophies: "Cúp yêu cầu", requiredTownhallLevel: "Nhà chính yêu cầu",
+        type: "Loại hội", description: "Mô tả", capitalPoints: "Điểm Thủ đô",
+        location: "Vị trí"
+      };
+  for (const [key, label] of Object.entries(scalarLabels)) {
+    const oldValue = previous[key] === undefined ? null : previous[key];
+    const newValue = current[key] === undefined ? null : current[key];
+    if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+      changes.push(label + ": " + trackingValue(oldValue) + " → " + trackingValue(newValue));
+    }
+  }
+  if (targetType === "player") {
+    const collectionLabels = {
+      heroes: "Anh hùng", troops: "Quân", spells: "Thần chú",
+      pets: "Thú cưng", equipment: "Trang bị"
+    };
+    for (const [key, label] of Object.entries(collectionLabels)) {
+      const oldItems = new Map((Array.isArray(previous[key]) ? previous[key] : []).map((item) => [item.name, item]));
+      const newItems = new Map((Array.isArray(current[key]) ? current[key] : []).map((item) => [item.name, item]));
+      for (const [name, item] of newItems) {
+        const oldItem = oldItems.get(name);
+        if (!oldItem) {
+          changes.push(label + " mới: " + name + (item.level === null ? "" : " Lv." + item.level));
+        } else if (oldItem.level !== item.level) {
+          changes.push(label + " " + name + ": Lv." + trackingValue(oldItem.level) + " → Lv." + trackingValue(item.level));
+        }
+      }
+    }
+  }
+  return changes.slice(0, 8);
+}
+
+async function fetchTrackedCocData(env, targetType, tag) {
+  const token = String(env.COC_API_TOKEN || "").replace(/^Bearer\s+/i, "").trim().replace(/^[\"']|[\"']$/g, "");
+  if (!token) throw new HttpError(503, "coc_api_not_configured", "API Clash of Clans chưa được cấu hình khóa riêng.");
+  const resourcePath = "/" + (targetType === "player" ? "players/" : "clans/") + normalizeCocTag(tag);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), COC_API_TIMEOUT_MS);
+  let response;
+  let raw;
+  try {
+    response = await fetch(COC_API_BASE + resourcePath, {
+      method: "GET",
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      signal: controller.signal
+    });
+    raw = await readCocApiResponseBounded(response);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (controller.signal.aborted || error?.name === "AbortError") {
+      throw new HttpError(504, "coc_api_timeout", "API Clash of Clans phản hồi quá thời gian chờ.");
+    }
+    throw new HttpError(502, "coc_api_connection_failed", "Không kết nối được API Clash of Clans.");
+  } finally {
+    clearTimeout(timeout);
+  }
+  let data;
+  try { data = raw ? JSON.parse(raw) : null; } catch {
+    throw new HttpError(502, "coc_api_invalid_response", "API Clash of Clans trả về dữ liệu không hợp lệ.");
+  }
+  if (!response.ok) {
+    if (response.status === 404) throw new HttpError(404, "coc_data_not_found", "Không tìm thấy hồ sơ công khai.");
+    if (response.status === 429) throw new HttpError(429, "coc_upstream_rate_limited", "API Clash of Clans đang giới hạn truy vấn.");
+    if (response.status === 401 || response.status === 403) throw new HttpError(502, "coc_api_credentials_rejected", "API Clash of Clans từ chối khóa của COC-LIO.");
+    throw new HttpError(response.status >= 500 ? 503 : 400, "coc_api_request_failed", "Không thể lấy hồ sơ Clash of Clans.");
+  }
+  if (!data || typeof data !== "object") throw new HttpError(502, "coc_api_invalid_response", "API Clash of Clans trả về dữ liệu không hợp lệ.");
+  return trackedSnapshot(targetType, data);
+}
+
+async function readTrackedTarget(env, userId, id) {
+  return env.DB.prepare(
+    "SELECT id, user_id, target_type, tag, display_name, snapshot_json, created_at, last_checked_at, next_check_at " +
+    "FROM tracked_targets WHERE id = ? AND user_id = ?"
+  ).bind(id, userId).first();
+}
+
+async function createTrackingNotification(env, target, changes, snapshot) {
+  const id = crypto.randomUUID().replace(/-/g, "");
+  const displayName = String(snapshot.name || target.display_name || target.tag).slice(0, 90);
+  const targetLabel = target.target_type === "player" ? "Làng có thay đổi" : "Bang hội có thay đổi";
+  const title = targetLabel + ": " + displayName;
+  const body = changes.slice(0, 5).join("\n").slice(0, 1000) ||
+    "Dữ liệu hồ sơ Clash of Clans đã thay đổi.";
+  const payload = {
+    category: "coc_tracking",
+    targetType: target.target_type,
+    targetTag: target.tag,
+    targetId: target.id,
+    changes: changes.slice(0, 8)
+  };
+  await env.DB.prepare(
+    "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+    "SELECT ?, id, 'system', ?, ?, ?, ? FROM users WHERE id = ? AND status = 'ACTIVE'"
+  ).bind(id, title, body, JSON.stringify(payload), Math.floor(Date.now() / 1000), target.user_id).run();
+  await sendFcmToUser(env, target.user_id, {
+    title,
+    body,
+    data: {
+      type: "coc_tracking",
+      targetType: target.target_type,
+      targetTag: target.tag,
+      targetId: target.id,
+      notificationId: id
+    }
+  });
+  return { id, title, body, changes };
+}
+
+async function processTrackedTarget(env, target) {
+  const now = Math.floor(Date.now() / 1000);
+  await enforceCocLookupRateLimit(env, target.user_id);
+  const current = await fetchTrackedCocData(env, target.target_type, target.tag);
+  let previous = {};
+  try { previous = JSON.parse(target.snapshot_json || "{}"); } catch {}
+  const changes = Object.keys(previous).length
+    ? diffTrackedSnapshots(target.target_type, previous, current)
+    : [];
+  let notification = null;
+  if (changes.length) notification = await createTrackingNotification(env, target, changes, current);
+  await env.DB.prepare(
+    "UPDATE tracked_targets SET display_name = ?, snapshot_json = ?, last_checked_at = ?, next_check_at = ? " +
+    "WHERE id = ?"
+  ).bind(
+    String(current.name || target.display_name || target.tag).slice(0, 100),
+    JSON.stringify(current),
+    now,
+    now + TRACKING_INTERVAL_SECONDS,
+    target.id
+  ).run();
+  return { checked: true, changed: changes.length > 0, changes, notification };
+}
+
+async function listTrackingTargets(env, session) {
+  const result = await env.DB.prepare(
+    "SELECT id, target_type, tag, display_name, created_at, last_checked_at, next_check_at " +
+    "FROM tracked_targets WHERE user_id = ? ORDER BY created_at DESC LIMIT ?"
+  ).bind(session.user_id, MAX_TRACKED_TARGETS_PER_USER).all();
+  return { targets: (result.results || []).map((item) => ({
+    id: item.id,
+    targetType: item.target_type,
+    tag: item.tag,
+    name: item.display_name,
+    createdAt: Number(item.created_at || 0),
+    lastCheckedAt: Number(item.last_checked_at || 0),
+    nextCheckAt: Number(item.next_check_at || 0)
+  })) };
+}
+
+async function addTrackingTarget(request, env, session) {
+  if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
+    throw new HttpError(403, "account_data_consent_required", "Vui lòng xác nhận Điều khoản và Quyền riêng tư trước khi theo dõi.");
+  }
+  const body = await readBody(request, 3000);
+  const targetType = String(body.targetType || "").trim().toLowerCase();
+  if (!["player", "clan"].includes(targetType)) {
+    throw new HttpError(400, "invalid_tracking_type", "Chỉ hỗ trợ theo dõi người chơi hoặc bang hội.");
+  }
+  const tag = cleanTrackedTag(body.tag);
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM tracked_targets WHERE user_id = ?"
+  ).bind(session.user_id).first();
+  if (Number(count?.total || 0) >= MAX_TRACKED_TARGETS_PER_USER) {
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM tracked_targets WHERE user_id = ? AND target_type = ? AND tag = ?"
+    ).bind(session.user_id, targetType, tag).first();
+    if (!duplicate) throw new HttpError(409, "tracking_limit_reached", "Mỗi tài khoản được theo dõi tối đa 10 hồ sơ.");
+  }
+  await enforceCocLookupRateLimit(env, session.user_id);
+  const snapshot = await fetchTrackedCocData(env, targetType, tag);
+  const now = Math.floor(Date.now() / 1000);
+  const id = crypto.randomUUID().replace(/-/g, "");
+  await env.DB.prepare(
+    "INSERT INTO tracked_targets (id, user_id, target_type, tag, display_name, snapshot_json, created_at, last_checked_at, next_check_at) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+    "ON CONFLICT(user_id, target_type, tag) DO UPDATE SET display_name = excluded.display_name, " +
+    "snapshot_json = excluded.snapshot_json, last_checked_at = excluded.last_checked_at, next_check_at = excluded.next_check_at"
+  ).bind(
+    id, session.user_id, targetType, tag,
+    String(snapshot.name || tag).slice(0, 100),
+    JSON.stringify(snapshot), now, now, now + TRACKING_INTERVAL_SECONDS
+  ).run();
+  return { added: true, target: {
+    id, targetType, tag, name: String(snapshot.name || tag).slice(0, 100),
+    createdAt: now, lastCheckedAt: now, nextCheckAt: now + TRACKING_INTERVAL_SECONDS
+  } };
+}
+
+async function checkTrackingTarget(request, env, session, id) {
+  const target = await readTrackedTarget(env, session.user_id, id);
+  if (!target) throw new HttpError(404, "tracking_target_not_found", "Không tìm thấy hồ sơ đang theo dõi.");
+  const result = await processTrackedTarget(env, target);
+  return result;
+}
+
+async function deleteTrackingTarget(env, session, id) {
+  const result = await env.DB.prepare(
+    "DELETE FROM tracked_targets WHERE id = ? AND user_id = ?"
+  ).bind(id, session.user_id).run();
+  return { deleted: Number(result?.meta?.changes || 0) > 0 };
+}
+
+async function registerPushDevice(request, env, session) {
+  if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
+    throw new HttpError(403, "account_data_consent_required", "Vui lòng xác nhận Điều khoản và Quyền riêng tư trước khi bật thông báo.");
+  }
+  const body = await readBody(request, 6000);
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  const deviceLabel = typeof body.deviceLabel === "string" ? body.deviceLabel.trim().slice(0, 100) : "";
+  if (token.length < 40 || token.length > 4096 || !/^[A-Za-z0-9:_-]+$/.test(token)) {
+    throw new HttpError(400, "invalid_push_token", "Mã đăng ký thông báo không hợp lệ.");
+  }
+  await env.DB.prepare(
+    "INSERT INTO push_devices (token, user_id, platform, device_label, created_at, updated_at, last_seen_at) " +
+    "VALUES (?, ?, 'android', ?, ?, ?, ?) ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id, " +
+    "platform = 'android', device_label = excluded.device_label, updated_at = excluded.updated_at, last_seen_at = excluded.last_seen_at"
+  ).bind(token, session.user_id, deviceLabel, Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000)).run();
+  return { registered: true };
+}
+
+async function unregisterPushDevice(request, env, session) {
+  const body = await readBody(request, 6000);
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  if (!token || token.length > 4096) throw new HttpError(400, "invalid_push_token", "Thiếu mã đăng ký thông báo.");
+  const result = await env.DB.prepare(
+    "DELETE FROM push_devices WHERE token = ? AND user_id = ?"
+  ).bind(token, session.user_id).run();
+  return { removed: Number(result?.meta?.changes || 0) > 0 };
+}
+
+function base64UrlEncode(value) {
+  const bytes = typeof value === "string" ? encoder.encode(value) : new Uint8Array(value);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  }
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function decodeBase64(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+async function getFcmAccessToken(serviceAccount) {
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmTokenCache && fcmTokenCache.email === serviceAccount.client_email && fcmTokenCache.expiresAt > now + 60) {
+    return fcmTokenCache.token;
+  }
+  const tokenUri = serviceAccount.token_uri || "https://oauth2.googleapis.com/token";
+  const issuedAt = now;
+  const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64UrlEncode(JSON.stringify({
+    iss: serviceAccount.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: tokenUri,
+    iat: issuedAt,
+    exp: issuedAt + 3600
+  }));
+  const unsigned = header + "." + claims;
+  const pem = String(serviceAccount.private_key || "");
+  const privateKeyBase64 = pem.replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "").replace(/\s/g, "");
+  if (!serviceAccount.client_email || !privateKeyBase64) throw new Error("FCM service account is incomplete.");
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8", decodeBase64(privateKeyBase64),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, encoder.encode(unsigned));
+  const assertion = unsigned + "." + base64UrlEncode(signature);
+  const response = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || typeof payload.access_token !== "string") {
+    throw new Error("Unable to obtain FCM OAuth access token.");
+  }
+  fcmTokenCache = {
+    email: serviceAccount.client_email,
+    token: payload.access_token,
+    expiresAt: now + Number(payload.expires_in || 3600)
+  };
+  return payload.access_token;
+}
+
+async function sendFcmToUser(env, userId, notification) {
+  if (!env.FCM_SERVICE_ACCOUNT_JSON) return { sent: 0, configured: false };
+  let serviceAccount;
+  try { serviceAccount = JSON.parse(env.FCM_SERVICE_ACCOUNT_JSON); } catch {
+    throw new Error("FCM_SERVICE_ACCOUNT_JSON must contain valid service-account JSON.");
+  }
+  const projectId = String(serviceAccount.project_id || env.FCM_PROJECT_ID || "").trim();
+  if (!projectId) throw new Error("FCM project_id is not configured.");
+  const devices = await env.DB.prepare(
+    "SELECT token FROM push_devices WHERE user_id = ?"
+  ).bind(userId).all();
+  const tokens = (devices.results || []).map((item) => item.token).filter(Boolean);
+  if (!tokens.length) return { sent: 0, configured: true };
+  const accessToken = await getFcmAccessToken(serviceAccount);
+  let sent = 0;
+  await Promise.all(tokens.map(async (token) => {
+    const messageData = {};
+    for (const [key, value] of Object.entries(notification.data || {})) {
+      if (value !== undefined && value !== null) messageData[key] = String(value);
+    }
+    const response = await fetch(
+      "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/messages:send",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + accessToken,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: {
+            token,
+            notification: {
+              title: String(notification.title || "COC-LIO").slice(0, 120),
+              body: String(notification.body || "").slice(0, 1000)
+            },
+            data: messageData,
+            android: {
+              priority: "HIGH",
+              notification: { channel_id: "coc_lio_tracking", sound: "default" }
+            }
+          }
+        })
+      }
+    );
+    const result = await response.json().catch(() => ({}));
+    if (response.ok) {
+      sent++;
+      return;
+    }
+    const errorText = JSON.stringify(result);
+    if (response.status === 404 || errorText.includes("UNREGISTERED")) {
+      await env.DB.prepare("DELETE FROM push_devices WHERE token = ?").bind(token).run();
+    }
+  }));
+  return { sent, configured: true };
+}
+
+async function runTrackingSweep(env) {
+  if (!env.DB || !env.COC_API_TOKEN) return { checked: 0, configured: false };
+  const now = Math.floor(Date.now() / 1000);
+  const result = await env.DB.prepare(
+    "SELECT id, user_id, target_type, tag, display_name, snapshot_json, created_at, last_checked_at, next_check_at " +
+    "FROM tracked_targets WHERE next_check_at <= ? ORDER BY next_check_at ASC, created_at ASC LIMIT ?"
+  ).bind(now, TRACKING_BATCH_SIZE).all();
+  const targets = result.results || [];
+  let checked = 0;
+  let changed = 0;
+  for (let offset = 0; offset < targets.length; offset += TRACKING_CONCURRENCY) {
+    const batch = targets.slice(offset, offset + TRACKING_CONCURRENCY);
+    const outcomes = await Promise.all(batch.map(async (target) => {
+      try {
+        const result = await processTrackedTarget(env, target);
+        return { ok: true, changed: result.changed };
+      } catch {
+        await env.DB.prepare(
+          "UPDATE tracked_targets SET next_check_at = ? WHERE id = ?"
+        ).bind(now + 120, target.id).run();
+        return { ok: false, changed: false };
+      }
+    }));
+    for (const outcome of outcomes) {
+      if (outcome.ok) checked++;
+      if (outcome.changed) changed++;
+    }
+  }
+  return { checked, changed, queued: targets.length };
+}
+
 function requireOwner(session) {
   if (session.role !== "OWNER") {
     throw new HttpError(403, "insufficient_permissions", "Chỉ chủ sở hữu COC-LIO được thực hiện thao tác này.");
@@ -943,7 +1433,9 @@ export default {
           service: "coc-lio-auth-api",
           googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
           databaseConfigured: Boolean(env.DB),
-          cocApiConfigured: Boolean(env.COC_API_TOKEN)
+          cocApiConfigured: Boolean(env.COC_API_TOKEN),
+          trackingSchedulerConfigured: true,
+          pushConfigured: Boolean(env.FCM_SERVICE_ACCOUNT_JSON)
         }, 200, env);
       }
       validateOrigin(request, env);
@@ -951,6 +1443,35 @@ export default {
       if (request.method === "GET" && path === "/api/coc/lookup") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await lookupCocApi(request, env, session), 200, env);
+      }
+      if (path === "/api/tracking/targets" && request.method === "GET") {
+        const session = await requireSession(request, env);
+        if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
+          throw new HttpError(403, "account_data_consent_required", "Vui lòng xác nhận Điều khoản và Quyền riêng tư trước khi xem theo dõi.");
+        }
+        return jsonResponse(request, await listTrackingTargets(env, session), 200, env);
+      }
+      if (path === "/api/tracking/targets" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await addTrackingTarget(request, env, session), 201, env);
+      }
+      const trackingCheckMatch = path.match(/^\/api\/tracking\/targets\/([A-Za-z0-9_-]{20,80})\/check$/);
+      if (trackingCheckMatch && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await checkTrackingTarget(request, env, session, trackingCheckMatch[1]), 200, env);
+      }
+      const trackingTargetMatch = path.match(/^\/api\/tracking\/targets\/([A-Za-z0-9_-]{20,80})$/);
+      if (trackingTargetMatch && request.method === "DELETE") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await deleteTrackingTarget(env, session, trackingTargetMatch[1]), 200, env);
+      }
+      if (path === "/api/push/devices" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await registerPushDevice(request, env, session), 201, env);
+      }
+      if (path === "/api/push/devices" && request.method === "DELETE") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await unregisterPushDevice(request, env, session), 200, env);
       }
       if (request.method === "GET" && path === "/api/app-update-policy") {
         return jsonResponse(request, await readAppUpdatePolicy(env), 200, env);
@@ -1057,5 +1578,8 @@ export default {
       const message = error instanceof HttpError ? error.message : "Máy chủ đang gặp lỗi. Vui lòng thử lại.";
       return jsonResponse(request, { error: code, message }, status, env);
     }
+  },
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(runTrackingSweep(env));
   }
 };
