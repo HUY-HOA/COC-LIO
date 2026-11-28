@@ -26,7 +26,8 @@ internal data class CocCloudUser(
     val preferredName: String,
     val role: String,
     val emailVerified: Boolean,
-    val requiredConsentVersion: Long
+    val requiredConsentVersion: Long,
+    val monitoringConsentVersion: Long
 )
 
 internal data class CocGoogleChallenge(
@@ -79,6 +80,7 @@ internal object CocCloudSessionStore {
                 .put("preferred_name", user.preferredName)
                 .put("role", user.role)
                 .put("consent_version", user.requiredConsentVersion)
+                .put("monitoring_consent_version", user.monitoringConsentVersion)
         )
         roleCache = user.role
         CocNotificationSyncScheduler.schedule(context)
@@ -136,6 +138,7 @@ internal object CocCloudSessionStore {
             .put("preferred_name", stored.getString("preferred_name", "").orEmpty())
             .put("role", stored.getString("role", "").orEmpty())
             .put("consent_version", stored.getLong("consent_version", 0L))
+            .put("monitoring_consent_version", stored.getLong("monitoring_consent_version", 0L))
         writeEncryptedProfile(context, profile)
         return profile
     }
@@ -164,6 +167,9 @@ internal object CocCloudSessionStore {
 
     fun cachedRole(context: Context): String? =
         cachedProfile(context)?.optString("role")?.takeIf { it.isNotBlank() }?.also { roleCache = it }
+
+    fun cachedMonitoringConsentVersion(context: Context): Long =
+        cachedProfile(context)?.optLong("monitoring_consent_version", 0L) ?: 0L
 
     fun isCurrentOwner(): Boolean = roleCache == "OWNER"
 
@@ -237,7 +243,8 @@ internal object CocCloudApi {
             preferredName = json.optString("preferredName"),
             role = json.optString("role", "CUSTOMER"),
             emailVerified = json.optBoolean("emailVerified", false),
-            requiredConsentVersion = json.optLong("requiredAccountDataConsentVersion", 0L)
+            requiredConsentVersion = json.optLong("requiredAccountDataConsentVersion", 0L),
+            monitoringConsentVersion = json.optLong("monitoringConsentVersion", 0L)
         )
 
     suspend fun createChallenge(context: Context): CocGoogleChallenge {
@@ -324,6 +331,25 @@ internal object CocCloudApi {
         )
         val restored = restoreSession(context)
         if (restored == null) throw IllegalStateException("Không thể xác nhận phiên đăng nhập sau khi lưu đồng ý.")
+    }
+
+    suspend fun hasMonitoringConsent(context: Context): Boolean {
+        val user = restoreSession(context) ?: return false
+        return user.monitoringConsentVersion == 1L
+    }
+
+    suspend fun saveMonitoringConsent(context: Context) {
+        request(
+            context,
+            "/api/account/monitoring-consent",
+            "POST",
+            JSONObject().put("version", 1),
+            authenticated = true
+        )
+        val restored = restoreSession(context)
+        if (restored?.monitoringConsentVersion != 1L) {
+            throw IllegalStateException("Không thể xác nhận quyền theo dõi máy chủ.")
+        }
     }
 
     suspend fun savePreferredName(context: Context, name: String) {
