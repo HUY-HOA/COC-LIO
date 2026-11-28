@@ -475,20 +475,29 @@ internal object CocCloudApi {
 
     suspend fun listTrackedTargets(context: Context): List<CocRemoteTrackedTarget> {
         val response = request(context, "/api/tracking/targets", "GET", authenticated = true)
-        val current = parseTrackedTargets(response.optJSONArray("targets") ?: JSONArray())
-        if (current.isNotEmpty()) return current
+        var current = parseTrackedTargets(response.optJSONArray("targets") ?: JSONArray())
 
-        // Migrate old on-device Clan entries once; the server becomes the source of truth.
-        val legacyItems = CocTrackedClanStore.list(context)
-        if (legacyItems.isEmpty()) return current
-        for (legacy in legacyItems.take(10)) {
+        // Migrate legacy device-only Clan entries, even when other remote targets already exist.
+        val remoteKeys = current.map { it.targetType + ":" + it.tag.uppercase() }.toMutableSet()
+        for (legacy in CocTrackedClanStore.list(context).take(10)) {
+            val key = "clan:" + legacy.tag.uppercase()
+            if (key in remoteKeys) {
+                CocTrackedClanStore.remove(context, legacy.tag)
+                continue
+            }
             val migrated = runCatching { addTrackedTarget(context, "clan", legacy.tag) }.isSuccess
-            if (migrated) CocTrackedClanStore.remove(context, legacy.tag)
+            if (migrated) {
+                CocTrackedClanStore.remove(context, legacy.tag)
+                remoteKeys.add(key)
+            }
         }
-        return parseTrackedTargets(
-            request(context, "/api/tracking/targets", "GET", authenticated = true)
-                .optJSONArray("targets") ?: JSONArray()
-        )
+        if (remoteKeys.isNotEmpty()) {
+            current = parseTrackedTargets(
+                request(context, "/api/tracking/targets", "GET", authenticated = true)
+                    .optJSONArray("targets") ?: JSONArray()
+            )
+        }
+        return current
     }
 
     suspend fun addTrackedTarget(context: Context, targetType: String, tag: String): CocRemoteTrackedTarget {
