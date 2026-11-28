@@ -2397,6 +2397,14 @@ fun SettingsScreen(
                 lineHeight = 14.sp
             )
         }
+
+        Text(
+            "Phiên bản hiện tại: COC-LIO v${BuildConfig.VERSION_NAME}",
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
