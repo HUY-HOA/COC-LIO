@@ -20,6 +20,11 @@
       "name": "COC_LOOKUP_LIMITER",
       "namespace_id": "63003",
       "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "COC_TRACKING_LIMITER",
+      "namespace_id": "63004",
+      "simple": { "limit": 30, "period": 60 }
     }
   ],
   "assets": {
