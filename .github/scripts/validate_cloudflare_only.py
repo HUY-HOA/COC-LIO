@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject Firebase runtime and deployment configuration; Cloudflare is the app backend."""
+"""Allow Firebase Cloud Messaging only; reject Firebase backend products and legacy deployment configuration."""
 
 from pathlib import Path
 import re
@@ -19,9 +19,10 @@ FORBIDDEN_PATHS = [
     "app/google-services.json",
 ]
 PATTERNS = [
-    re.compile(r"com\.google\.firebase(?::|\.)", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase:(?!firebase-messaging(?:$|:))", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase\.(?!messaging(?:\.|$))", re.IGNORECASE),
     re.compile(r"com\.google\.gms\.google-services", re.IGNORECASE),
-    re.compile(r"Firebase(?:App|Options|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions|Messaging)", re.IGNORECASE),
+    re.compile(r"Firebase(?:Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions|Admin)", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
     re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
 
@@ -63,4 +64,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print("Cloudflare-only validation passed: no Firebase SDK or Google Services configuration is allowed.")
+print("Cloudflare validation passed: Firebase Cloud Messaging is the only permitted Firebase SDK component.")
