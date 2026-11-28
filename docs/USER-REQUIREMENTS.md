@@ -75,7 +75,7 @@
 - COC-LIO có proxy API riêng trên Worker COC-LIO, rate limit riêng và secret riêng. Có thể cùng dùng nguồn API dữ liệu Clash of Clans nhưng không phụ thuộc BOT Discord.
 - Chỉ gửi tag/từ khóa/bộ lọc do người dùng chủ động nhập. Người dùng có thể chủ động thêm Player Tag hoặc Clan Tag để theo dõi; Worker lưu tag và snapshot giới hạn trường công khai trong D1. Không tự trích tag từ JSON đã lưu; không gửi JSON làng, lịch sử JSON hoặc hồ sơ Google cho nhà cung cấp API.
 - Lịch sử tra cứu tối đa 25 mục lưu cục bộ trên thiết bị. Danh sách theo dõi tối đa 10 hồ sơ Player/Clan mỗi tài khoản được lưu phía máy chủ; dữ liệu được phân tách theo user_id.
-- Worker chạy Cron khoảng mỗi phút, xử lý tối đa 5 hồ sơ mỗi lượt (2 request song song) để tuân thủ giới hạn Cloudflare Workers Free; hàng đợi tiếp tục ở lượt kế tiếp. Với 10 hồ sơ, một vòng đầy đủ thường cần khoảng 2 phút trước khi tính độ trễ API/FCM. Worker so sánh snapshot và gửi FCM khi phát hiện thay đổi. Người dùng có thể kiểm tra thủ công hoặc bỏ theo dõi. Đây là polling, không phải webhook thời gian thực; API, quota, Cron, FCM, mạng và Android/OEM có thể gây trễ.
+- Worker chạy Cron mỗi phút; trên Workers Free, mỗi lượt chỉ xử lý tối đa 1 hồ sơ và không chạy song song để phù hợp giới hạn CPU 10 ms. Với 10 hồ sơ, một vòng đầy đủ có thể cần khoảng 10 phút trước khi tính lỗi API, retry hoặc độ trễ FCM. Worker so sánh snapshot và gửi FCM khi phát hiện thay đổi. Người dùng có thể kiểm tra thủ công hoặc bỏ theo dõi. Đây là polling, không phải webhook thời gian thực; API, quota, Cron, FCM, mạng và Android/OEM có thể gây trễ.
 - Không nhúng khóa API vào APK. Chức năng API trực tuyến yêu cầu phiên COC-LIO hợp lệ và quyền truy cập ở phía Worker.
 
 ### Cộng đồng và JSON chia sẻ
@@ -132,7 +132,7 @@
 
 Quyết định cập nhật ngày 28/11/2026: dùng Cloudflare Worker + D1 + Cron cho việc kiểm tra và so sánh dữ liệu; Firebase Cloud Messaging (FCM) chỉ làm kênh chuyển push đến Android. Firebase Authentication, Firestore, Analytics và Crashlytics không được bật.
 
-- Cloudflare Cron Trigger chạy khoảng mỗi phút. Worker đọc danh sách theo dõi trong D1, truy vấn API Clash of Clans, chuẩn hóa snapshot và so sánh với lần trước.
+- Cloudflare Cron Trigger chạy mỗi phút. Trên Workers Free, mỗi invocation chỉ xử lý một hồ sơ để giới hạn CPU; hàng đợi D1 đưa các hồ sơ còn lại sang những lượt sau. Worker truy vấn API Clash of Clans, chuẩn hóa snapshot và so sánh với lần trước.
 - D1 lưu tối đa 10 hồ sơ Player/Clan cho mỗi tài khoản, snapshot giới hạn trường API công khai, thời điểm kiểm tra, sự kiện thay đổi và thông báo. Không lưu JSON làng đầy đủ.
 - FCM token và nhãn thiết bị tối thiểu được lưu trong D1 để gửi push tới thiết bị phù hợp. Đăng xuất gỡ đăng ký thiết bị; bỏ theo dõi xóa mục tương ứng.
 - Android nhận data-only FCM ưu tiên HIGH, hiển thị NotificationCompat trên channel theo dõi và đánh dấu thông báo D1 đã đọc. WorkManager vẫn đồng bộ hộp thư D1 dự phòng nếu FCM chưa được cấu hình, bị từ chối hoặc không giao đến.
