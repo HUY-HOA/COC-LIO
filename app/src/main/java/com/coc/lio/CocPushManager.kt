@@ -120,6 +120,7 @@ internal object CocPushManager {
     fun ensureRegistered(context: Context) {
         val appContext = context.applicationContext
         if (CocCloudSessionStore.accessToken(appContext).isNullOrBlank()) return
+        if (CocCloudSessionStore.cachedMonitoringConsentVersion(appContext) != 1L) return
         val accountId = CocCloudSessionStore.cachedUserId(appContext).orEmpty()
         if (accountId.isBlank() || syncingAccountId == accountId) return
 
@@ -146,6 +147,7 @@ internal object CocPushManager {
     fun onNewToken(context: Context, token: String) {
         val appContext = context.applicationContext
         if (token.isBlank() || CocCloudSessionStore.accessToken(appContext).isNullOrBlank()) return
+        if (CocCloudSessionStore.cachedMonitoringConsentVersion(appContext) != 1L) return
         if (!isConfigured() || !notificationsAllowed(appContext)) return
         val accountId = CocCloudSessionStore.cachedUserId(appContext).orEmpty()
         if (accountId.isBlank()) return
