@@ -802,9 +802,10 @@ export function diffTrackedSnapshots(targetType, previous, current) {
   return changes.slice(0, 8);
 }
 
-async function fetchTrackedCocData(env, targetType, tag) {
+async function fetchTrackedCocData(env, targetType, tag, userId) {
   const token = String(env.COC_API_TOKEN || "").replace(/^Bearer\s+/i, "").trim().replace(/^[\"']|[\"']$/g, "");
   if (!token) throw new HttpError(503, "coc_api_not_configured", "API Clash of Clans chưa được cấu hình khóa riêng.");
+  if (userId) await enforceCocTrackingRateLimit(env, userId);
   const resourcePath = "/" + (targetType === "player" ? "players/" : "clans/") + normalizeCocTag(tag);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), COC_API_TIMEOUT_MS);
@@ -839,12 +840,13 @@ async function fetchTrackedCocData(env, targetType, tag) {
   if (!data || typeof data !== "object") throw new HttpError(502, "coc_api_invalid_response", "API Clash of Clans trả về dữ liệu không hợp lệ.");
   const snapshot = trackedSnapshot(targetType, data);
   if (targetType === "clan") {
-    snapshot.memberRoster = await fetchTrackedClanMemberRoster(env, tag, token);
+    snapshot.memberRoster = await fetchTrackedClanMemberRoster(env, tag, token, userId);
   }
   return snapshot;
 }
 
-async function fetchTrackedClanMemberRoster(env, tag, token) {
+async function fetchTrackedClanMemberRoster(env, tag, token, userId) {
+  if (userId) await enforceCocTrackingRateLimit(env, userId);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), COC_API_TIMEOUT_MS);
   let response;
@@ -941,8 +943,7 @@ async function createTrackingNotification(env, target, changes, snapshot) {
 
 async function processTrackedTarget(env, target) {
   const now = Math.floor(Date.now() / 1000);
-  await enforceCocTrackingRateLimit(env, target.user_id);
-  const current = await fetchTrackedCocData(env, target.target_type, target.tag);
+  const current = await fetchTrackedCocData(env, target.target_type, target.tag, target.user_id);
   let previous = {};
   try { previous = JSON.parse(target.snapshot_json || "{}"); } catch {}
   const changes = Object.keys(previous).length
@@ -998,8 +999,7 @@ async function addTrackingTarget(request, env, session) {
   if (Number(count?.total || 0) >= MAX_TRACKED_TARGETS_PER_USER && !existing) {
     throw new HttpError(409, "tracking_limit_reached", "Mỗi tài khoản được theo dõi tối đa 10 hồ sơ.");
   }
-  await enforceCocTrackingRateLimit(env, session.user_id);
-  const snapshot = await fetchTrackedCocData(env, targetType, tag);
+  const snapshot = await fetchTrackedCocData(env, targetType, tag, session.user_id);
   const now = Math.floor(Date.now() / 1000);
   const id = existing?.id || crypto.randomUUID().replace(/-/g, "");
   await env.DB.prepare(
