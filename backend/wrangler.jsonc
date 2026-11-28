@@ -31,6 +31,9 @@
   "observability": {
     "enabled": false
   },
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
   "d1_databases": [
     {
       "binding": "DB",
