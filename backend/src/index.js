@@ -856,7 +856,7 @@ async function processTrackedTarget(env, target) {
   let notification = null;
   if (changes.length) notification = await createTrackingNotification(env, target, changes, current);
   await env.DB.prepare(
-    "UPDATE tracked_targets SET display_name = ?, snapshot_json = ?, last_checked_at = ?, next_check_at = ? " +
+    "UPDATE tracked_targets SET display_name = ?, snapshot_json = ?, last_checked_at = ?, next_check_at = ?, lock_until = 0 " +
     "WHERE id = ?"
   ).bind(
     String(current.name || target.display_name || target.tag).slice(0, 100),
@@ -1105,7 +1105,7 @@ async function runTrackingSweep(env) {
         return { ok: true, changed: result.changed };
       } catch {
         await env.DB.prepare(
-          "UPDATE tracked_targets SET next_check_at = ? WHERE id = ?"
+          "UPDATE tracked_targets SET next_check_at = ?, lock_until = 0 WHERE id = ?"
         ).bind(now + 120, target.id).run();
         return { ok: false, changed: false };
       }
