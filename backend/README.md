@@ -108,7 +108,7 @@ Các loại tài nguyên được cho phép gồm Player profile/Battle Log/Leag
 
 ## Server-side Clan monitoring and FCM
 
-- The scheduled Worker polls due Clan profiles once per minute (up to 15 unique Clan tags per tick), compares a normalized snapshot, writes D1 change events and queues per-account FCM messages.
+- The scheduled Worker polls due Clan profiles once per minute (up to 5 unique Clan tags per tick), compares a normalized snapshot, writes D1 change events and queues per-account FCM messages.
 - The shared snapshot includes public Clan properties and member-list fields (member tag, name, role, Town Hall level). It can detect joins, departures, and Town Hall level changes when exposed by the upstream API.
 - Add these repository secrets: `COC_LIO_FCM_ANDROID_APP_ID`, `COC_LIO_FCM_API_KEY`, `COC_LIO_FCM_PROJECT_ID`, `COC_LIO_FCM_SENDER_ID`, and `COC_LIO_FCM_SERVICE_ACCOUNT_JSON`. The last value is deployed only as Cloudflare secret `FCM_SERVICE_ACCOUNT_JSON`; never put it in Android or source control.
 - See [FCM setup](../docs/FCM-SETUP.md) for Firebase project setup and quotas.
