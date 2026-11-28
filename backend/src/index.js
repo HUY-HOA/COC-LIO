@@ -563,8 +563,8 @@ async function lookupCocApi(request, env, session) {
 
 
 const MAX_TRACKED_TARGETS_PER_USER = 10;
-const TRACKING_BATCH_SIZE = 50;
-const TRACKING_CONCURRENCY = 5;
+const TRACKING_BATCH_SIZE = 5;
+const TRACKING_CONCURRENCY = 2;
 const TRACKING_INTERVAL_SECONDS = 60;
 let fcmTokenCache = null;
 
