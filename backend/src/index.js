@@ -765,7 +765,7 @@ async function addTrackedClan(request, env, session) {
       String(clanData.name || ""),
       JSON.stringify(snapshot),
       now,
-      now + 60
+      now + 1
     ).run();
   } else {
     await env.DB.prepare(
