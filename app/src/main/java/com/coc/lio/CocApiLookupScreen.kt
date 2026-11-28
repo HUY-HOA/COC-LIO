@@ -789,7 +789,7 @@ fun CocApiLookupScreen() {
                     refreshAllTracked()
                 }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
-            Text("Tối đa 10 hội trên thiết bị. COC-LIO tự kiểm tra nền khoảng 6 giờ/lần khi có mạng; Android có thể trì hoãn tác vụ.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tối đa 10 Clan/tài khoản trên máy chủ. Worker kiểm tra khoảng mỗi phút và gửi FCM khi phát hiện thay đổi; API hoặc Android có thể làm chậm cập nhật.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (trackedItems.isEmpty()) Text("Chưa theo dõi hội nào. Mở hồ sơ bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
             trackedItems.forEach { clan ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
