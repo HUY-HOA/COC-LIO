@@ -460,6 +460,8 @@ fun CocApiLookupScreen() {
     var currentCommand by remember { mutableStateOf<CocLookupCommand?>(null) }
     var showRaw by rememberSaveable { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var showMonitoringConsentDialog by remember { mutableStateOf(false) }
+    var pendingClanToTrack by remember { mutableStateOf<Triple<String, String, JSONObject>?>(null) }
     var historyItems by remember { mutableStateOf(CocLookupHistoryStore.list(context)) }
     var trackedItems by remember { mutableStateOf(CocTrackedClanStore.list(context)) }
 
@@ -881,14 +883,19 @@ fun CocApiLookupScreen() {
                         onClick = {
                             scope.launch {
                                 try {
-                                    CocCloudApi.addTrackedClan(context, tag, name)
-                                    val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
-                                    reloadLocalLists()
-                                    if (saved) {
-                                        CocPushManager.ensureRegistered(context)
-                                        feedbackMessage = "Đã bật theo dõi máy chủ cho $name. Máy chủ sẽ kiểm tra định kỳ và gửi thông báo đẩy khi phát hiện thay đổi."
+                                    if (CocCloudApi.hasMonitoringConsent(context)) {
+                                        CocCloudApi.addTrackedClan(context, tag, name)
+                                        val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
+                                        reloadLocalLists()
+                                        if (saved) {
+                                            CocPushManager.ensureRegistered(context)
+                                            feedbackMessage = "Đã bật theo dõi máy chủ cho $name. Máy chủ sẽ kiểm tra định kỳ và gửi thông báo đẩy khi phát hiện thay đổi."
+                                        } else {
+                                            feedbackMessage = "Danh sách trên thiết bị đã đạt giới hạn 10 bang hội."
+                                        }
                                     } else {
-                                        feedbackMessage = "Danh sách trên thiết bị đã đạt giới hạn 10 bang hội."
+                                        pendingClanToTrack = Triple(tag, name, JSONObject(resultObject.toString()))
+                                        showMonitoringConsentDialog = true
                                     }
                                 } catch (error: Exception) {
                                     feedbackMessage = "Chưa bật được theo dõi máy chủ: " + (error.message ?: "Lỗi kết nối.")
@@ -988,6 +995,57 @@ fun CocApiLookupScreen() {
         }
 
         Spacer(Modifier.height(14.dp))
+    }
+
+    if (showMonitoringConsentDialog && pendingClanToTrack != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showMonitoringConsentDialog = false
+                pendingClanToTrack = null
+            },
+            title = { Text("Đồng ý theo dõi bang hội trên máy chủ?") },
+            text = {
+                Text(
+                    "Khi bật theo dõi, COC-LIO lưu Clan Tag, hồ sơ bang hội công khai và danh sách thành viên công khai (Player Tag, tên, vai trò, cấp Nhà chính) trong Cloudflare D1 để máy chủ kiểm tra và so sánh định kỳ. Mã đăng ký FCM của thiết bị được lưu gắn với tài khoản để gửi thông báo đẩy. Không tải JSON làng hoặc thông tin đăng nhập trò chơi lên máy chủ. Bạn có thể bỏ theo dõi bất kỳ lúc nào."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val pending = pendingClanToTrack
+                    showMonitoringConsentDialog = false
+                    pendingClanToTrack = null
+                    if (pending != null) {
+                        scope.launch {
+                            try {
+                                CocCloudApi.saveMonitoringConsent(context)
+                                CocCloudApi.addTrackedClan(context, pending.first, pending.second)
+                                val saved = CocTrackedClanStore.add(
+                                    context,
+                                    pending.first,
+                                    pending.second,
+                                    pending.third
+                                )
+                                reloadLocalLists()
+                                if (saved) {
+                                    CocPushManager.ensureRegistered(context)
+                                    feedbackMessage = "Đã đồng ý và bật theo dõi máy chủ cho ${pending.second}."
+                                } else {
+                                    feedbackMessage = "Danh sách theo dõi trên thiết bị đã đạt giới hạn 10 Clan."
+                                }
+                            } catch (error: Exception) {
+                                feedbackMessage = "Không bật được theo dõi: " + (error.message ?: "Lỗi kết nối.")
+                            }
+                        }
+                    }
+                }) { Text("Đồng ý và bật theo dõi") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showMonitoringConsentDialog = false
+                    pendingClanToTrack = null
+                }) { Text("Không đồng ý") }
+            }
+        )
     }
 
     if (showClearHistoryDialog) {
