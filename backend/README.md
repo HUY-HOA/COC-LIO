@@ -119,6 +119,7 @@ Các loại tài nguyên được cho phép gồm Player profile/Battle Log/Leag
 ## Server-side tracking schedule
 
 - Cron Trigger trong `backend/wrangler.jsonc` chạy mỗi phút.
+- Workers Free chỉ có 10 ms CPU cho mỗi Cron invocation. Để giảm rủi ro vượt quota, mỗi invocation chỉ xử lý tối đa 1 target và không chạy song song; với 10 target đến hạn, một vòng quét đầy đủ có thể mất khoảng 10 phút, chưa tính lỗi, retry hoặc độ trễ Cron.
 - D1 migration `0009_server_tracking_and_push.sql` tạo `tracked_targets` và `push_devices`.
 - Mỗi sweep đọc tối đa 5 hồ sơ đến hạn, 2 request đồng thời; mỗi hồ sơ được đặt next_check_at sau 60 giây khi thành công. Quá tải sẽ được tiếp tục ở sweep kế tiếp; 10 hồ sơ trong cùng tài khoản cần khoảng 2 lượt Cron để quay vòng.
 - Snapshot chỉ gồm những trường API công khai cung cấp; API không cung cấp building-by-building village layout. API không có webhook sự kiện, nên độ trễ phát hiện xấp xỉ chu kỳ kiểm tra cộng độ trễ upstream/queue.
