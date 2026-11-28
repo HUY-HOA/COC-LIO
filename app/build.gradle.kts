@@ -19,6 +19,14 @@ android {
         val cocApiBaseUrl = System.getenv("COC_API_BASE_URL")
             ?: "https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev"
         buildConfigField("String", "COC_API_BASE_URL", "\"" + cocApiBaseUrl.replace("\"", "") + "\"")
+        fun buildConfigString(name: String): String {
+            val value = System.getenv(name).orEmpty()
+            return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        }
+        buildConfigField("String", "FCM_ANDROID_APP_ID", buildConfigString("FCM_ANDROID_APP_ID"))
+        buildConfigField("String", "FCM_API_KEY", buildConfigString("FCM_API_KEY"))
+        buildConfigField("String", "FCM_PROJECT_ID", buildConfigString("FCM_PROJECT_ID"))
+        buildConfigField("String", "FCM_SENDER_ID", buildConfigString("FCM_SENDER_ID"))
     }
 
     signingConfigs {
@@ -76,6 +84,8 @@ dependencies {
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-messaging")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation(platform("androidx.compose:compose-bom:2025.03.01"))

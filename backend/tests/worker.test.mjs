@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker, { normalizeEmail, sanitizeDeviceInfo } from "../src/index.js";
+import worker, { normalizeEmail, sanitizeDeviceInfo, clanSnapshotProjection, clanSnapshotChanges } from "../src/index.js";
 
 test("normalizeEmail trims and lowercases addresses", () => {
   assert.equal(normalizeEmail("  Owner@Example.COM "), "owner@example.com");
@@ -102,7 +102,8 @@ function authenticatedDb(user, consentVersion = 0) {
     role: user.role,
     status: "ACTIVE",
     email_verified: 1,
-    required_consent_version: consentVersion
+    required_consent_version: consentVersion,
+    monitoring_consent_version: Number(user.monitoring_consent_version || 0)
   };
   return {
     calls,
@@ -483,6 +484,183 @@ test("COC lookup proxies only a validated public-data GET and keeps the API key 
     const body = await response.json();
     assert.equal(body.data.name, "Test Player");
     assert.equal(JSON.stringify(body).includes("coc-lio-only-secret"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("server Clan snapshots detect profile changes and member join, departure, and Town Hall changes", () => {
+  const before = {
+    tag: "#2PPQ",
+    name: "Clan One",
+    clanLevel: 20,
+    members: 2,
+    clanPoints: 1000,
+    memberList: [
+      { tag: "#AAAA", name: "Alpha", role: "member", townHallLevel: 18 },
+      { tag: "#BBBB", name: "Beta", role: "elder", townHallLevel: 17 }
+    ]
+  };
+  const after = {
+    tag: "#2PPQ",
+    name: "Clan One",
+    clanLevel: 21,
+    members: 2,
+    clanPoints: 1200,
+    memberList: [
+      { tag: "#AAAA", name: "Alpha", role: "member", townHallLevel: 19 },
+      { tag: "#CCCC", name: "Gamma", role: "member", townHallLevel: 16 }
+    ]
+  };
+  const snapshot = clanSnapshotProjection(before);
+  assert.equal(snapshot.memberList.length, 2);
+  const changes = clanSnapshotChanges(snapshot, after);
+  assert.ok(changes.some(item => item.includes("Cấp bang hội")));
+  assert.ok(changes.some(item => item.includes("Điểm bang hội")));
+  const memberChange = changes.find(item => item.startsWith("Thành viên:"));
+  assert.ok(memberChange);
+  assert.match(memberChange, /vào: Gamma/);
+  assert.match(memberChange, /rời: Beta/);
+  assert.match(memberChange, /đổi Nhà chính: Alpha/);
+});
+
+
+test("monitoring consent can be enabled separately without changing existing account-data consent", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "",
+    role: "CUSTOMER",
+    email_verified: 1
+  }, 3);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/account/monitoring-consent", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ version: 1 })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).saved, true);
+  const write = db.calls.find(call =>
+    call.operation === "run" && call.sql.includes("UPDATE users SET monitoring_consent_version")
+  );
+  assert.ok(write);
+  assert.equal(write.params[0], 1);
+  assert.equal(write.params[3], "user-1");
+});
+
+test("push-token registration requires separate Clan-monitoring consent", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "",
+    role: "CUSTOMER",
+    email_verified: 1
+  }, 3);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/push/register", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ token: "device-token-" + "x".repeat(64) })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "clan_monitoring_consent_required");
+});
+
+test("push-token registration stores a token only for the authenticated account after consent", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "",
+    role: "CUSTOMER",
+    email_verified: 1,
+    monitoring_consent_version: 1
+  }, 3);
+  const deviceToken = "device-token-" + "x".repeat(64);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/push/register", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ token: deviceToken })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { registered: true });
+  const write = db.calls.find(call => call.operation === "run" && call.sql.includes("INSERT INTO push_tokens"));
+  assert.ok(write);
+  assert.equal(write.params[0], deviceToken);
+  assert.equal(write.params[1], "user-1");
+});
+
+test("server Clan watchlist registration seeds a public baseline snapshot in D1", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "",
+    role: "CUSTOMER",
+    email_verified: 1,
+    monitoring_consent_version: 1
+  }, 3);
+  const originalFetch = globalThis.fetch;
+  let upstreamUrl = "";
+  try {
+    globalThis.fetch = async input => {
+      upstreamUrl = String(input);
+      return new Response(JSON.stringify({
+        tag: "#2PPQ",
+        name: "Clan One",
+        clanLevel: 10,
+        clanPoints: 1200,
+        members: 1,
+        memberList: [{ tag: "#AAAA", name: "Alpha", role: "member", townHallLevel: 18 }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    const response = await worker.fetch(
+      new Request("https://coc-lio-auth-api.example.workers.dev/api/tracking/clans", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ tag: "#2PPQ", name: "Clan One" })
+      }),
+      {
+        DB: db,
+        ALLOWED_ORIGINS: "",
+        COC_API_TOKEN: "coc-lio-server-secret",
+        FCM_SERVICE_ACCOUNT_JSON: "{}",
+        COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }
+      }
+    );
+    assert.equal(response.status, 201);
+    const body = await response.json();
+    assert.equal(body.added, true);
+    assert.equal(body.tag, "#2PPQ");
+    assert.match(upstreamUrl, /cocproxy\.royaleapi\.dev\/v1\/clans\/%232PPQ$/);
+    assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO clan_monitor_state")));
+    assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO clan_watchlist")));
   } finally {
     globalThis.fetch = originalFetch;
   }

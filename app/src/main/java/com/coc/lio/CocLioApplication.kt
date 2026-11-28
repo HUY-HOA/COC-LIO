@@ -7,6 +7,8 @@ import android.os.Bundle
 class CocLioApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        CocPushManager.initialize(this)
+        CocClanTrackingScheduler.cancel(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
@@ -17,6 +19,7 @@ class CocLioApplication : Application() {
                 AppUpdateManager.resume(activity)
                 if (!CocCloudSessionStore.accessToken(activity).isNullOrBlank()) {
                     CocNotificationSyncScheduler.schedule(activity)
+                    CocPushManager.ensureRegistered(activity)
                 }
             }
             override fun onActivityPaused(activity: Activity) {
