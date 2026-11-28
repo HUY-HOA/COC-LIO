@@ -334,6 +334,7 @@ internal object CocCloudApi {
         )
         val restored = restoreSession(context)
         if (restored == null) throw IllegalStateException("Không thể xác nhận phiên đăng nhập sau khi lưu đồng ý.")
+        CocFcmRegistration.registerStoredToken(context)
     }
 
     suspend fun savePreferredName(context: Context, name: String) {
