@@ -820,7 +820,7 @@ fun CocApiLookupScreen() {
                 TextButton(onClick = {
                     trackedItems = CocTrackedClanStore.list(context)
                     refreshAllTracked()
-                }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
+                }, enabled = !isLoading && serverTrackedTags.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
             Text("Tối đa 10 Clan/tài khoản trên máy chủ. Worker kiểm tra khoảng mỗi phút và gửi FCM khi phát hiện thay đổi; API hoặc Android có thể làm chậm cập nhật.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (trackedItems.isEmpty()) Text("Chưa theo dõi hội nào. Mở hồ sơ bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
@@ -830,23 +830,32 @@ fun CocApiLookupScreen() {
                         Text(clan.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(clan.tag, fontFamily = FontFamily.Monospace, fontSize = 9.sp)
                         Text(
-                            if (clan.lastCheckedAt > 0L) "Kiểm tra gần nhất: " + SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(clan.lastCheckedAt)) else "Chưa kiểm tra",
+                            if (serverTrackedTags.contains(clan.tag)) "Máy chủ đang theo dõi"
+                            else "Dữ liệu cũ chỉ lưu trên thiết bị. Mở Hồ sơ để bật theo dõi máy chủ.",
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (serverTrackedTags.contains(clan.tag) && clan.lastCheckedAt > 0L) "Kiểm tra gần nhất: " + SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(clan.lastCheckedAt)) else "Chưa kiểm tra",
                             fontSize = 9.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             CocLookupAction("Hồ sơ", onClick = { query("clan", mapOf("tag" to clan.tag), "clan", clan.tag, "Bang hội ${clan.name}") }, modifier = Modifier.weight(1f))
-                            CocLookupAction("Kiểm tra", enabled = !isLoading, onClick = { refreshTrackedClan(clan) }, modifier = Modifier.weight(1f))
+                            CocLookupAction("Kiểm tra", enabled = !isLoading && serverTrackedTags.contains(clan.tag), onClick = { refreshTrackedClan(clan) }, modifier = Modifier.weight(1f))
                             CocLookupAction("Bỏ theo dõi", onClick = {
                                 scope.launch {
                                     try {
-                                        CocCloudApi.removeTrackedClan(context, clan.tag)
+                                        if (serverTrackedTags.contains(clan.tag)) {
+                                            CocCloudApi.removeTrackedClan(context, clan.tag)
+                                        }
                                         CocTrackedClanStore.remove(context, clan.tag)
+                                        serverTrackedTags = serverTrackedTags - clan.tag
                                         reloadLocalLists()
-                                        if (trackedItems.isEmpty()) {
+                                        if (trackedItems.isEmpty() && serverTrackedTags.isEmpty()) {
                                             runCatching { CocPushManager.unregisterCurrentToken(context) }
                                         }
-                                        feedbackMessage = "Đã tắt theo dõi máy chủ cho ${clan.name}."
+                                        feedbackMessage = "Đã xóa mục theo dõi của ${clan.name}."
                                     } catch (error: Exception) {
                                         feedbackMessage = "Không thể tắt theo dõi máy chủ: " + (error.message ?: "Lỗi kết nối.")
                                     }
