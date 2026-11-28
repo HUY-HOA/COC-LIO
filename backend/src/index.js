@@ -1228,6 +1228,7 @@ async function runCocTrackingMonitor(env) {
   let checked = 0;
   let changedCount = 0;
   let fcmSendCount = 0;
+  const invalidFcmTokenHashes = [];
   for (const target of dueResult.results || []) {
     const claim = await env.DB.prepare(
       "UPDATE coc_tracking_snapshots SET lease_until = ? " +
@@ -1294,56 +1295,60 @@ async function runCocTrackingMonitor(env) {
     checked++;
     if (!changes.length) continue;
     changedCount++;
-    const watchers = await env.DB.prepare(
-      "SELECT t.user_id, f.token_hash, f.token FROM coc_tracking_targets t " +
-      "JOIN users u ON u.id = t.user_id " +
-      "LEFT JOIN fcm_devices f ON f.user_id = t.user_id " +
-      "WHERE t.kind = ? AND t.tag = ? AND u.status = 'ACTIVE' " +
-      "AND u.required_consent_version = ?"
-    ).bind(target.kind, target.tag, REQUIRED_CONSENT_VERSION).all();
     const title = (target.kind === "player" ? "Làng người chơi thay đổi: " : "Bang hội thay đổi: ") +
       String(data.name || target.display_name || "#" + target.tag).slice(0, 100);
     const body = changes.slice(0, 5).join("\n").slice(0, 1000);
-    const payloadJson = JSON.stringify({ kind: target.kind + "_change", tag: target.tag, changes });
-    const notificationByUser = new Map();
-    const insertStatements = [];
-    for (const watcher of watchers.results || []) {
-      if (notificationByUser.has(watcher.user_id)) continue;
-      const notificationId = crypto.randomUUID().replace(/-/g, "");
-      notificationByUser.set(watcher.user_id, notificationId);
-      insertStatements.push(
-        env.DB.prepare(
-          "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
-          "VALUES (?, ?, 'community', ?, ?, ?, ?)"
-        ).bind(notificationId, watcher.user_id, title, body, payloadJson, now)
-      );
-    }
-    if (insertStatements.length) await env.DB.batch(insertStatements);
-    for (const watcher of watchers.results || []) {
-      if (!watcher.token || fcmSendCount >= MAX_FCM_SENDS_PER_CRON) continue;
-      const notificationId = notificationByUser.get(watcher.user_id);
-      if (!notificationId) continue;
-      try {
-        const sent = await sendFcmData(env, watcher.token, {
-          id: notificationId,
-          type: "community",
-          title,
-          body,
-          kind: target.kind + "_change",
-          tag: target.tag
-        });
-        fcmSendCount++;
-        if (sent === "invalid" && watcher.token_hash) {
-          await env.DB.prepare("DELETE FROM fcm_devices WHERE token_hash = ?")
-            .bind(watcher.token_hash).run();
+    const eventId = crypto.randomUUID().replace(/-/g, "");
+    const payloadJson = JSON.stringify({ eventId, kind: target.kind + "_change", tag: target.tag, changes });
+    await env.DB.prepare(
+      "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+      "SELECT lower(hex(randomblob(16))), t.user_id, 'community', ?, ?, ?, ? " +
+      "FROM coc_tracking_targets t JOIN users u ON u.id = t.user_id " +
+      "WHERE t.kind = ? AND t.tag = ? AND u.status = 'ACTIVE' " +
+      "AND u.required_consent_version = ?"
+    ).bind(title, body, payloadJson, now, target.kind, target.tag, REQUIRED_CONSENT_VERSION).run();
+
+    if (env.FCM_SERVICE_ACCOUNT_JSON && fcmSendCount < MAX_FCM_SENDS_PER_CRON) {
+      const devices = await env.DB.prepare(
+        "SELECT DISTINCT f.token_hash, f.token FROM fcm_devices f " +
+        "JOIN coc_tracking_targets t ON t.user_id = f.user_id " +
+        "JOIN users u ON u.id = t.user_id " +
+        "WHERE t.kind = ? AND t.tag = ? AND u.status = 'ACTIVE' " +
+        "AND u.required_consent_version = ? LIMIT ?"
+      ).bind(
+        target.kind,
+        target.tag,
+        REQUIRED_CONSENT_VERSION,
+        MAX_FCM_SENDS_PER_CRON - fcmSendCount
+      ).all();
+      for (const device of devices.results || []) {
+        try {
+          const sent = await sendFcmData(env, device.token, {
+            id: eventId,
+            type: "community",
+            title,
+            body,
+            kind: target.kind + "_change",
+            tag: target.tag
+          });
+          fcmSendCount++;
+          if (sent === "invalid" && device.token_hash) {
+            invalidFcmTokenHashes.push(device.token_hash);
+          }
+        } catch {
+          fcmSendCount++;
+          // Keep the D1 inbox item for the existing Android sync fallback.
         }
-      } catch {
-        fcmSendCount++;
-        // Keep the D1 inbox item for the existing Android sync fallback.
       }
     }
   }
-  return { checked, changed: changedCount, skipped: false };
+  if (invalidFcmTokenHashes.length) {
+    const placeholders = invalidFcmTokenHashes.map(() => "?").join(", ");
+    await env.DB.prepare(
+      "DELETE FROM fcm_devices WHERE token_hash IN (" + placeholders + ")"
+    ).bind(...invalidFcmTokenHashes).run();
+  }
+  return { checked, changed: changedCount, fcmSent: fcmSendCount, skipped: false };
 }
 
 export default {
