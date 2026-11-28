@@ -18,7 +18,7 @@ internal object CocLocalNotificationCenter {
     private const val PREFS = "coc_lio_cloud_notification_ids"
     private const val MAX_IDS = 500
 
-    fun show(context: Context, id: String, title: String, body: String): Boolean {
+    fun show(context: Context, id: String, title: String, body: String, channelId: String = CHANNEL_ID): Boolean {
         if (id.isBlank()) return false
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -33,11 +33,15 @@ internal object CocLocalNotificationCenter {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Thông báo COC-LIO", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(
+                    channelId,
+                    if (channelId == "coc_lio_tracking") "Theo dõi Clash of Clans" else "Thông báo COC-LIO",
+                    if (channelId == "coc_lio_tracking") NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
+                )
             )
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
+            manager.getNotificationChannel(channelId)?.importance == NotificationManager.IMPORTANCE_NONE
         ) return false
 
         val openApp = PendingIntent.getActivity(
@@ -46,7 +50,7 @@ internal object CocLocalNotificationCenter {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title.take(120).ifBlank { "COC-LIO" })
             .setContentText(body.take(1000))
