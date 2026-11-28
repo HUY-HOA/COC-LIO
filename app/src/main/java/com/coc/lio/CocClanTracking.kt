@@ -35,6 +35,8 @@ internal object CocTrackedClanStore {
 
     private fun storageKey(context: Context) = "tracked_" + profileKey(context)
 
+    private fun normalizeTag(tag: String): String = "#" + tag.trim().removePrefix("#").uppercase()
+
     fun list(context: Context): List<CocTrackedClan> {
         val raw = context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -44,7 +46,7 @@ internal object CocTrackedClanStore {
             buildList {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
-                    val tag = item.optString("tag").trim().uppercase()
+                    val tag = normalizeTag(item.optString("tag"))
                     if (tag.isBlank()) continue
                     add(
                         CocTrackedClan(
@@ -76,7 +78,7 @@ internal object CocTrackedClanStore {
     }
 
     fun add(context: Context, tag: String, name: String, snapshot: JSONObject): Boolean {
-        val normalized = tag.trim().uppercase()
+        val normalized = normalizeTag(tag)
         if (normalized.isBlank()) return false
         val existing = list(context).toMutableList()
         val index = existing.indexOfFirst { it.tag == normalized }
@@ -93,7 +95,7 @@ internal object CocTrackedClanStore {
 
     fun updateSnapshot(context: Context, tag: String, data: JSONObject) {
         val items = list(context).toMutableList()
-        val index = items.indexOfFirst { it.tag.equals(tag, ignoreCase = true) }
+        val index = items.indexOfFirst { normalizeTag(it.tag) == normalizeTag(tag) }
         if (index < 0) return
         val old = items[index]
         items[index] = old.copy(
