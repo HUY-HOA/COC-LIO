@@ -1,10 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker, { normalizeEmail, sanitizeDeviceInfo } from "../src/index.js";
+import worker, { diffTrackedSnapshots, normalizeEmail, sanitizeDeviceInfo } from "../src/index.js";
 
 test("normalizeEmail trims and lowercases addresses", () => {
   assert.equal(normalizeEmail("  Owner@Example.COM "), "owner@example.com");
+});
+
+test("tracked player snapshots detect Town Hall, trophy and troop level changes", () => {
+  const changes = diffTrackedSnapshots("player", {
+    townHallLevel: 17,
+    trophies: 5200,
+    heroes: [{ name: "Barbarian King", level: 90, maxLevel: 100, isActive: true }],
+    troops: [{ name: "Barbarian", level: 12, maxLevel: 13, isActive: true }]
+  }, {
+    townHallLevel: 18,
+    trophies: 5300,
+    heroes: [{ name: "Barbarian King", level: 91, maxLevel: 100, isActive: true }],
+    troops: [{ name: "Barbarian", level: 13, maxLevel: 14, isActive: true }]
+  });
+  assert.ok(changes.some((value) => value.includes("Nhà chính")));
+  assert.ok(changes.some((value) => value.includes("Cúp")));
+  assert.ok(changes.some((value) => value.includes("Anh hùng Barbarian King")));
+  assert.ok(changes.some((value) => value.includes("Quân Barbarian")));
+});
+
+test("tracked Clan snapshots detect member, points and war-record changes", () => {
+  const changes = diffTrackedSnapshots("clan", {
+    clanLevel: 15,
+    clanPoints: 30000,
+    members: 48,
+    warWins: 100,
+    description: "Old"
+  }, {
+    clanLevel: 16,
+    clanPoints: 32000,
+    members: 50,
+    warWins: 101,
+    description: "New"
+  });
+  assert.ok(changes.some((value) => value.includes("Cấp hội")));
+  assert.ok(changes.some((value) => value.includes("Điểm hội")));
+  assert.ok(changes.some((value) => value.includes("Số thành viên")));
+  assert.ok(changes.some((value) => value.includes("Số trận thắng")));
 });
 
 test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
