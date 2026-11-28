@@ -192,14 +192,17 @@ internal class CocClanTrackingWorker(
                 val response = CocLookupApi.lookup(context, "clan", mapOf("tag" to clan.tag))
                 val data = response.optJSONObject("data") ?: continue
                 val changes = CocTrackedClanStore.changedFields(clan.snapshot, data)
-                if (changes.isNotEmpty()) {
+                val mayUpdateSnapshot = if (changes.isNotEmpty()) {
                     val name = data.optString("name").ifBlank { clan.name }
                     val title = "Bang hội có thay đổi: $name"
                     val body = changes.take(4).joinToString("\n")
                     val eventId = "clan-change:${clan.tag}:${data.toString().hashCode()}"
                     CocLocalNotificationCenter.show(context, eventId, title, body)
+                } else {
+                    true
                 }
-                CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
+                // Keep the previous baseline when Android blocks notifications so the alert can retry on a later run.
+                if (mayUpdateSnapshot) CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
             } catch (error: Exception) {
                 val message = error.message.orEmpty()
                 if (message.contains("401") || message.contains("403") ||
