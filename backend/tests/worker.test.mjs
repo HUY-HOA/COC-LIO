@@ -60,19 +60,20 @@ test("tracked Clan snapshots detect member, points and war-record changes", () =
 test("tracked Clan roster detects joins, departures and member progression", () => {
   const changes = diffTrackedSnapshots("clan", {
     memberRoster: [
-      { tag: "#AAAA111", name: "Alpha", role: "member", expLevel: 200, townHallLevel: 17, trophies: 5000 },
-      { tag: "#BBBB222", name: "Bravo", role: "admin", expLevel: 180, townHallLevel: 16, trophies: 4500 }
+      { tag: "#AAAA111", name: "Alpha", role: "member", expLevel: 200, townHallLevel: 17, trophies: 5000, builderBaseTrophies: 3500 },
+      { tag: "#BBBB222", name: "Bravo", role: "admin", expLevel: 180, townHallLevel: 16, trophies: 4500, builderBaseTrophies: 3000 }
     ]
   }, {
     memberRoster: [
-      { tag: "#AAAA111", name: "Alpha", role: "coLeader", expLevel: 201, townHallLevel: 18, trophies: 5100 },
-      { tag: "#CCCC333", name: "Charlie", role: "member", expLevel: 100, townHallLevel: 14, trophies: 3000 }
+      { tag: "#AAAA111", name: "Alpha", role: "coLeader", expLevel: 201, townHallLevel: 18, trophies: 5100, builderBaseTrophies: 3600 },
+      { tag: "#CCCC333", name: "Charlie", role: "member", expLevel: 100, townHallLevel: 14, trophies: 3000, builderBaseTrophies: 2000 }
     ]
   });
   assert.ok(changes.some((value) => value.includes("Thành viên mới: Charlie")));
   assert.ok(changes.some((value) => value.includes("Thành viên rời hội: Bravo")));
   assert.ok(changes.some((value) => value.includes("Alpha đổi vai trò")));
   assert.ok(changes.some((value) => value.includes("Alpha nâng Nhà chính")));
+  assert.ok(changes.some((value) => value.includes("Alpha thay đổi cúp Builder Base")));
 });
 
 test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
