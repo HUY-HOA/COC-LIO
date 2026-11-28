@@ -870,6 +870,11 @@ fun CocApiLookupScreen() {
                 val tag = resultObject.optString("tag").ifBlank { command.tag }
                 val name = resultObject.optString("name").ifBlank { tag }
                 val alreadyTracked = trackedItems.any { it.tag.equals(tag, ignoreCase = true) }
+                Text(
+                    "Khi bật theo dõi máy chủ, Clan Tag, tên hội và dữ liệu Clan công khai sẽ được lưu trong COC-LIO để đối chiếu định kỳ. Mã thiết bị FCM được dùng để gửi thông báo đẩy. Không tải JSON làng lên máy chủ.",
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CocLookupAction(
                         if (alreadyTracked) "ĐÃ THEO DÕI" else "THEO DÕI HỘI",
