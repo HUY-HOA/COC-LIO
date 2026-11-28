@@ -1176,6 +1176,21 @@ private fun CocLioApp(
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
         CocAccountAdministration.savePreferredName(context, profileName)
+        val currentCloudUser = CocCloudApi.restoreSession(context)
+            ?: throw IllegalStateException("Không thể xác nhận phiên tài khoản COC-LIO.")
+        if (currentCloudUser.requiredConsentVersion != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+            if (!requiredConsentAccepted) {
+                throw IllegalStateException("Bạn cần xác nhận Điều khoản và Chính sách quyền riêng tư trước khi tiếp tục.")
+            }
+            CocCloudApi.saveConsent(context, AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION)
+        }
+        val consentedCloudUser = CocCloudApi.restoreSession(context)
+            ?: throw IllegalStateException("Không thể xác nhận phiên tài khoản sau khi lưu đồng ý.")
+        check(consentedCloudUser.requiredConsentVersion == AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+            "Chưa xác nhận được phiên bản Điều khoản và Chính sách quyền riêng tư hiện hành."
+        }
+        requiredConsentAccepted = false
+        requiresConsentUpdate = false
         AccountActivityTracker.start(context)
         AccountProfileStore.setActive(context, googleAccount.email)
         googleAccountEmail = googleAccount.email
