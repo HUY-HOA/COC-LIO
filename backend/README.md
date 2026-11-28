@@ -1,6 +1,6 @@
 # COC-LIO Cloudflare Auth API
 
-COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền, phiên đăng nhập và công bố phiên bản cập nhật. Không sử dụng Firebase SDK hoặc dịch vụ Firebase; Cloudflare xử lý các chức năng trực tuyến và ứng dụng tự kiểm tra bản cập nhật. Cloudflare tiếp tục xử lý xác thực Google, hồ sơ, phân quyền, phiên đăng nhập và công bố phiên bản cập nhật; ứng dụng tự kiểm tra bản cập nhật khi khởi động hoặc khi người dùng chủ động kiểm tra. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
+COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền, phiên đăng nhập, tra cứu Clash of Clans, theo dõi Player/Clan phía máy chủ và hộp thư thông báo. Ứng dụng Android dùng Firebase Messaging SDK (FCM) chỉ để nhận push; không dùng Firebase Authentication, Firestore, Analytics hoặc Crashlytics. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
 
 ## Tài nguyên Cloudflare
 
@@ -58,6 +58,9 @@ Giới hạn theo IP là lớp giảm lạm dụng gần đúng; người dùng 
 - `GET /api/admin/accounts`
 - `PATCH /api/admin/accounts/:googleSub`
 - `DELETE /api/admin/accounts/:googleSub`
+- `GET /api/tracking/targets`, `POST /api/tracking/targets`, `POST /api/tracking/targets/:id/check`, `DELETE /api/tracking/targets/:id`
+- `POST /api/push/devices`, `DELETE /api/push/devices`
+- `GET /api/notifications`, `POST /api/notifications/:id/read`
 
 Trang chủ, Điều khoản, Chính sách quyền riêng tư, `robots.txt` và `sitemap.xml` được phân phối bằng Cloudflare Workers Static Assets; các đường dẫn API và `/health` chạy qua Worker cùng D1.
 
@@ -65,7 +68,7 @@ Trang chủ, Điều khoản, Chính sách quyền riêng tư, `robots.txt` và 
 
 D1 lưu định danh Google, email đã xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, phiên bản đồng ý, thời điểm/số lần đăng nhập và session hash. Thông tin kỹ thuật được giới hạn ở hãng/model thiết bị và phiên bản Android/ứng dụng.
 
-JSON làng, Player Tag, tên làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu trên thiết bị. Worker không nhận nội dung JSON làng.
+JSON làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu trên thiết bị. Worker không nhận nội dung JSON làng. Nếu người dùng chủ động thêm Player Tag hoặc Clan Tag vào theo dõi, Worker lưu tag và snapshot giới hạn các trường hồ sơ công khai trong D1. Mỗi tài khoản được theo dõi tối đa 10 hồ sơ.
 
 ## Kiểm tra và triển khai
 
@@ -82,15 +85,14 @@ GitHub Actions workflow `deploy-coclio-website.yml` dùng `CLOUDFLARE_API_TOKEN`
 Không build APK trong workflow này. APK chỉ được build khi có yêu cầu riêng.
 
 
-## Notification inbox (Cloudflare + Android local notifications)
+## Notification inbox và push
 
-- GET /api/notifications: trả về tối đa 100 thông báo chưa đọc của phiên hiện tại; dữ liệu luôn được lọc theo session.user_id.
-- POST /api/notifications/:id/read: chỉ đánh dấu đã đọc thông báo thuộc tài khoản đang đăng nhập.
-- POST /api/admin/notifications: chỉ OWNER; gửi thông báo ngắn tới CUSTOMER hoặc một CUSTOMER cụ thể bằng targetUserId.
-- Khi OWNER công bố bản cập nhật qua /api/admin/app-update-policy, Worker tự tạo thông báo cập nhật trong D1.
-- Android WorkManager chạy một lần sau đăng nhập và định kỳ tối thiểu 15 phút khi có mạng; NotificationCompat hiển thị thông báo cục bộ và đánh dấu đã nhận sau khi Android chấp nhận hiển thị.
-- Người dùng cần cấp quyền POST_NOTIFICATIONS trên Android 13+. Từ chối quyền không làm mất thông báo trên D1; ứng dụng có thể đồng bộ lại sau khi quyền được cấp.
-- Đây không phải push tức thời: Doze, tiết kiệm pin, chính sách OEM, mất mạng hoặc force-stop có thể trì hoãn/gián đoạn việc kiểm tra. Không dùng Firebase/FCM hay dịch vụ push ngoài.
+- D1 lưu thông báo theo user_id; Android WorkManager vẫn đồng bộ inbox như phương án dự phòng khi push không nhận được hoặc người dùng vừa cấp lại quyền.
+- Android 13+ cần quyền POST_NOTIFICATIONS. FCM dùng data-only message ưu tiên HIGH; Android service hiển thị notification trên channel riêng và đánh dấu inbox item đã đọc.
+- FCM registration token được ghi trong bảng push_devices theo tài khoản; đăng xuất xóa đăng ký trên máy chủ.
+- Secret Worker bắt buộc để gửi push: `FCM_SERVICE_ACCOUNT_JSON`, là JSON của Google service account có quyền gửi Firebase Cloud Messaging HTTP v1. Không đưa khóa này vào APK, repository hoặc vars công khai.
+- Ứng dụng cần các GitHub Actions secrets `COC_LIO_FIREBASE_API_KEY`, `COC_LIO_FIREBASE_APP_ID`, `COC_LIO_FIREBASE_PROJECT_ID`, `COC_LIO_FIREBASE_SENDER_ID` để khởi tạo Firebase Messaging.
+- Nếu FCM chưa cấu hình, tracking vẫn lưu thay đổi/thông báo vào D1 nhưng không gửi push; Android chỉ lấy inbox theo WorkManager khi ứng dụng/đồng bộ nền hoạt động.
 
 
 ## Tra cứu Clash of Clans độc lập trong COC-LIO
@@ -101,4 +103,12 @@ Nguồn upstream là `https://cocproxy.royaleapi.dev/v1`, cùng loại nguồn d
 
 Để cấp khóa riêng cho COC-LIO, thêm GitHub Actions Secret `COC_LIO_COC_API_TOKEN` vào repository `HUY-HOA/COC-LIO`. Workflow deploy sẽ chuyển secret này vào Worker bằng `wrangler secret put`; secret của BOT-COC-LIO không được đọc hoặc dùng chung tự động. Nếu chưa thêm secret, đăng nhập và các chức năng hiện tại vẫn triển khai bình thường; màn hình tra cứu báo dịch vụ chưa cấu hình.
 
-Các loại tài nguyên được cho phép gồm Player profile/Battle Log/League history; Clan profile/search/members/Current War/War Log/CWL/Raid Weekend; CWL war; Locations; các bảng xếp hạng Home Village/Builder Base/Clan Capital; League catalogues/seasons; Gold Pass hiện tại và Clan/Player labels. API truy vấn khi người dùng chủ động gửi tag hoặc bộ lọc; nếu người dùng thêm Clan vào danh sách theo dõi, Android WorkManager có thể gửi lại Clan Tag đã lưu khoảng 6 giờ/lần để so sánh hồ sơ công khai. Lịch sử tra cứu tối đa 25 mục và danh sách theo dõi tối đa 10 Clan được lưu cục bộ trên thiết bị, không ghi nội dung truy vấn hoặc Clan Tag vào D1. COC-LIO không tự gửi JSON làng và không đọc Player Tag từ JSON đã lưu để tra cứu.
+Các loại tài nguyên được cho phép gồm Player profile/Battle Log/League history; Clan profile/search/members/Current War/War Log/CWL/Raid Weekend; CWL war; Locations; các bảng xếp hạng Home Village/Builder Base/Clan Capital; League catalogues/seasons; Gold Pass hiện tại và Clan/Player labels. Tra cứu thông thường chỉ chạy khi người dùng chủ động gửi tag hoặc bộ lọc. Theo dõi máy chủ hỗ trợ Player Tag và Clan Tag do người dùng chủ động chọn, tối đa 10 hồ sơ mỗi tài khoản; dữ liệu snapshot có giới hạn được lưu trong D1. Cron Trigger `* * * * *` kích hoạt sweep mỗi phút; mỗi sweep xử lý tối đa 50 hồ sơ đến hạn với 5 request đồng thời. Nếu số lượng theo dõi vượt năng lực một sweep, hàng đợi sẽ xử lý ở các lượt Cron sau. Snapshot được so sánh trên máy chủ; khi có thay đổi, Worker tạo thông báo D1 rồi gửi FCM nếu đã cấu hình. Đây là polling, không phải game webhook; không cam kết phát hiện tức thời từng giây. Lịch sử tra cứu tối đa 25 mục vẫn lưu cục bộ trên thiết bị. COC-LIO không tự gửi JSON làng và không trích Player Tag từ JSON đã lưu.
+
+
+## Server-side tracking schedule
+
+- Cron Trigger trong `backend/wrangler.jsonc` chạy mỗi phút.
+- D1 migration `0009_server_tracking_and_push.sql` tạo `tracked_targets` và `push_devices`.
+- Mỗi sweep đọc tối đa 50 hồ sơ đến hạn, 5 request đồng thời; mỗi hồ sơ được đặt next_check_at sau 60 giây khi thành công. Quá tải sẽ được tiếp tục ở sweep kế tiếp.
+- Snapshot chỉ gồm những trường API công khai cung cấp; API không cung cấp building-by-building village layout. API không có webhook sự kiện, nên độ trễ phát hiện xấp xỉ chu kỳ kiểm tra cộng độ trễ upstream/queue.
