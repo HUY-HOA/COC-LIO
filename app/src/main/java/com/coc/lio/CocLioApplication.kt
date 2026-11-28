@@ -36,9 +36,14 @@ class CocLioApplication : Application() {
                         trackingSyncInProgress = true
                         applicationScope.launch {
                             try {
-                                CocCloudApi.syncLocalTrackingTargets(activity.applicationContext)
-                                lastTrackingSyncUser = userId
-                                lastTrackingSyncAt = System.currentTimeMillis()
+                                runCatching {
+                                    CocCloudApi.syncLocalTrackingTargets(activity.applicationContext)
+                                }.onSuccess {
+                                    lastTrackingSyncUser = userId
+                                    lastTrackingSyncAt = System.currentTimeMillis()
+                                }.onFailure { error ->
+                                    android.util.Log.w("COC-LIO", "Watchlist sync will retry on next app resume.", error)
+                                }
                             } finally {
                                 trackingSyncInProgress = false
                             }
