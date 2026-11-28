@@ -132,7 +132,7 @@
 
 Quyết định cập nhật ngày 28/11/2026: COC-LIO dùng Cloudflare Cron + D1 để theo dõi Player/Clan phía máy chủ; Firebase Cloud Messaging chỉ làm kênh chuyển thông báo tới Android. Không dùng Firebase Auth, Firestore, Storage, Functions, Analytics, Crashlytics hoặc Hosting.
 
-- Cron Trigger chạy mỗi phút; mỗi lượt xử lý tối đa 20 tag đến hạn. Nếu tổng số tag trên toàn hệ thống vượt năng lực một lượt, hàng đợi có thể trễ hơn một phút.
+- Cron Trigger chạy mỗi phút; mỗi lượt xử lý tối đa 5 tag đến hạn để giữ biên an toàn cho CPU/subrequest của Workers Free. Với 10 tag trong một tài khoản, mỗi tag thường được kiểm tra khoảng hai phút/lần nếu không có người dùng khác; nhiều tag trên toàn hệ thống sẽ kéo dài chu kỳ.
 - D1 lưu danh sách Player/Clan mà tài khoản chủ động chọn theo dõi, bản chụp whitelist trường công khai, thời điểm kiểm tra và sự kiện thay đổi. Giới hạn 10 mục Player/Clan kết hợp cho mỗi tài khoản.
 - Worker gọi API Clash of Clans, so sánh snapshot mới với snapshot trước và ghi notification vào D1. Cùng một Player/Clan Tag được dùng chung snapshot khi nhiều tài khoản đăng ký theo dõi.
 - Khi có thay đổi, Worker gửi FCM data message ưu tiên cao tới token thiết bị đã đăng ký; Android hiển thị bằng NotificationCompat. WorkManager tiếp tục đồng bộ hộp thư D1 làm phương án dự phòng.
