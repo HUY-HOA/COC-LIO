@@ -206,6 +206,7 @@ function authenticatedDb(user, consentVersion = 0) {
             async first() {
               calls.push({ operation: "first", sql, params });
               if (sql.includes("SELECT s.id AS session_id")) return session;
+              if (sql.includes("SELECT id FROM users WHERE id = ?")) return { id: params[0] };
               if (sql.includes("SELECT id, email, display_name")) return user;
               return null;
             },
@@ -286,6 +287,38 @@ test("notification inbox is scoped to the authenticated COC-LIO account", async 
   );
   assert.ok(query);
   assert.equal(query.params[0], "user-1");
+});
+
+test("disabling a COC-LIO account revokes sessions and removes FCM device registrations", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "owner-1",
+    email: "owner@example.com",
+    display_name: "Owner",
+    preferred_name: "Owner",
+    role: "OWNER",
+    email_verified: 1,
+    required_consent_version: 4
+  }, 4);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/accounts/customer-1/status", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ accountDisabled: true })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).accountDisabled, true);
+  assert.ok(db.calls.some((call) =>
+    call.sql.includes("UPDATE sessions SET revoked_at") && call.params.includes("customer-1")
+  ));
+  assert.ok(db.calls.some((call) =>
+    call.sql.includes("DELETE FROM push_devices WHERE user_id = ?") && call.params[0] === "customer-1"
+  ));
 });
 
 test("only OWNER can publish COC-LIO notifications", async () => {
