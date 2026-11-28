@@ -108,6 +108,17 @@ internal object CocTrackedClanStore {
         write(context, list(context).filterNot { it.tag.equals(tag, ignoreCase = true) })
     }
 
+    fun updateLastChecked(context: Context, tag: String, checkedAtMillis: Long) {
+        if (checkedAtMillis <= 0L) return
+        val items = list(context).toMutableList()
+        val index = items.indexOfFirst { it.tag.equals(tag, ignoreCase = true) }
+        if (index < 0) return
+        val old = items[index]
+        if (checkedAtMillis <= old.lastCheckedAt) return
+        items[index] = old.copy(lastCheckedAt = checkedAtMillis)
+        write(context, items)
+    }
+
     fun changedFields(previous: JSONObject, current: JSONObject): List<String> {
         val fields = listOf(
             "clanLevel", "members", "clanPoints", "clanBuilderBasePoints",
