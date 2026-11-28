@@ -74,7 +74,9 @@
 - COC-LIO và BOT-COC-LIO là hai sản phẩm độc lập; không gọi API, backend, Worker hoặc khóa bí mật của nhau.
 - COC-LIO có proxy API riêng trên Worker COC-LIO, rate limit riêng và secret riêng. Có thể cùng dùng nguồn API dữ liệu Clash of Clans nhưng không phụ thuộc BOT Discord.
 - Chỉ gửi tag/từ khóa/bộ lọc do người dùng chủ động nhập. Không tự trích tag từ JSON đã lưu; không gửi JSON làng, lịch sử JSON hoặc hồ sơ Google cho nhà cung cấp API.
-- Không lưu lịch sử tìm kiếm; không nhúng khóa API vào APK. Chức năng API trực tuyến yêu cầu phiên COC-LIO hợp lệ và quyền truy cập ở phía Worker.
+- Lịch sử tra cứu tối đa 25 mục và danh sách theo dõi tối đa 10 bang hội được lưu cục bộ trên thiết bị, phân tách theo tài khoản COC-LIO; không đồng bộ tag/lịch sử tìm kiếm lên máy chủ.
+- Theo dõi bang hội hỗ trợ kiểm tra thủ công và WorkManager nền khoảng 6 giờ/lần khi có mạng; đây là tác vụ best-effort, không cam kết thông báo tức thời. Có thể tắt/bỏ theo dõi bằng cách xóa hội khỏi danh sách.
+- Không nhúng khóa API vào APK. Chức năng API trực tuyến yêu cầu phiên COC-LIO hợp lệ và quyền truy cập ở phía Worker.
 
 ### Cộng đồng và JSON chia sẻ
 - Chat cộng đồng có nút gửi JSON rõ ràng.
@@ -109,6 +111,7 @@
 - Kiểm thử phân tích JSON với snapshot cũ/mới, timestamp giây/mili-giây, timer, số lượng, ID chưa biết, Home/Builder Base, Supercharge và dữ liệu phụ.
 - Kiểm thử trang Defense, cuộn cuối trang, cửa sổ nổi, quyền overlay, widget, thông báo và hành vi khi ngoại tuyến.
 - Kiểm thử đồng ý đăng nhập, OWNER/CUSTOMER, khóa/mở tài khoản, phiên và quyền ở Worker.
+- Kiểm thử API tra cứu Player/Clan, bộ lọc Clan, phân trang, các nhóm ranking/league/war, lịch sử 25 mục, giới hạn 10 hội theo dõi, so sánh thay đổi và thông báo nền.
 - Kiểm thử giao diện trên màn hình nhỏ/lớn và Android đại diện; không coi CI là kiểm thử điện thoại thật.
 - Chỉ đánh dấu hoàn thành khi logic thật chạy được, lỗi/trạng thái biên được xử lý, CI phù hợp thành công và các luồng phụ thuộc Android đã được thử trên thiết bị khi cần.
 
