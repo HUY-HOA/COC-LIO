@@ -538,6 +538,7 @@ fun CocApiLookupScreen() {
     fun refreshServerTrackingMetadata() {
         scope.launch {
             try {
+                if (!CocCloudApi.hasMonitoringConsent(context)) return@launch
                 val remote = CocCloudApi.listServerTrackedClans(context).optJSONArray("clans")
                     ?: JSONArray()
                 for (index in 0 until remote.length()) {
