@@ -528,6 +528,17 @@ internal object CocCloudApi {
         return buildList { for (index in 0 until changes.length()) add(changes.optString(index)) }
     }
 
+    suspend fun markNotificationRead(context: Context, id: String) {
+        if (id.isBlank()) return
+        request(
+            context,
+            "/api/notifications/" + Uri.encode(id) + "/read",
+            "POST",
+            JSONObject(),
+            authenticated = true
+        )
+    }
+
     suspend fun syncNotifications(context: Context) {
         val response = request(context, "/api/notifications", "GET", authenticated = true)
         val notifications = response.optJSONArray("notifications") ?: JSONArray()
