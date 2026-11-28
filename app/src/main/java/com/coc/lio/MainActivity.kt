@@ -1756,6 +1756,21 @@ private fun GoogleLoginStartScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
+                if (requiresConsentUpdate) {
+                    MaterialText(
+                        "Chính sách dữ liệu đã được cập nhật. Hãy xem chi tiết và xác nhận để tiếp tục sử dụng dịch vụ trực tuyến.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                MaterialText(
+                    "JSON làng và lịch sử JSON vẫn lưu trên điện thoại. Chỉ khi bạn chủ động theo dõi Player/Clan, máy chủ mới lưu Tag và snapshot dữ liệu công khai; mã thông báo thiết bị được dùng để gửi cảnh báo thay đổi.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
