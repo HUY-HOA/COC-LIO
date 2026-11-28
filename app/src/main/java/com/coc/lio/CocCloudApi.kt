@@ -82,7 +82,7 @@ internal object CocCloudSessionStore {
         )
         roleCache = user.role
         CocNotificationSyncScheduler.schedule(context)
-        if (CocTrackedClanStore.list(context).isNotEmpty()) CocClanTrackingScheduler.schedule(context)
+        CocClanTrackingScheduler.cancel(context)
     }
 
     private fun writeEncryptedProfile(context: Context, profile: JSONObject) {
@@ -409,12 +409,80 @@ internal object CocCloudApi {
     }
 
     suspend fun signOut(context: Context) {
+        runCatching { CocPushRegistrar.unregister(context) }
         if (!CocCloudSessionStore.accessToken(context).isNullOrBlank()) {
             runCatching {
                 request(context, "/api/auth/logout", "POST", JSONObject(), authenticated = true)
             }
         }
         CocCloudSessionStore.clear(context)
+    }
+
+    suspend fun registerFcmToken(context: Context, token: String) {
+        require(token.isNotBlank()) { "Thiếu mã thiết bị nhận thông báo." }
+        request(
+            context,
+            "/api/push/register",
+            "POST",
+            JSONObject().put("token", token),
+            authenticated = true
+        )
+    }
+
+    suspend fun unregisterFcmToken(context: Context, token: String) {
+        if (token.isBlank()) return
+        request(
+            context,
+            "/api/push/register",
+            "DELETE",
+            JSONObject().put("token", token),
+            authenticated = true
+        )
+    }
+
+    suspend fun saveTrackingTarget(
+        context: Context,
+        kind: String,
+        tag: String,
+        name: String,
+        snapshot: JSONObject
+    ) {
+        require(kind == "player" || kind == "clan") { "Loại theo dõi không hợp lệ." }
+        request(
+            context,
+            "/api/coc/tracking",
+            "POST",
+            JSONObject()
+                .put("kind", kind)
+                .put("tag", tag)
+                .put("name", name)
+                .put("snapshot", snapshot),
+            authenticated = true
+        )
+    }
+
+    suspend fun removeTrackingTarget(context: Context, kind: String, tag: String) {
+        request(
+            context,
+            "/api/coc/tracking/remove",
+            "POST",
+            JSONObject().put("kind", kind).put("tag", tag),
+            authenticated = true
+        )
+    }
+
+    suspend fun syncLocalTrackingTargets(context: Context) {
+        val clanTargets = CocTrackedClanStore.list(context).map {
+            Triple("clan", it.tag, Triple(it.name, it.snapshot, it.lastCheckedAt))
+        }
+        val playerTargets = CocTrackedPlayerStore.list(context).map {
+            Triple("player", it.tag, Triple(it.name, it.snapshot, it.lastCheckedAt))
+        }
+        (clanTargets + playerTargets).take(10).forEach { target ->
+            runCatching {
+                saveTrackingTarget(context, target.first, target.second, target.third.first, target.third.second)
+            }
+        }
     }
 
     suspend fun syncNotifications(context: Context) {
