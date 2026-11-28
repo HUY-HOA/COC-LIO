@@ -836,7 +836,8 @@ async function runClanMonitor(env) {
     const due = await env.DB.prepare(
       "SELECT s.clan_tag, s.clan_name, s.snapshot_json, s.failure_count " +
       "FROM clan_monitor_state s WHERE s.next_check_at <= ? " +
-      "AND EXISTS (SELECT 1 FROM clan_watchlist w WHERE w.clan_tag = s.clan_tag) " +
+      "AND EXISTS (SELECT 1 FROM clan_watchlist w INNER JOIN users u ON u.id = w.user_id " +
+      "WHERE w.clan_tag = s.clan_tag AND u.status = 'ACTIVE') " +
       "ORDER BY s.next_check_at ASC, s.last_checked_at ASC LIMIT 15"
     ).bind(now).all();
 
@@ -863,13 +864,14 @@ async function runClanMonitor(env) {
             env.DB.prepare(
               "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
               "SELECT ? || '-' || w.user_id, w.user_id, 'system', ?, ?, ?, ? " +
-              "FROM clan_watchlist w WHERE w.clan_tag = ?"
+              "FROM clan_watchlist w INNER JOIN users u ON u.id = w.user_id " +
+              "WHERE w.clan_tag = ? AND u.status = 'ACTIVE'"
             ).bind(eventId, title, body, dataJson, checkedAt, item.clan_tag),
             env.DB.prepare(
               "INSERT INTO push_outbox (id, notification_id, user_id, token, title, body, data_json, attempts, next_attempt_at, created_at) " +
               "SELECT lower(hex(randomblob(16))), ? || '-' || p.user_id, p.user_id, p.token, ?, ?, ?, 0, ?, ? " +
               "FROM push_tokens p INNER JOIN clan_watchlist w ON w.user_id = p.user_id " +
-              "WHERE w.clan_tag = ?"
+              "INNER JOIN users u ON u.id = p.user_id WHERE w.clan_tag = ? AND u.status = 'ACTIVE'"
             ).bind(eventId, title, body, dataJson, checkedAt, checkedAt, item.clan_tag)
           );
         }
@@ -1611,3 +1613,5 @@ export default {
     ctx.waitUntil(runScheduledMonitoring(env));
   }
 };
+
+export { clanSnapshotProjection, clanSnapshotChanges };
