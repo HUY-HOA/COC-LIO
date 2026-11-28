@@ -453,6 +453,25 @@ async function enforceCocLookupRateLimit(env, userId) {
   }
 }
 
+async function enforceCocTrackingRateLimit(env, userId) {
+  const limiter = env.COC_TRACKING_LIMITER;
+  if (!limiter || typeof limiter.limit !== "function") {
+    if (env.RUNTIME_ENV === "production") {
+      throw new HttpError(503, "coc_tracking_limit_not_configured", "Giới hạn kiểm tra theo dõi chưa được cấu hình.");
+    }
+    return;
+  }
+  let result;
+  try {
+    result = await limiter.limit({ key: "account:" + String(userId || "").slice(0, 120) });
+  } catch {
+    throw new HttpError(503, "coc_tracking_limit_unavailable", "Bộ giới hạn theo dõi tạm thời không khả dụng.");
+  }
+  if (!result?.success) {
+    throw new HttpError(429, "coc_tracking_rate_limited", "Đang có quá nhiều lượt kiểm tra hồ sơ theo dõi. Hệ thống sẽ tự thử lại.");
+  }
+}
+
 async function readCocApiResponseBounded(response) {
   const contentLength = Number(response.headers.get("content-length") || 0);
   if (contentLength > COC_API_MAX_RESPONSE_BYTES) {
@@ -827,7 +846,7 @@ async function createTrackingNotification(env, target, changes, snapshot) {
 
 async function processTrackedTarget(env, target) {
   const now = Math.floor(Date.now() / 1000);
-  await enforceCocLookupRateLimit(env, target.user_id);
+  await enforceCocTrackingRateLimit(env, target.user_id);
   const current = await fetchTrackedCocData(env, target.target_type, target.tag);
   let previous = {};
   try { previous = JSON.parse(target.snapshot_json || "{}"); } catch {}
@@ -884,7 +903,7 @@ async function addTrackingTarget(request, env, session) {
   if (Number(count?.total || 0) >= MAX_TRACKED_TARGETS_PER_USER && !existing) {
     throw new HttpError(409, "tracking_limit_reached", "Mỗi tài khoản được theo dõi tối đa 10 hồ sơ.");
   }
-  await enforceCocLookupRateLimit(env, session.user_id);
+  await enforceCocTrackingRateLimit(env, session.user_id);
   const snapshot = await fetchTrackedCocData(env, targetType, tag);
   const now = Math.floor(Date.now() / 1000);
   const id = existing?.id || crypto.randomUUID().replace(/-/g, "");
@@ -910,8 +929,20 @@ async function checkTrackingTarget(request, env, session, id) {
   }
   const target = await readTrackedTarget(env, session.user_id, id);
   if (!target) throw new HttpError(404, "tracking_target_not_found", "Không tìm thấy hồ sơ đang theo dõi.");
-  const result = await processTrackedTarget(env, target);
-  return result;
+  const now = Math.floor(Date.now() / 1000);
+  const claim = await env.DB.prepare(
+    "UPDATE tracked_targets SET next_check_at = ? WHERE id = ? AND user_id = ? AND next_check_at = ?"
+  ).bind(now + 120, id, session.user_id, Number(target.next_check_at || 0)).run();
+  if (Number(claim?.meta?.changes || 0) === 0) {
+    throw new HttpError(409, "tracking_check_in_progress", "Hồ sơ đang được kiểm tra ở một lượt khác. Vui lòng tải lại danh sách.");
+  }
+  try {
+    return await processTrackedTarget(env, target);
+  } catch (error) {
+    await env.DB.prepare("UPDATE tracked_targets SET next_check_at = ? WHERE id = ?")
+      .bind(Math.floor(Date.now() / 1000) + 120, id).run();
+    throw error;
+  }
 }
 
 async function deleteTrackingTarget(env, session, id) {
@@ -928,7 +959,7 @@ async function registerPushDevice(request, env, session) {
   const body = await readBody(request, 6000);
   const token = typeof body.token === "string" ? body.token.trim() : "";
   const deviceLabel = typeof body.deviceLabel === "string" ? body.deviceLabel.trim().slice(0, 100) : "";
-  if (token.length < 40 || token.length > 4096 || !/^[A-Za-z0-9:_-]+$/.test(token)) {
+  if (token.length < 40 || token.length > 4096 || /[\\u0000-\\u0020\\u007f]/.test(token)) {
     throw new HttpError(400, "invalid_push_token", "Mã đăng ký thông báo không hợp lệ.");
   }
   await env.DB.prepare(
