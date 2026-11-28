@@ -721,7 +721,7 @@ async function unregisterPushToken(request, env, session) {
 }
 
 async function listTrackedClans(env, session) {
-  requireCurrentServiceConsent(session);
+  requireMonitoringConsent(session);
   const result = await env.DB.prepare(
     "SELECT w.clan_tag AS tag, w.clan_name AS name, w.created_at AS createdAt, " +
     "s.last_checked_at AS lastCheckedAt, s.next_check_at AS nextCheckAt " +
@@ -732,7 +732,7 @@ async function listTrackedClans(env, session) {
 }
 
 async function addTrackedClan(request, env, session) {
-  requireCurrentServiceConsent(session);
+  requireMonitoringConsent(session);
   await enforceCocLookupRateLimit(env, session.user_id);
   const body = await readBody(request, 4000);
   const rawTag = typeof body.tag === "string" ? body.tag.trim() : "";
@@ -780,7 +780,7 @@ async function addTrackedClan(request, env, session) {
 }
 
 async function requestClanMonitorCheck(request, env, session) {
-  requireCurrentServiceConsent(session);
+  requireMonitoringConsent(session);
   await enforceCocLookupRateLimit(env, session.user_id);
   const body = await readBody(request, 2000);
   const rawTag = typeof body.tag === "string" ? body.tag.trim() : "";
@@ -802,7 +802,7 @@ async function requestClanMonitorCheck(request, env, session) {
 }
 
 async function removeTrackedClan(request, env, session) {
-  requireCurrentServiceConsent(session);
+  requireMonitoringConsent(session);
   const body = await readBody(request, 4000);
   const rawTag = typeof body.tag === "string" ? body.tag.trim() : "";
   const normalizedTag = decodeURIComponent(normalizeCocTag(rawTag, "Clan Tag")).replace(/^#/, "");
