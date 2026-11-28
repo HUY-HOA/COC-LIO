@@ -505,7 +505,9 @@ async function readCocApiResponseBounded(response) {
 }
 
 async function lookupCocApi(request, env, session) {
-  if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
+  // Existing API lookup stays compatible with the prior consent version.
+  // The new version 4 consent is required only for server-side tracking snapshots and FCM device registration.
+  if (Number(session.required_consent_version || 0) < 3) {
     throw new HttpError(403, "account_data_consent_required", "Vui lòng hoàn tất xác nhận Điều khoản và Quyền riêng tư trước khi tra cứu.");
   }
   await enforceCocLookupRateLimit(env, session.user_id);
