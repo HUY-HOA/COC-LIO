@@ -96,6 +96,7 @@ jobs:
         shell: bash
         env:
           COC_LIO_FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.COC_LIO_FCM_SERVICE_ACCOUNT_JSON }}
+          COC_LIO_FIREBASE_PROJECT_ID: ${{ secrets.COC_LIO_FIREBASE_PROJECT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -104,7 +105,7 @@ jobs:
             echo "::warning::Chưa cấu hình COC_LIO_FCM_SERVICE_ACCOUNT_JSON; server tracking vẫn ghi sự kiện vào D1 nhưng chưa gửi push."
             exit 0
           fi
-          printf '%s' "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x.get("project_id") and x.get("client_email") and x.get("private_key"), "FCM service account fields are incomplete"; print("FCM service account JSON is valid.")'
+          printf '%s' "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" | python3 -c 'import json,os,sys; x=json.load(sys.stdin); expected=os.environ.get("COC_LIO_FIREBASE_PROJECT_ID","").strip(); actual=str(x.get("project_id","")).strip(); assert x.get("client_email") and x.get("private_key") and actual, "FCM service account fields are incomplete"; assert expected and actual == expected, "FCM service account project_id must match COC_LIO_FIREBASE_PROJECT_ID"; print("FCM service account matches the Android Firebase project.")'
           printf '%s' "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" | npx --yes wrangler@4 secret put FCM_SERVICE_ACCOUNT_JSON
 
       - name: Verify Worker, website and OAuth configuration
