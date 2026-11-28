@@ -172,6 +172,9 @@ internal object CocCloudSessionStore {
     fun cachedUserId(context: Context): String? =
         cachedProfile(context)?.optString("user_id")?.takeIf { it.isNotBlank() }
 
+    fun cachedConsentVersion(context: Context): Long =
+        cachedProfile(context)?.optLong("consent_version", 0L) ?: 0L
+
     fun cachedRole(context: Context): String? =
         cachedProfile(context)?.optString("role")?.takeIf { it.isNotBlank() }?.also { roleCache = it }
 
