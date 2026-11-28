@@ -588,7 +588,7 @@ test("server Clan watchlist registration seeds a public baseline snapshot in D1"
     display_name: "Player",
     preferred_name: "",
     role: "CUSTOMER",
-    email_verified: 1
+    email_verified: 1,
     monitoring_consent_version: 1
   }, 3);
   const originalFetch = globalThis.fetch;
