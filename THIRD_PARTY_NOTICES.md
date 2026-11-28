@@ -39,3 +39,14 @@ The earlier mixed-source supplemental catalogue has been removed from the Androi
 ## Clash of Clans marks and game assets
 
 Clash of Clans, Supercell and all related game marks and game artwork belong to their respective owners. COC-LIO is unofficial fan content and is not endorsed by Supercell. Use of Supercell game artwork is subject to the Supercell Fan Content Policy: https://supercell.com/en/fan-content-policy/. The policy permits online fan guides and guide apps within its stated scope. It generally prohibits charging fees for fan content or in-app functionality without Supercell's express approval; it identifies limited general exceptions for advertising, donations and coaching, subject to the policy. Fan Content must not promote cheats, hacks, exploits, automation software, bots, mods or unauthorized third-party software designed to modify or interfere with a Supercell game. A legible unofficial-content disclaimer must appear in connection with the use of Supercell Assets. Review the live policy before release because Supercell may change or revoke the permitted use.
+
+
+## Optional public Clash of Clans lookup
+
+COC-LIO's optional in-app lookup requests public game data through the RoyaleAPI Clash of Clans proxy endpoint:
+
+- API base: https://cocproxy.royaleapi.dev/v1
+- The app sends only the Player Tag, Clan Tag, search filters, or pagination parameters the user explicitly submits for a lookup.
+- The app does not upload village-export JSON, locally saved JSON history, Google profile data, or game credentials to this API.
+- The COC-LIO Worker holds its own API credential as a server-side secret. It is not included in Android builds and is not shared automatically with BOT-COC-LIO.
+- API response availability and fields are controlled by the upstream public API and may change independently of COC-LIO.
