@@ -582,7 +582,8 @@ async function fetchCocClanUpstream(env, tag) {
     clearTimeout(timeout);
   }
   if (!response.ok) {
-    const retryHeader = Number(response.headers.get("retry-after") || response.headers.get("x-ratelimit-retry-after") || 60);
+    const retryAfterSeconds = Number(response.headers.get("retry-after") || 0);
+    const retryAfterMicros = Number(response.headers.get("x-ratelimit-retry-after") || 0);
     const error = new HttpError(
       response.status === 429 ? 429 : response.status >= 500 ? 503 : response.status,
       response.status === 429 ? "coc_upstream_rate_limited" : "coc_upstream_error",
@@ -592,7 +593,7 @@ async function fetchCocClanUpstream(env, tag) {
           ? "API Clash of Clans đang giới hạn yêu cầu."
           : "Không thể lấy dữ liệu Clan từ API Clash of Clans."
     );
-    error.retryAfterSeconds = retryHeader > 0 ? Math.ceil(retryHeader) : 60;
+    error.retryAfterSeconds = retryAfterSeconds > 0 ? Math.ceil(retryAfterSeconds) : retryAfterMicros > 0 ? Math.ceil(retryAfterMicros / 1000000) : 60;
     throw error;
   }
   let data;
