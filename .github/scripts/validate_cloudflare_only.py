@@ -19,9 +19,9 @@ FORBIDDEN_PATHS = [
     "app/google-services.json",
 ]
 PATTERNS = [
-    re.compile(r"com\.google\.firebase(?::|\.)", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase:(?:firebase-auth|firebase-firestore|firebase-analytics|firebase-crashlytics|firebase-perf|firebase-database|firebase-storage|firebase-functions)(?::|$)", re.IGNORECASE),
     re.compile(r"com\.google\.gms\.google-services", re.IGNORECASE),
-    re.compile(r"Firebase(?:App|Options|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions|Messaging)", re.IGNORECASE),
+    re.compile(r"Firebase(?:Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
     re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
 
@@ -63,4 +63,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print("Cloudflare-only validation passed: no Firebase SDK or Google Services configuration is allowed.")
+print("Cloudflare-only validation passed: FCM Messaging is allowed; Firebase Auth, Firestore, Analytics, Crashlytics and Google Services plugin are not.")
