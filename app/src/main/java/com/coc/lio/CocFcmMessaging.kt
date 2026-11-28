@@ -102,6 +102,17 @@ class CocFcmMessagingService : FirebaseMessagingService() {
         val id = message.data["notificationId"]
             ?: message.messageId
             ?: "fcm-" + System.currentTimeMillis()
-        CocLocalNotificationCenter.show(applicationContext, id, title, body)
+        val displayed = CocLocalNotificationCenter.show(
+            applicationContext,
+            id,
+            title,
+            body,
+            channelId = "coc_lio_tracking"
+        )
+        if (displayed) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                runCatching { CocCloudApi.markNotificationRead(applicationContext, id) }
+            }
+        }
     }
 }
