@@ -3,10 +3,19 @@ package com.coc.lio
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class CocLioApplication : Application() {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var lastTrackingSyncUser = ""
+    @Volatile private var lastTrackingSyncAt = 0L
+
     override fun onCreate() {
         super.onCreate()
+        CocPushRegistrar.initialize(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
@@ -17,6 +26,18 @@ class CocLioApplication : Application() {
                 AppUpdateManager.resume(activity)
                 if (!CocCloudSessionStore.accessToken(activity).isNullOrBlank()) {
                     CocNotificationSyncScheduler.schedule(activity)
+                    CocPushRegistrar.sync(activity)
+                    val userId = CocCloudSessionStore.cachedUserId(activity).orEmpty()
+                    val now = System.currentTimeMillis()
+                    if (userId.isNotBlank() &&
+                        (userId != lastTrackingSyncUser || now - lastTrackingSyncAt > 30 * 60 * 1000L)
+                    ) {
+                        lastTrackingSyncUser = userId
+                        lastTrackingSyncAt = now
+                        applicationScope.launch {
+                            runCatching { CocCloudApi.syncLocalTrackingTargets(activity.applicationContext) }
+                        }
+                    }
                 }
             }
             override fun onActivityPaused(activity: Activity) {
