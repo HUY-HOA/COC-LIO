@@ -70,12 +70,6 @@ internal object CocFcmRegistration {
         }
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(TOKEN_KEY, token).apply()
-        if (!canPostNotifications(context)) {
-            ioScope.launch {
-                runCatching { CocCloudApi.unregisterPushDevice(context.applicationContext, token) }
-            }
-            return
-        }
         ioScope.launch {
             runCatching { CocCloudApi.registerPushDevice(context.applicationContext, token) }
         }
