@@ -462,12 +462,25 @@ fun CocApiLookupScreen() {
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showMonitoringConsentDialog by remember { mutableStateOf(false) }
     var monitoringConsentGranted by remember { mutableStateOf(CocCloudSessionStore.cachedMonitoringConsentVersion(context) == 1L) }
+    var serverTrackedTags by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingClanToTrack by remember { mutableStateOf<Triple<String, String, JSONObject>?>(null) }
     var historyItems by remember { mutableStateOf(CocLookupHistoryStore.list(context)) }
     var trackedItems by remember { mutableStateOf(CocTrackedClanStore.list(context)) }
 
     LaunchedEffect(Unit) {
         monitoringConsentGranted = runCatching { CocCloudApi.hasMonitoringConsent(context) }.getOrDefault(false)
+        if (monitoringConsentGranted) {
+            serverTrackedTags = runCatching {
+                val remote = CocCloudApi.listServerTrackedClans(context).optJSONArray("clans") ?: JSONArray()
+                buildSet {
+                    for (index in 0 until remote.length()) {
+                        val tag = remote.optJSONObject(index)?.optString("tag").orEmpty()
+                            .trim().removePrefix("#").uppercase()
+                        if (tag.isNotBlank()) add("#" + tag)
+                    }
+                }
+            }.getOrDefault(emptySet())
+        }
     }
 
     fun reloadLocalLists() {
@@ -546,10 +559,23 @@ fun CocApiLookupScreen() {
                 if (!CocCloudApi.hasMonitoringConsent(context)) return@launch
                 val remote = CocCloudApi.listServerTrackedClans(context).optJSONArray("clans")
                     ?: JSONArray()
+                val remoteTags = buildSet {
+                    for (index in 0 until remote.length()) {
+                        val item = remote.optJSONObject(index) ?: continue
+                        val tag = item.optString("tag").trim().removePrefix("#").uppercase()
+                        if (tag.isNotBlank()) add("#" + tag)
+                    }
+                }
+                serverTrackedTags = remoteTags
+                if (remoteTags.isNotEmpty()) {
+                    CocTrackedClanStore.list(context)
+                        .filterNot { remoteTags.contains(it.tag) }
+                        .forEach { CocTrackedClanStore.remove(context, it.tag) }
+                }
                 for (index in 0 until remote.length()) {
                     val item = remote.optJSONObject(index) ?: continue
-                    val tag = item.optString("tag").trim().uppercase()
-                    if (tag.isBlank()) continue
+                    val tag = "#" + item.optString("tag").trim().removePrefix("#").uppercase()
+                    if (tag == "#") continue
                     val name = item.optString("name").ifBlank { tag }
                     val lastCheckedAt = item.optLong("lastCheckedAt", 0L) * 1000L
                     if (CocTrackedClanStore.list(context).none { it.tag.equals(tag, ignoreCase = true) }) {
@@ -880,6 +906,7 @@ fun CocApiLookupScreen() {
                 val tag = resultObject.optString("tag").ifBlank { command.tag }
                 val name = resultObject.optString("name").ifBlank { tag }
                 val alreadyTracked = trackedItems.any { it.tag.equals(tag, ignoreCase = true) }
+                val alreadyTrackedOnServer = serverTrackedTags.any { it.equals(tag, ignoreCase = true) }
                 Text(
                     "Khi bật theo dõi máy chủ, Clan Tag, tên hội và dữ liệu Clan công khai sẽ được lưu trong COC-LIO để đối chiếu định kỳ. Mã thiết bị FCM được dùng để gửi thông báo đẩy. Không tải JSON làng lên máy chủ.",
                     fontSize = 9.sp,
@@ -888,17 +915,18 @@ fun CocApiLookupScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CocLookupAction(
                         when {
-                            alreadyTracked && monitoringConsentGranted -> "ĐÃ THEO DÕI"
+                            alreadyTrackedOnServer -> "ĐÃ THEO DÕI TRÊN MÁY CHỦ"
                             alreadyTracked -> "BẬT THEO DÕI MÁY CHỦ"
                             else -> "THEO DÕI HỘI"
                         },
-                        enabled = tag.isNotBlank() && ((alreadyTracked && !monitoringConsentGranted) || (!alreadyTracked && trackedItems.size < 10)),
+                        enabled = tag.isNotBlank() && !alreadyTrackedOnServer && (alreadyTracked || trackedItems.size < 10),
                         onClick = {
                             scope.launch {
                                 try {
                                     if (CocCloudApi.hasMonitoringConsent(context)) {
                                         CocCloudApi.addTrackedClan(context, tag, name)
                                         val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
+                                        serverTrackedTags = serverTrackedTags + ("#" + tag.trim().removePrefix("#").uppercase())
                                         reloadLocalLists()
                                         if (saved) {
                                             CocPushManager.ensureRegistered(context)
@@ -1039,6 +1067,7 @@ fun CocApiLookupScreen() {
                                     pending.third
                                 )
                                 reloadLocalLists()
+                                serverTrackedTags = serverTrackedTags + ("#" + pending.first.trim().removePrefix("#").uppercase())
                                 if (saved) {
                                     monitoringConsentGranted = true
                                     CocPushManager.ensureRegistered(context)
