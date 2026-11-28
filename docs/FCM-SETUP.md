@@ -1,13 +1,13 @@
 # COC-LIO server-side Clan monitoring and FCM setup
 
-This is a separate Firebase project used only for Firebase Cloud Messaging (FCM). It does not enable Firebase Authentication, Firestore, Analytics, Crashlytics, Performance Monitoring, or Firebase Storage. COC-LIO account authentication, permissions, watchlists, snapshots, notification inbox, and event history remain on COC-LIO's own Cloudflare Worker and D1 resources.
+This is a separate Firebase project used only for Firebase Cloud Messaging (FCM). FCM is listed as a no-cost Firebase product and can be used on the Spark plan without adding a payment method, provided you do not enable paid Firebase/Google Cloud products. It does not enable Firebase Authentication, Firestore, Analytics, Crashlytics, Performance Monitoring, or Firebase Storage. COC-LIO account authentication, permissions, watchlists, snapshots, notification inbox, and event history remain on COC-LIO's own Cloudflare Worker and D1 resources.
 
 ## Firebase Android app setup
 
 1. Create or select a Firebase project dedicated to COC-LIO. Add an Android app with package name \`com.coc.lio\`.
 2. Enable Firebase Cloud Messaging / FCM HTTP v1 API for the project.
 3. In Project settings > General, copy the Android app ID, Web API key, Project ID, and Cloud Messaging sender ID.
-4. In Project settings > Service accounts, generate a private key for the service account. Keep the JSON private; never commit it or paste it into source code.
+4. In Project settings > Service accounts, generate a private key for the service account. In Google Cloud IAM, ensure this service account has the Firebase Cloud Messaging API Admin role (`roles/firebasecloudmessaging.admin`) for the target project. Keep the JSON private; never commit it or paste it into source code.
 5. Add these GitHub Actions secrets to repository \`HUY-HOA/COC-LIO\`:
 
 | Secret | Value |
