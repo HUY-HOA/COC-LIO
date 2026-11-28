@@ -972,12 +972,15 @@ function makeTrackingSnapshot(kind, data) {
     }
   }
   if (kind === "player") {
-    for (const key of ["heroes", "troops", "spells", "pets", "heroEquipment"]) {
+    for (const key of ["heroes", "troops", "spells", "pets", "heroEquipment", "achievements"]) {
       if (!Array.isArray(data[key])) continue;
       result[key] = data[key].slice(0, 250).map(item => ({
         name: String(item?.name || "").slice(0, 100),
         level: Number.isFinite(Number(item?.level)) ? Number(item.level) : null,
         maxLevel: Number.isFinite(Number(item?.maxLevel)) ? Number(item.maxLevel) : null,
+        stars: Number.isFinite(Number(item?.stars)) ? Number(item.stars) : null,
+        value: Number.isFinite(Number(item?.value)) ? Number(item.value) : null,
+        target: Number.isFinite(Number(item?.target)) ? Number(item.target) : null,
         village: String(item?.village || "").slice(0, 30)
       })).sort((a, b) => a.name.localeCompare(b.name));
     }
@@ -1058,7 +1061,7 @@ async function readCocTracking(request, env, session) {
 
 async function saveCocTracking(request, env, session) {
   requireCurrentDataConsent(session);
-  const body = await readBody(request, 12000);
+  const body = await readBody(request, 100000);
   const kind = body.kind === "player" ? "player" : body.kind === "clan" ? "clan" : "";
   if (!kind) throw new HttpError(400, "invalid_tracking_kind", "Loại theo dõi không hợp lệ.");
   const tag = normalizeTrackingTag(body.tag);
@@ -1216,12 +1219,18 @@ async function runCocTrackingMonitor(env) {
     "ON t.kind = s.kind AND t.tag = s.tag " +
     "JOIN users u ON u.id = t.user_id AND u.status = 'ACTIVE' " +
     "AND u.required_consent_version = ? " +
-    "WHERE s.next_check_at <= ? GROUP BY s.kind, s.tag, s.snapshot_json, s.next_check_at " +
+    "WHERE s.next_check_at <= ? AND s.lease_until <= ? " +
+    "GROUP BY s.kind, s.tag, s.snapshot_json, s.next_check_at, s.lease_until " +
     "ORDER BY s.next_check_at ASC LIMIT ?"
-  ).bind(REQUIRED_CONSENT_VERSION, now, MAX_TRACKING_CHECKS_PER_CRON).all();
+  ).bind(REQUIRED_CONSENT_VERSION, now, now, MAX_TRACKING_CHECKS_PER_CRON).all();
   let checked = 0;
   let changedCount = 0;
   for (const target of dueResult.results || []) {
+    const claim = await env.DB.prepare(
+      "UPDATE coc_tracking_snapshots SET lease_until = ? " +
+      "WHERE kind = ? AND tag = ? AND next_check_at <= ? AND lease_until <= ?"
+    ).bind(now + 90, target.kind, target.tag, now, now).run();
+    if (Number(claim?.meta?.changes || 0) !== 1) continue;
     const encodedTag = "%23" + target.tag;
     const path = target.kind === "player" ? "/players/" + encodedTag : "/clans/" + encodedTag;
     let response;
@@ -1238,7 +1247,7 @@ async function runCocTrackingMonitor(env) {
         const retryHeader = Number(response.headers.get("x-ratelimit-retry-after") || 0);
         const retrySeconds = Math.max(60, Math.ceil(retryHeader / 1000000));
         await env.DB.prepare(
-          "UPDATE coc_tracking_snapshots SET next_check_at = ?, last_error = ? WHERE kind = ? AND tag = ?"
+          "UPDATE coc_tracking_snapshots SET next_check_at = ?, last_error = ?, lease_until = 0 WHERE kind = ? AND tag = ?"
         ).bind(now + retrySeconds, "upstream_rate_limited", target.kind, target.tag).run();
         break;
       }
@@ -1276,7 +1285,7 @@ async function runCocTrackingMonitor(env) {
     const hasBaseline = Object.keys(previous).length > 0;
     const changes = hasBaseline ? describeTrackingChanges(target.kind, previous, current) : [];
     await env.DB.prepare(
-      "UPDATE coc_tracking_snapshots SET snapshot_json = ?, last_checked_at = ?, next_check_at = ?, last_error = NULL " +
+      "UPDATE coc_tracking_snapshots SET snapshot_json = ?, last_checked_at = ?, next_check_at = ?, last_error = NULL, lease_until = 0 " +
       "WHERE kind = ? AND tag = ?"
     ).bind(JSON.stringify(current), now, now + TRACKING_INTERVAL_SECONDS, target.kind, target.tag).run();
     checked++;
