@@ -792,6 +792,9 @@ export function diffTrackedSnapshots(targetType, previous, current) {
       if (oldMember.trophies !== member.trophies) {
         changes.push(member.name + " thay đổi cúp: " + trackingValue(oldMember.trophies) + " → " + trackingValue(member.trophies));
       }
+      if (oldMember.builderBaseTrophies !== member.builderBaseTrophies) {
+        changes.push(member.name + " thay đổi cúp Builder Base: " + trackingValue(oldMember.builderBaseTrophies) + " → " + trackingValue(member.builderBaseTrophies));
+      }
     }
     for (const [tag, member] of oldMembers) {
       if (!newMembers.has(tag)) {
@@ -887,9 +890,7 @@ async function fetchTrackedClanMemberRoster(env, tag, token, userId) {
     expLevel: numberOrNull(item.expLevel),
     townHallLevel: numberOrNull(item.townHallLevel),
     trophies: numberOrNull(item.trophies),
-    builderBaseTrophies: numberOrNull(item.builderBaseTrophies),
-    donations: numberOrNull(item.donations),
-    donationsReceived: numberOrNull(item.donationsReceived)
+    builderBaseTrophies: numberOrNull(item.builderBaseTrophies)
   })).filter((item) => item.tag && item.name).sort((a, b) => a.tag.localeCompare(b.tag)).slice(0, 50);
 }
 
