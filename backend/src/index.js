@@ -568,11 +568,18 @@ function normalizeTrackedCollection(value) {
   return value.map((item) => {
     const row = item && typeof item === "object" ? item : {};
     return {
-      name: String(row.name || "").trim().slice(0, 100),
+      name: String(
+        typeof row.name === "object" && row.name !== null
+          ? row.name.en || row.name.name || JSON.stringify(row.name)
+          : row.name || ""
+      ).trim().slice(0, 100),
       level: numberOrNull(row.level),
       maxLevel: numberOrNull(row.maxLevel),
       village: String(row.village || "").slice(0, 40),
-      isActive: typeof row.isActive === "boolean" ? row.isActive : null
+      isActive: typeof row.isActive === "boolean" ? row.isActive : null,
+      value: numberOrNull(row.value),
+      target: numberOrNull(row.target),
+      stars: numberOrNull(row.stars)
     };
   }).filter((item) => item.name).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -583,13 +590,14 @@ function trackedSnapshot(targetType, data) {
         "name", "tag", "expLevel", "townHallLevel", "townHallWeaponLevel",
         "trophies", "bestTrophies", "warStars", "attackWins", "defenseWins",
         "builderHallLevel", "builderBaseTrophies", "bestBuilderBaseTrophies",
-        "versusBattleWins", "versusBattleWinCount", "donations", "donationsReceived"
+        "versusBattleWins", "donations", "donationsReceived", "clanCapitalContributions"
       ]
     : [
         "name", "tag", "clanLevel", "clanPoints", "clanBuilderBasePoints",
-        "members", "warWins", "warLosses", "warTies", "warFrequency",
-        "isWarLogPublic", "requiredTrophies", "requiredTownhallLevel",
-        "type", "description", "capitalPoints"
+        "clanCapitalPoints", "members", "warWins", "warLosses", "warTies",
+        "warWinStreak", "warFrequency", "isWarLogPublic", "isFamilyFriendly",
+        "requiredTrophies", "requiredBuilderBaseTrophies", "requiredTownhallLevel",
+        "type", "description"
       ];
   const snapshot = {};
   for (const key of scalarKeys) {
@@ -598,9 +606,10 @@ function trackedSnapshot(targetType, data) {
     }
   }
   if (targetType === "player") {
-    for (const key of ["heroes", "troops", "spells", "pets", "equipment"]) {
+    for (const key of ["heroes", "troops", "spells", "achievements"]) {
       snapshot[key] = normalizeTrackedCollection(data[key]);
     }
+    snapshot.heroEquipment = normalizeTrackedCollection(data.heroEquipment);
     if (data.clan && typeof data.clan === "object") {
       snapshot.clan = {
         name: String(data.clan.name || "").slice(0, 100),
@@ -610,19 +619,47 @@ function trackedSnapshot(targetType, data) {
     } else {
       snapshot.clan = null;
     }
-    if (data.league && typeof data.league === "object") {
+    const league = data.league || data.leagueTier;
+    if (league && typeof league === "object") {
       snapshot.league = {
-        name: String(data.league.name || "").slice(0, 80),
-        id: numberOrNull(data.league.id)
+        name: String(league.name || "").slice(0, 80),
+        id: numberOrNull(league.id)
       };
     } else {
       snapshot.league = null;
     }
-  } else if (data.location && typeof data.location === "object") {
-    snapshot.location = {
-      name: String(data.location.name || "").slice(0, 100),
-      id: numberOrNull(data.location.id)
-    };
+  } else {
+    if (data.location && typeof data.location === "object") {
+      snapshot.location = {
+        name: String(data.location.name || "").slice(0, 100),
+        id: numberOrNull(data.location.id)
+      };
+    }
+    if (data.clanCapital && typeof data.clanCapital === "object") {
+      const capital = data.clanCapital;
+      snapshot.clanCapital = {
+        capitalHallLevel: numberOrNull(capital.capitalHallLevel),
+        districts: (Array.isArray(capital.districts) ? capital.districts : []).map((district) => ({
+          name: String(
+            typeof district.name === "object" && district.name !== null
+              ? district.name.en || district.name.name || JSON.stringify(district.name)
+              : district.name || ""
+          ).slice(0, 100),
+          id: numberOrNull(district.id),
+          districtHallLevel: numberOrNull(district.districtHallLevel)
+        })).sort((a, b) => a.name.localeCompare(b.name))
+      };
+    } else {
+      snapshot.clanCapital = null;
+    }
+    for (const key of ["warLeague", "capitalLeague"]) {
+      const league = data[key];
+      if (league && typeof league === "object") {
+        snapshot[key] = { name: String(league.name || "").slice(0, 80), id: numberOrNull(league.id) };
+      } else {
+        snapshot[key] = null;
+      }
+    }
   }
   return snapshot;
 }
@@ -643,18 +680,21 @@ export function diffTrackedSnapshots(targetType, previous, current) {
         attackWins: "Thắng tấn công", defenseWins: "Thắng phòng thủ",
         builderHallLevel: "Nhà thợ xây", builderBaseTrophies: "Cúp Builder Base",
         bestBuilderBaseTrophies: "Kỷ lục Builder Base",
-        versusBattleWins: "Thắng Versus", versusBattleWinCount: "Số trận Versus thắng",
-        donations: "Đã cho quân", donationsReceived: "Đã nhận quân",
+        versusBattleWins: "Thắng Builder Base", donations: "Đã cho quân",
+        donationsReceived: "Đã nhận quân", clanCapitalContributions: "Đóng góp Thủ đô",
         clan: "Bang hội", league: "Giải đấu"
       }
     : {
         name: "Tên bang hội", clanLevel: "Cấp hội", clanPoints: "Điểm hội",
-        clanBuilderBasePoints: "Điểm Builder Base", members: "Số thành viên",
-        warWins: "Số trận thắng", warLosses: "Số trận thua", warTies: "Số trận hòa",
+        clanBuilderBasePoints: "Điểm Builder Base", clanCapitalPoints: "Điểm Thủ đô",
+        members: "Số thành viên", warWins: "Số trận thắng", warLosses: "Số trận thua",
+        warTies: "Số trận hòa", warWinStreak: "Chuỗi thắng War",
         warFrequency: "Tần suất War", isWarLogPublic: "War Log công khai",
-        requiredTrophies: "Cúp yêu cầu", requiredTownhallLevel: "Nhà chính yêu cầu",
-        type: "Loại hội", description: "Mô tả", capitalPoints: "Điểm Thủ đô",
-        location: "Vị trí"
+        isFamilyFriendly: "Chế độ thân thiện gia đình", requiredTrophies: "Cúp yêu cầu",
+        requiredTownhallLevel: "Nhà chính yêu cầu", requiredBuilderBaseTrophies: "Cúp Builder Base yêu cầu",
+        type: "Loại hội", description: "Mô tả", location: "Vị trí",
+        clanCapital: "Cấp Nhà Thủ đô và quận", warLeague: "Giải War League",
+        capitalLeague: "Giải Clan Capital"
       };
   for (const [key, label] of Object.entries(scalarLabels)) {
     const oldValue = previous[key] === undefined ? null : previous[key];
@@ -665,8 +705,8 @@ export function diffTrackedSnapshots(targetType, previous, current) {
   }
   if (targetType === "player") {
     const collectionLabels = {
-      heroes: "Anh hùng", troops: "Quân", spells: "Thần chú",
-      pets: "Thú cưng", equipment: "Trang bị"
+      heroes: "Anh hùng", troops: "Quân, thú và máy công thành",
+      spells: "Thần chú", achievements: "Thành tựu", heroEquipment: "Trang bị anh hùng"
     };
     for (const [key, label] of Object.entries(collectionLabels)) {
       const oldItems = new Map((Array.isArray(previous[key]) ? previous[key] : []).map((item) => [item.name, item]));
@@ -679,14 +719,22 @@ export function diffTrackedSnapshots(targetType, previous, current) {
           oldItem.level !== item.level ||
           oldItem.maxLevel !== item.maxLevel ||
           oldItem.isActive !== item.isActive ||
-          oldItem.village !== item.village
+          oldItem.village !== item.village ||
+          oldItem.value !== item.value ||
+          oldItem.target !== item.target ||
+          oldItem.stars !== item.stars
         ) {
           changes.push(
             label + " " + name + ": Lv." + trackingValue(oldItem.level) +
             " → Lv." + trackingValue(item.level) +
-            (oldItem.maxLevel !== item.maxLevel ? " (max " + trackingValue(oldItem.maxLevel) + " → " + trackingValue(item.maxLevel) + ")" : "")
+            (oldItem.maxLevel !== item.maxLevel ? " (max " + trackingValue(oldItem.maxLevel) + " → " + trackingValue(item.maxLevel) + ")" : "") +
+            (oldItem.value !== item.value ? " (tiến độ " + trackingValue(oldItem.value) + " → " + trackingValue(item.value) + ")" : "") +
+            (oldItem.stars !== item.stars ? " (sao " + trackingValue(oldItem.stars) + " → " + trackingValue(item.stars) + ")" : "")
           );
         }
+      }
+      for (const [name] of oldItems) {
+        if (!newItems.has(name)) changes.push(label + " không còn trong hồ sơ: " + name);
       }
     }
   }
