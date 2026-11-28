@@ -81,9 +81,9 @@ jobs:
         working-directory: backend
         shell: bash
         env:
-          COC_LIO_COC_API_TOKEN: \${{ secrets.COC_LIO_COC_API_TOKEN }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          COC_LIO_COC_API_TOKEN: ${{ secrets.COC_LIO_COC_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           if [[ -z "$COC_LIO_COC_API_TOKEN" ]]; then
@@ -91,7 +91,6 @@ jobs:
             exit 0
           fi
           printf '%s' "$COC_LIO_COC_API_TOKEN" | npx --yes wrangler@4 secret put COC_API_TOKEN
-
       - name: Verify Worker, website and OAuth configuration
         shell: bash
         run: |
