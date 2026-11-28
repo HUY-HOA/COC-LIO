@@ -441,6 +441,17 @@ internal object CocCloudApi {
         )
     }
 
+    suspend fun requestServerClanCheck(context: Context, tag: String? = null): Int {
+        val response = request(
+            context,
+            "/api/tracking/clans/check",
+            "POST",
+            JSONObject().apply { if (!tag.isNullOrBlank()) put("tag", tag) },
+            authenticated = true
+        )
+        return response.optInt("queued", 0)
+    }
+
     suspend fun removeTrackedClan(context: Context, tag: String) {
         require(tag.isNotBlank()) { "Thiếu Clan Tag." }
         request(
