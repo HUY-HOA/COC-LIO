@@ -41,6 +41,10 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 1.${{ github.run_number }}.0
       COC_API_BASE_URL: https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev
+      FCM_ANDROID_APP_ID: ${{ secrets.COC_LIO_FCM_ANDROID_APP_ID }}
+      FCM_API_KEY: ${{ secrets.COC_LIO_FCM_API_KEY }}
+      FCM_PROJECT_ID: ${{ secrets.COC_LIO_FCM_PROJECT_ID }}
+      FCM_SENDER_ID: ${{ secrets.COC_LIO_FCM_SENDER_ID }}
     steps:
       - name: Verify GitHub runner
         shell: bash
