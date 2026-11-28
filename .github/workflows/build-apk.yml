@@ -41,6 +41,10 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 1.${{ github.run_number }}.0
       COC_API_BASE_URL: https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev
+      COC_LIO_FIREBASE_API_KEY: ${{ secrets.COC_LIO_FIREBASE_API_KEY }}
+      COC_LIO_FIREBASE_APP_ID: ${{ secrets.COC_LIO_FIREBASE_APP_ID }}
+      COC_LIO_FIREBASE_PROJECT_ID: ${{ secrets.COC_LIO_FIREBASE_PROJECT_ID }}
+      COC_LIO_FIREBASE_SENDER_ID: ${{ secrets.COC_LIO_FIREBASE_SENDER_ID }}
     steps:
       - name: Verify GitHub runner
         shell: bash
