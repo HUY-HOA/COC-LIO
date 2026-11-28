@@ -650,6 +650,7 @@ test("server Clan watchlist registration seeds a public baseline snapshot in D1"
         DB: db,
         ALLOWED_ORIGINS: "",
         COC_API_TOKEN: "coc-lio-server-secret",
+        FCM_SERVICE_ACCOUNT_JSON: "{}",
         COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }
       }
     );
