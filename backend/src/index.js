@@ -773,6 +773,28 @@ async function addTrackedClan(request, env, session) {
   return { added: true, alreadyTracked: false, tag: "#" + normalizedTag, name: String(clanData?.name || body.name || "") };
 }
 
+async function requestClanMonitorCheck(request, env, session) {
+  requireCurrentServiceConsent(session);
+  await enforceCocLookupRateLimit(env, session.user_id);
+  const body = await readBody(request, 2000);
+  const rawTag = typeof body.tag === "string" ? body.tag.trim() : "";
+  const now = Math.floor(Date.now() / 1000);
+  let result;
+  if (rawTag) {
+    const tag = decodeURIComponent(normalizeCocTag(rawTag, "Clan Tag")).replace(/^#/, "");
+    result = await env.DB.prepare(
+      "UPDATE clan_monitor_state SET next_check_at = ? WHERE clan_tag = ? " +
+      "AND EXISTS (SELECT 1 FROM clan_watchlist WHERE clan_tag = ? AND user_id = ?)"
+    ).bind(now, tag, tag, session.user_id).run();
+  } else {
+    result = await env.DB.prepare(
+      "UPDATE clan_monitor_state SET next_check_at = ? WHERE EXISTS (" +
+      "SELECT 1 FROM clan_watchlist WHERE clan_watchlist.clan_tag = clan_monitor_state.clan_tag AND user_id = ?)"
+    ).bind(now, session.user_id).run();
+  }
+  return { queued: Number(result?.meta?.changes || 0) };
+}
+
 async function removeTrackedClan(request, env, session) {
   requireCurrentServiceConsent(session);
   const body = await readBody(request, 4000);
@@ -785,7 +807,7 @@ async function removeTrackedClan(request, env, session) {
     "SELECT COUNT(*) AS total FROM clan_watchlist WHERE clan_tag = ?"
   ).bind(normalizedTag).first();
   if (Number(remaining?.total || 0) === 0) {
-    await env.DB.prepare("DELETE FROM clan_monitor_state WHERE clan_tag = ?").bind(normalizedTag).run();
+    await env.DB.prepare("DELETE FROM clan_monitor_state WHERE clan_tag = ? AND NOT EXISTS (SELECT 1 FROM clan_watchlist WHERE clan_tag = ?)").bind(normalizedTag, normalizedTag).run();
   }
   return { removed: true, tag: "#" + normalizedTag };
 }
@@ -1470,6 +1492,10 @@ export default {
       if (path === "/api/tracking/clans" && request.method === "POST") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await addTrackedClan(request, env, session), 201, env);
+      }
+      if (path === "/api/tracking/clans/check" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await requestClanMonitorCheck(request, env, session), 200, env);
       }
       if (path === "/api/tracking/clans/remove" && request.method === "POST") {
         const session = await requireSession(request, env);
