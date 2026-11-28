@@ -1077,6 +1077,13 @@ async function runTrackingSweep(env) {
   for (let offset = 0; offset < targets.length; offset += TRACKING_CONCURRENCY) {
     const batch = targets.slice(offset, offset + TRACKING_CONCURRENCY);
     const outcomes = await Promise.all(batch.map(async (target) => {
+      // Claim a due row before querying upstream so overlapping Cron invocations do not duplicate alerts.
+      const claim = await env.DB.prepare(
+        "UPDATE tracked_targets SET next_check_at = ? WHERE id = ? AND next_check_at <= ?"
+      ).bind(now + 120, target.id, now).run();
+      if (Number(claim?.meta?.changes || 0) === 0) {
+        return { ok: false, changed: false, skipped: true };
+      }
       try {
         const result = await processTrackedTarget(env, target);
         return { ok: true, changed: result.changed };
