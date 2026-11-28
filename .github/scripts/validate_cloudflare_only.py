@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject Firebase runtime and deployment configuration; Cloudflare is the app backend."""
+"""Require Cloudflare backend; allow Firebase Cloud Messaging only as Android push transport."""
 
 from pathlib import Path
 import re
@@ -19,12 +19,11 @@ FORBIDDEN_PATHS = [
     "app/google-services.json",
 ]
 PATTERNS = [
-    re.compile(r"com\.google\.firebase(?::|\.)", re.IGNORECASE),
+    re.compile(r"com\.google\.firebase:(?!firebase-messaging\b)", re.IGNORECASE),
     re.compile(r"com\.google\.gms\.google-services", re.IGNORECASE),
-    re.compile(r"Firebase(?:App|Options|Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions|Messaging)", re.IGNORECASE),
+    re.compile(r"Firebase(?:Auth|Firestore|Analytics|Crashlytics|Performance|Database|Storage|Functions)\b", re.IGNORECASE),
     re.compile(r"firebase-admin|firebase-tools", re.IGNORECASE),
     re.compile(r"FIREBASE_SERVICE_ACCOUNT|firebase deploy|firestore\.rules", re.IGNORECASE),
-
 ]
 SCAN_TARGETS = [
     ROOT / "app/src/main/java",
@@ -63,4 +62,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print("Cloudflare-only validation passed: no Firebase SDK or Google Services configuration is allowed.")
+print("Cloudflare backend validation passed: FCM is allowed only as Android push transport; Firebase Auth/Firestore and Google Services plugin remain disallowed.")
