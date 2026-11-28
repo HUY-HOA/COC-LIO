@@ -88,7 +88,7 @@ test("Worker returns a structured OAuth configuration error when the secret is a
 });
 
 
-function authenticatedDb(user) {
+function authenticatedDb(user, consentVersion = 0) {
   const calls = [];
   const now = Math.floor(Date.now() / 1000);
   const session = {
@@ -102,7 +102,7 @@ function authenticatedDb(user) {
     role: user.role,
     status: "ACTIVE",
     email_verified: 1,
-    required_consent_version: 0
+    required_consent_version: consentVersion
   };
   return {
     calls,
@@ -363,4 +363,79 @@ test("production OAuth fails closed if a rate limit binding is missing", async (
   const body = await response.json();
   assert.equal(body.error, "rate_limit_not_configured");
   assert.equal(databaseTouched, false);
+});
+
+
+test("COC lookup requires the current account-data consent", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "player-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  }, 0);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+      headers: { Authorization: "Bearer " + token }
+    }),
+    { DB: db, COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }, COC_API_TOKEN: "test-token" }
+  );
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "account_data_consent_required");
+});
+
+test("COC lookup validates tags and fails closed when the separate API key is missing", async () => {
+  const { token } = await bearerToken();
+  const user = {
+    id: "player-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  };
+  const invalidTag = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23INVALID1", {
+      headers: { Authorization: "Bearer " + token }
+    }),
+    { DB: authenticatedDb(user, 3), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }, COC_API_TOKEN: "test-token" }
+  );
+  assert.equal(invalidTag.status, 400);
+  assert.equal((await invalidTag.json()).error, "invalid_coc_tag");
+
+  const missingKey = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+      headers: { Authorization: "Bearer " + token }
+    }),
+    { DB: authenticatedDb(user, 3), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) } }
+  );
+  assert.equal(missingKey.status, 503);
+  assert.equal((await missingKey.json()).error, "coc_api_not_configured");
+});
+
+test("COC lookup has an isolated per-account rate limit", async () => {
+  const { token } = await bearerToken();
+  const user = {
+    id: "player-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  };
+  let limiterKey = "";
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+      headers: { Authorization: "Bearer " + token }
+    }),
+    {
+      DB: authenticatedDb(user, 3),
+      COC_LOOKUP_LIMITER: { limit: async input => { limiterKey = input.key; return { success: false }; } },
+      COC_API_TOKEN: "test-token"
+    }
+  );
+  assert.equal(response.status, 429);
+  assert.equal(limiterKey, "account:player-1");
 });
