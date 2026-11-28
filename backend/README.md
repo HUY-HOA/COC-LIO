@@ -69,7 +69,7 @@ Trang chủ, Điều khoản, Chính sách quyền riêng tư, `robots.txt` và 
 
 D1 lưu định danh Google, email đã xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, phiên bản đồng ý, thời điểm/số lần đăng nhập và session hash. Thông tin kỹ thuật được giới hạn ở hãng/model thiết bị và phiên bản Android/ứng dụng.
 
-JSON làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu trên thiết bị. Khi người dùng chủ động bật theo dõi, Player Tag/Clan Tag, tên hiển thị và snapshot giới hạn các trường công khai được lưu trong D1 để so sánh. FCM registration token của thiết bị cũng được lưu trong D1 để định tuyến push.
+JSON làng, lịch sử nhập, nhắc nâng cấp và dữ liệu widget vẫn lưu trên thiết bị. Khi người dùng chủ động bật theo dõi, Player Tag/Clan Tag, tên hiển thị và snapshot giới hạn các trường công khai được lưu trong D1 để so sánh; không tải tệp JSON hoặc lịch sử JSON lên máy chủ. FCM registration token của thiết bị cũng được lưu trong D1 để định tuyến push.
 
 ## Kiểm tra và triển khai
 
@@ -109,7 +109,7 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 - FCM backend secret: GitHub Actions Secret `COC_LIO_FCM_SERVICE_ACCOUNT_JSON` chứa service-account JSON dành riêng cho Firebase project COC-LIO. Workflow ghi nó vào Cloudflare Worker Secret `FCM_SERVICE_ACCOUNT_JSON`; không commit file JSON hoặc private key.
 - Android build config được truyền qua GitHub Secrets `COC_LIO_FCM_PROJECT_ID`, `COC_LIO_FCM_APPLICATION_ID`, `COC_LIO_FCM_API_KEY` và `COC_LIO_FCM_SENDER_ID`. Nếu chưa cấu hình, app vẫn build và D1 inbox vẫn hoạt động nhưng push FCM chưa bật.
 - Firebase project cần đăng ký Android app với package `com.coc.lio` và bật Firebase Cloud Messaging API. Service account cần quyền gửi FCM cho đúng project; project ID của client và service account phải trùng.
-- COC-LIO dùng Firebase Messaging SDK בלבד; không bật Google Services Gradle plugin hoặc `google-services.json`, và không dùng Firebase Auth/Firestore/Analytics/Crashlytics.
+- COC-LIO dùng Chỉ sử dụng Firebase Messaging SDK; không bật Google Services Gradle plugin hoặc `google-services.json`, và không dùng Firebase Auth/Firestore/Analytics/Crashlytics.
 
 ## Tra cứu Clash of Clans độc lập trong COC-LIO
 
