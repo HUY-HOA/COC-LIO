@@ -439,3 +439,51 @@ test("COC lookup has an isolated per-account rate limit", async () => {
   assert.equal(response.status, 429);
   assert.equal(limiterKey, "account:user-1");
 });
+
+
+test("COC lookup proxies only a validated public-data GET and keeps the API key server-side", async () => {
+  const { token } = await bearerToken();
+  const user = {
+    id: "player-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  };
+  const originalFetch = globalThis.fetch;
+  let upstreamUrl = "";
+  let authorization = "";
+  try {
+    globalThis.fetch = async (input, init = {}) => {
+      upstreamUrl = String(input);
+      authorization = init.headers?.Authorization || "";
+      return new Response(JSON.stringify({
+        tag: "#ABC123",
+        name: "Test Player",
+        townHallLevel: 19
+      }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    };
+    const response = await worker.fetch(
+      new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+        headers: { Authorization: "Bearer " + token }
+      }),
+      {
+        DB: authenticatedDb(user, 3),
+        COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) },
+        COC_API_TOKEN: "coc-lio-only-secret"
+      }
+    );
+    assert.equal(response.status, 200);
+    assert.match(upstreamUrl, /cocproxy\.royaleapi\.dev\/v1\/players\/%23ABC123$/);
+    assert.equal(authorization, "Bearer coc-lio-only-secret");
+    const body = await response.json();
+    assert.equal(body.data.name, "Test Player");
+    assert.equal(JSON.stringify(body).includes("coc-lio-only-secret"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
