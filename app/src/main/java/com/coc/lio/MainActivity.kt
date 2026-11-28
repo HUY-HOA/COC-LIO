@@ -888,6 +888,7 @@ private fun CocLioApp(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
+            CocFcmRegistration.registerStoredToken(context)
             AppPreferences.setNotificationsEnabled(context, activeProfile, true)
             notificationsEnabled = true
             UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, true)
@@ -902,6 +903,7 @@ private fun CocLioApp(
     val firstLaunchNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        if (granted) CocFcmRegistration.registerStoredToken(context)
         AppPreferences.setNotificationsEnabled(context, activeProfile, granted)
         notificationsEnabled = granted
         UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, granted)
