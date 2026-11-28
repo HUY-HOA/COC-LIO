@@ -168,6 +168,7 @@ internal object CocCloudSessionStore {
 
     fun clear(context: Context) {
         CocNotificationSyncScheduler.cancel(context)
+        CocClanTrackingScheduler.cancel(context)
         prefs(context).edit().clear().apply()
         roleCache = null
     }
