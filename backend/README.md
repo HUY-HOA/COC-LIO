@@ -89,7 +89,7 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 - POST /api/admin/notifications: chỉ OWNER; gửi thông báo ngắn tới CUSTOMER hoặc một CUSTOMER cụ thể bằng targetUserId.
 - Khi OWNER công bố bản cập nhật qua /api/admin/app-update-policy, Worker tự tạo thông báo cập nhật trong D1.
 - Android WorkManager vẫn đồng bộ hộp thư thông báo dự phòng khi có mạng; thông báo Clan có thể được gửi trực tiếp qua FCM khi máy chủ phát hiện thay đổi.
-- Worker Cron chạy mỗi phút; mỗi lượt kiểm tra tối đa 15 Clan duy nhất đến hạn. Snapshot lưu tập trung theo Clan Tag, không tạo truy vấn trùng cho từng tài khoản.
+- Worker Cron chạy mỗi phút; mỗi lượt kiểm tra tối đa 5 Clan duy nhất đến hạn để giữ CPU trong giới hạn Workers Free. Snapshot lưu tập trung theo Clan Tag, không tạo truy vấn trùng cho từng tài khoản.
 - D1 lưu tối đa 10 Clan theo dõi cho mỗi tài khoản, snapshot hồ sơ Clan/thành viên công khai, sự kiện thay đổi 30 ngày, FCM token và hàng đợi gửi push.
 - Cần cấp quyền POST_NOTIFICATIONS trên Android 13+. Nếu từ chối quyền, tắt kênh, mất mạng hoặc thiết bị bị buộc dừng, push có thể không hiển thị; thông báo vẫn lưu trong hộp thư D1.
 - Cron một phút không đồng nghĩa API game cập nhật từng giây. Upstream API có thể cache/giới hạn và FCM/Android/OEM có thể trì hoãn. Khi API trả 429/5xx, Worker tự lùi lịch.
