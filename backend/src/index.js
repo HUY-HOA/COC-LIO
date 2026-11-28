@@ -844,7 +844,7 @@ async function runClanMonitor(env) {
       "FROM clan_monitor_state s WHERE s.next_check_at <= ? " +
       "AND EXISTS (SELECT 1 FROM clan_watchlist w INNER JOIN users u ON u.id = w.user_id " +
       "WHERE w.clan_tag = s.clan_tag AND u.status = 'ACTIVE') " +
-      "ORDER BY s.last_checked_at ASC, s.next_check_at ASC LIMIT 15"
+      "ORDER BY s.last_checked_at ASC, s.next_check_at ASC LIMIT 5"
     ).bind(now).all();
 
     const statements = [];
