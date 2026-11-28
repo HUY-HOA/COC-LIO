@@ -93,6 +93,10 @@ class CocFcmMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        if (
+            CocCloudSessionStore.accessToken(applicationContext).isNullOrBlank() ||
+            CocCloudSessionStore.cachedConsentVersion(applicationContext) != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION
+        ) return
         val title = message.notification?.title
             ?: message.data["title"]
             ?: "COC-LIO"
