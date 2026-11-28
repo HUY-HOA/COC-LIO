@@ -25,6 +25,30 @@ test("tracked player snapshots detect Town Hall, trophy and troop level changes"
   assert.ok(changes.some((value) => value.includes("Quân, thú và máy công thành Barbarian")));
 });
 
+test("missing public API fields do not create false player upgrade or removal alerts", () => {
+  const changes = diffTrackedSnapshots("player", {
+    townHallLevel: 18,
+    trophies: 5500,
+    heroes: [{ name: "Barbarian King", level: 95, maxLevel: 100 }],
+    troops: [{ name: "Barbarian", level: 14, maxLevel: 14 }]
+  }, {
+    name: "Player"
+  });
+  assert.deepEqual(changes, []);
+});
+
+test("missing Clan roster does not create false member-departure alerts", () => {
+  const changes = diffTrackedSnapshots("clan", {
+    memberRoster: [
+      { tag: "#AAAA111", name: "Alpha", role: "member", townHallLevel: 17 }
+    ]
+  }, {
+    name: "Clan",
+    members: 1
+  });
+  assert.deepEqual(changes, []);
+});
+
 test("missing upstream player collections do not create false removal alerts", () => {
   const changes = diffTrackedSnapshots("player", {
     name: "Player",
