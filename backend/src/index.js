@@ -934,7 +934,7 @@ async function updateAppUpdatePolicy(request, env, session) {
 }
 
 const MAX_TRACKING_TARGETS_PER_USER = 10;
-const MAX_TRACKING_CHECKS_PER_CRON = 20;
+const MAX_TRACKING_CHECKS_PER_CRON = 5;
 const TRACKING_INTERVAL_SECONDS = 60;
 let cachedFcmAccessToken = "";
 let cachedFcmAccessTokenExpiresAt = 0;
@@ -1024,6 +1024,7 @@ function describeTrackingChanges(kind, previous, current) {
     spells: "Cấp Thần chú",
     pets: "Cấp Thú cưng",
     heroEquipment: "Cấp Trang bị Anh hùng",
+    achievements: "Tiến trình thành tựu",
     clan: "Bang hội tham gia",
     league: "Giải đấu",
     builderBaseLeague: "Giải Builder Base"
