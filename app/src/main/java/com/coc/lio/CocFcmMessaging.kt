@@ -2,8 +2,12 @@ package com.coc.lio
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.Context
 import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -51,9 +55,23 @@ internal object CocFcmRegistration {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(TOKEN_KEY, token).apply()
         if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        if (!canPostNotifications(context)) {
+            ioScope.launch {
+                runCatching { CocCloudApi.unregisterPushDevice(context.applicationContext, token) }
+            }
+            return
+        }
         ioScope.launch {
             runCatching { CocCloudApi.registerPushDevice(context.applicationContext, token) }
         }
+    }
+
+    private fun canPostNotifications(context: Context): Boolean {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
     fun registerStoredToken(context: Context) {
