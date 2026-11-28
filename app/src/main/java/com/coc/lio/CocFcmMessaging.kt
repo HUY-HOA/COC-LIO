@@ -25,6 +25,14 @@ internal object CocFcmRegistration {
 
     fun initialize(context: Context) {
         createTrackingChannel(context)
+        // Do not initialize Firebase or create a push token before the user has accepted
+        // the current account-data notice and enabled Android notifications.
+        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        if (CocCloudSessionStore.cachedConsentVersion(context) != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) return
+        if (!canPostNotifications(context)) {
+            ioScope.launch { runCatching { unregisterCurrentDevice(context.applicationContext) } }
+            return
+        }
         if (!initializeFirebaseApp(context)) return
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token -> persistAndRegister(context, token) }
@@ -52,9 +60,16 @@ internal object CocFcmRegistration {
 
     fun persistAndRegister(context: Context, token: String) {
         if (token.isBlank()) return
+        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        if (CocCloudSessionStore.cachedConsentVersion(context) != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) return
+        if (!canPostNotifications(context)) {
+            ioScope.launch {
+                runCatching { CocCloudApi.unregisterPushDevice(context.applicationContext, token) }
+            }
+            return
+        }
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(TOKEN_KEY, token).apply()
-        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
         if (!canPostNotifications(context)) {
             ioScope.launch {
                 runCatching { CocCloudApi.unregisterPushDevice(context.applicationContext, token) }
@@ -82,6 +97,12 @@ internal object CocFcmRegistration {
     }
 
     fun registerStoredToken(context: Context) {
+        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        if (CocCloudSessionStore.cachedConsentVersion(context) != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) return
+        if (!canPostNotifications(context)) {
+            ioScope.launch { runCatching { unregisterCurrentDevice(context.applicationContext) } }
+            return
+        }
         if (!initializeFirebaseApp(context)) return
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token -> persistAndRegister(context, token) }
