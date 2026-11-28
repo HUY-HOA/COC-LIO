@@ -464,16 +464,25 @@ internal object CocCloudApi {
     }
 
     suspend fun removeTrackingTarget(context: Context, kind: String, tag: String) {
-        request(
-            context,
-            "/api/coc/tracking/remove",
-            "POST",
-            JSONObject().put("kind", kind).put("tag", tag),
-            authenticated = true
-        )
+        try {
+            request(
+                context,
+                "/api/coc/tracking/remove",
+                "POST",
+                JSONObject().put("kind", kind).put("tag", tag),
+                authenticated = true
+            )
+            CocPendingTrackingRemovalStore.remove(context, kind, tag)
+        } catch (error: Exception) {
+            CocPendingTrackingRemovalStore.add(context, kind, tag)
+            throw error
+        }
     }
 
     suspend fun syncLocalTrackingTargets(context: Context) {
+        CocPendingTrackingRemovalStore.list(context).forEach { pending ->
+            runCatching { removeTrackingTarget(context, pending.kind, pending.tag) }
+        }
         val clanTargets = CocTrackedClanStore.list(context).map {
             Triple("clan", it.tag, Triple(it.name, it.snapshot, it.lastCheckedAt))
         }
