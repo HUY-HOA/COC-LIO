@@ -77,6 +77,21 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy
 
+      - name: Configure COC-LIO's independent Clash API key
+        working-directory: backend
+        shell: bash
+        env:
+          COC_LIO_COC_API_TOKEN: \${{ secrets.COC_LIO_COC_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$COC_LIO_COC_API_TOKEN" ]]; then
+            echo "::warning::Chưa cấu hình GitHub Secret COC_LIO_COC_API_TOKEN; API tra cứu trong COC-LIO sẽ ở trạng thái chưa cấu hình."
+            exit 0
+          fi
+          printf '%s' "$COC_LIO_COC_API_TOKEN" | npx --yes wrangler@4 secret put COC_API_TOKEN
+
       - name: Verify Worker, website and OAuth configuration
         shell: bash
         run: |
