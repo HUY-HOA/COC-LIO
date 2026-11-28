@@ -128,6 +128,10 @@ fun CocApiLookupScreen() {
     val scope = rememberCoroutineScope()
     var selectedMode by rememberSaveable { mutableStateOf("player") }
     var searchInput by rememberSaveable { mutableStateOf("") }
+    var locationIdInput by rememberSaveable { mutableStateOf("") }
+    var leagueIdInput by rememberSaveable { mutableStateOf("") }
+    var seasonIdInput by rememberSaveable { mutableStateOf("") }
+    var warTagInput by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var response by remember { mutableStateOf<JSONObject?>(null) }
@@ -248,6 +252,153 @@ fun CocApiLookupScreen() {
             lineHeight = 14.sp
         )
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("TRA CỨU NÂNG CAO", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = locationIdInput,
+                    onValueChange = { locationIdInput = it.filter(Char::isDigit).take(12) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Location ID") },
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { performLookup("locations", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Danh sách địa điểm", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = {
+                            performLookup("location", mapOf("locationId" to locationIdInput), "other", "")
+                        },
+                        enabled = !isLoading && locationIdInput.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Chi tiết địa điểm", fontSize = 10.sp) }
+                }
+                Text("BẢNG XẾP HẠNG", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                val rankingActions = listOf(
+                    "Người chơi nhà chính" to "ranking_players",
+                    "Bang hội nhà chính" to "ranking_clans",
+                    "Người chơi Builder Base" to "ranking_builder_players",
+                    "Bang hội Builder Base" to "ranking_builder_clans",
+                    "Clan Capital" to "ranking_capitals"
+                )
+                rankingActions.chunked(2).forEach { group ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        group.forEach { (label, resource) ->
+                            OutlinedButton(
+                                onClick = {
+                                    performLookup(resource, mapOf("locationId" to locationIdInput), "other", "")
+                                },
+                                enabled = !isLoading && locationIdInput.isNotBlank(),
+                                modifier = Modifier.weight(1f)
+                            ) { Text(label, fontSize = 9.sp, maxLines = 2) }
+                        }
+                        if (group.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                Text("LEAGUE VÀ GOLD PASS", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { performLookup("leagues", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("League", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { performLookup("league_tiers", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("League tiers", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { performLookup("goldpass_current", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Gold Pass", fontSize = 10.sp) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { performLookup("warleagues", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("War League", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { performLookup("builderbaseleagues", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Builder League", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { performLookup("capitalleagues", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Capital League", fontSize = 10.sp) }
+                }
+                OutlinedTextField(
+                    value = leagueIdInput,
+                    onValueChange = { leagueIdInput = it.filter(Char::isDigit).take(7) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("League ID") },
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { performLookup("league_seasons", mapOf("leagueId" to leagueIdInput), "other", "") },
+                        enabled = !isLoading && leagueIdInput.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Mùa League", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = {
+                            performLookup(
+                                "league_season_rankings",
+                                mapOf("leagueId" to leagueIdInput, "seasonId" to seasonIdInput),
+                                "other",
+                                ""
+                            )
+                        },
+                        enabled = !isLoading && leagueIdInput.isNotBlank() && seasonIdInput.matches(Regex("\d{4}-\d{2}")),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("BXH mùa", fontSize = 10.sp) }
+                }
+                OutlinedTextField(
+                    value = seasonIdInput,
+                    onValueChange = { seasonIdInput = it.take(7) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Season ID (YYYY-MM)") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = warTagInput,
+                    onValueChange = { warTagInput = it.uppercase().take(20) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("War Tag") },
+                    singleLine = true
+                )
+                OutlinedButton(
+                    onClick = { performLookup("cwl_war", mapOf("warTag" to warTagInput), "other", "") },
+                    enabled = !isLoading && warTagInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("TRA CỨU TRẬN CWL") }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { performLookup("clan_labels", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Nhãn bang hội", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { performLookup("player_labels", emptyMap(), "other", "") },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Nhãn người chơi", fontSize = 10.sp) }
+                }
+            }
+        }
+
         errorMessage?.let { message ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -281,6 +432,24 @@ fun CocApiLookupScreen() {
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp
             )
+
+            if (activeResource == "locations" && objectData?.optJSONArray("items") != null) {
+                val locations = objectData.optJSONArray("items")!!
+                Text("Chọn một địa điểm để dùng cho bảng xếp hạng:", fontSize = 11.sp)
+                for (index in 0 until locations.length()) {
+                    val item = locations.optJSONObject(index) ?: continue
+                    val id = item.opt("id")?.toString().orEmpty()
+                    val name = item.optString("name").ifBlank { "Địa điểm" }
+                    OutlinedButton(
+                        onClick = {
+                            locationIdInput = id
+                            errorMessage = null
+                        },
+                        enabled = id.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("$name  •  ID $id", fontSize = 10.sp) }
+                }
+            }
 
             if (activeResource == "clan_search" && clanItems != null) {
                 if (clanItems.length() == 0) {
