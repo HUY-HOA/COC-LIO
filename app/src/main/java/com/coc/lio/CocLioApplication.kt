@@ -12,6 +12,7 @@ class CocLioApplication : Application() {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var lastTrackingSyncUser = ""
     @Volatile private var lastTrackingSyncAt = 0L
+    @Volatile private var trackingSyncInProgress = false
 
     override fun onCreate() {
         super.onCreate()
@@ -29,13 +30,18 @@ class CocLioApplication : Application() {
                     CocPushRegistrar.sync(activity)
                     val userId = CocCloudSessionStore.cachedUserId(activity).orEmpty()
                     val now = System.currentTimeMillis()
-                    if (userId.isNotBlank() &&
+                    if (userId.isNotBlank() && !trackingSyncInProgress &&
                         (userId != lastTrackingSyncUser || now - lastTrackingSyncAt > 30 * 60 * 1000L)
                     ) {
-                        lastTrackingSyncUser = userId
-                        lastTrackingSyncAt = now
+                        trackingSyncInProgress = true
                         applicationScope.launch {
-                            runCatching { CocCloudApi.syncLocalTrackingTargets(activity.applicationContext) }
+                            try {
+                                CocCloudApi.syncLocalTrackingTargets(activity.applicationContext)
+                                lastTrackingSyncUser = userId
+                                lastTrackingSyncAt = System.currentTimeMillis()
+                            } finally {
+                                trackingSyncInProgress = false
+                            }
                         }
                     }
                 }
