@@ -1736,8 +1736,11 @@ private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
     isBusy: Boolean,
     readError: String?,
+    consentChecked: Boolean,
+    onConsentCheckedChange: (Boolean) -> Unit,
     onGoogleSignIn: () -> Unit
 ) {
+    val context = LocalContext.current
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1768,10 +1771,38 @@ private fun GoogleLoginStartScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Checkbox(
+                        checked = consentChecked,
+                        onCheckedChange = onConsentCheckedChange,
+                        enabled = !isBusy
+                    )
+                    Text(
+                        "Tôi đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư, bao gồm việc lưu tag và dữ liệu công khai khi tôi bật theo dõi.",
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")))
+                    }) { Text("Điều khoản", fontSize = 10.sp) }
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")))
+                    }) { Text("Chính sách quyền riêng tư", fontSize = 10.sp) }
+                }
                 GoogleSignInButton(
                     onClick = onGoogleSignIn,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isBusy,
+                    enabled = !isBusy && consentChecked,
                     loading = isBusy
                 )
             }
