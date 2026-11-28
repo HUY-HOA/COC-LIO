@@ -545,7 +545,7 @@ test("push-token registration requires the current account-data consent", async 
     { DB: db, ALLOWED_ORIGINS: "" }
   );
   assert.equal(response.status, 403);
-  assert.equal((await response.json()).error, "account_data_consent_required");
+  assert.equal((await response.json()).error, "clan_monitoring_consent_required");
 });
 
 test("push-token registration stores a token only for the authenticated account after consent", async () => {
@@ -557,7 +557,8 @@ test("push-token registration stores a token only for the authenticated account 
     preferred_name: "",
     role: "CUSTOMER",
     email_verified: 1
-  }, 4);
+    monitoring_consent_version: 1
+  }, 3);
   const deviceToken = "device-token-" + "x".repeat(64);
   const response = await worker.fetch(
     new Request("https://coc-lio-auth-api.example.workers.dev/api/push/register", {
@@ -587,7 +588,8 @@ test("server Clan watchlist registration seeds a public baseline snapshot in D1"
     preferred_name: "",
     role: "CUSTOMER",
     email_verified: 1
-  }, 4);
+    monitoring_consent_version: 1
+  }, 3);
   const originalFetch = globalThis.fetch;
   let upstreamUrl = "";
   try {
