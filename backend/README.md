@@ -89,7 +89,7 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 
 - D1 lưu thông báo theo user_id; Android WorkManager vẫn đồng bộ inbox như phương án dự phòng khi push không nhận được hoặc người dùng vừa cấp lại quyền.
 - Android 13+ cần quyền POST_NOTIFICATIONS. FCM dùng data-only message ưu tiên HIGH; Android service hiển thị notification trên channel riêng và đánh dấu inbox item đã đọc.
-- FCM registration token được ghi trong bảng push_devices theo tài khoản; đăng xuất xóa đăng ký trên máy chủ.
+- FCM registration token được ghi trong bảng push_devices theo tài khoản; tối đa 3 thiết bị/tài khoản, thiết bị đăng ký mới nhất thay thế thiết bị cũ nhất; đăng xuất xóa đăng ký trên máy chủ.
 - Secret Worker bắt buộc để gửi push: `FCM_SERVICE_ACCOUNT_JSON`, là JSON của Google service account có quyền gửi Firebase Cloud Messaging HTTP v1. Không đưa khóa này vào APK, repository hoặc vars công khai.
 - Ứng dụng cần các GitHub Actions secrets `COC_LIO_FIREBASE_API_KEY`, `COC_LIO_FIREBASE_APP_ID`, `COC_LIO_FIREBASE_PROJECT_ID`, `COC_LIO_FIREBASE_SENDER_ID` để khởi tạo Firebase Messaging.
 
