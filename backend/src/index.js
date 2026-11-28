@@ -802,7 +802,7 @@ export function diffTrackedSnapshots(targetType, previous, current) {
       }
     }
   }
-  return changes.slice(0, 8);
+  return changes.slice(0, 100);
 }
 
 async function fetchTrackedCocData(env, targetType, tag, userId) {
@@ -908,14 +908,18 @@ async function createTrackingNotification(env, target, changes, snapshot) {
   const displayName = String(snapshot.name || target.display_name || target.tag).slice(0, 90);
   const targetLabel = target.target_type === "player" ? "Làng có thay đổi" : "Bang hội có thay đổi";
   const title = targetLabel + ": " + displayName;
-  const body = changes.slice(0, 5).join("\n").slice(0, 1000) ||
-    "Dữ liệu hồ sơ Clash of Clans đã thay đổi.";
+  const visibleChanges = changes.slice(0, 5);
+  const moreChanges = Math.max(0, changes.length - visibleChanges.length);
+  const body = (
+    visibleChanges.join("\n") +
+    (moreChanges > 0 ? "\n+ " + moreChanges + " thay đổi khác." : "")
+  ).slice(0, 1000) || "Dữ liệu hồ sơ Clash of Clans đã thay đổi.";
   const payload = {
     category: "coc_tracking",
     targetType: target.target_type,
     targetTag: target.tag,
     targetId: target.id,
-    changes: changes.slice(0, 8)
+    changes: changes.slice(0, 100)
   };
   await env.DB.prepare(
     "INSERT OR IGNORE INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
