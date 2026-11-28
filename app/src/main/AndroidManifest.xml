@@ -39,6 +39,13 @@
                 android:value="Hiển thị cửa sổ nhập JSON nổi khi người dùng chủ động mở Clash of Clans từ COC-LIO." />
         </service>
         <service
+            android:name="com.coc.lio.CocPushMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <service
             android:name="com.coc.lio.NotificationBubbleService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
