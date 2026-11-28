@@ -770,7 +770,7 @@ async function addTrackedClan(request, env, session) {
   } else {
     await env.DB.prepare(
       "UPDATE clan_monitor_state SET next_check_at = MIN(next_check_at, ?) WHERE clan_tag = ?"
-    ).bind(now + 60, normalizedTag).run();
+    ).bind(now + 1, normalizedTag).run();
   }
   await env.DB.prepare(
     "INSERT INTO clan_watchlist (user_id, clan_tag, clan_name, created_at) VALUES (?, ?, ?, ?) " +
@@ -844,7 +844,7 @@ async function runClanMonitor(env) {
       "FROM clan_monitor_state s WHERE s.next_check_at <= ? " +
       "AND EXISTS (SELECT 1 FROM clan_watchlist w INNER JOIN users u ON u.id = w.user_id " +
       "WHERE w.clan_tag = s.clan_tag AND u.status = 'ACTIVE') " +
-      "ORDER BY s.next_check_at ASC, s.last_checked_at ASC LIMIT 15"
+      "ORDER BY s.last_checked_at ASC, s.next_check_at ASC LIMIT 15"
     ).bind(now).all();
 
     const statements = [];
@@ -886,7 +886,7 @@ async function runClanMonitor(env) {
           env.DB.prepare(
             "UPDATE clan_monitor_state SET clan_name = ?, snapshot_json = ?, last_checked_at = ?, " +
             "next_check_at = ?, failure_count = 0 WHERE clan_tag = ?"
-          ).bind(String(data.name || item.clan_name || ""), JSON.stringify(current), checkedAt, checkedAt + 60, item.clan_tag)
+          ).bind(String(data.name || item.clan_name || ""), JSON.stringify(current), checkedAt, checkedAt + 1, item.clan_tag)
         );
       } catch (error) {
         const status = Number(error?.status || 0);
