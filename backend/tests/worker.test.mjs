@@ -102,7 +102,8 @@ function authenticatedDb(user, consentVersion = 0) {
     role: user.role,
     status: "ACTIVE",
     email_verified: 1,
-    required_consent_version: consentVersion
+    required_consent_version: consentVersion,
+    monitoring_consent_version: Number(user.monitoring_consent_version || 0)
   };
   return {
     calls,
