@@ -1123,14 +1123,22 @@ async function getFcmAccessToken(serviceAccount) {
   );
   const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, encoder.encode(unsigned));
   const assertion = unsigned + "." + base64UrlEncode(new Uint8Array(signature));
-  const response = await fetch(tokenUri, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion
-    })
-  });
+  const oauthController = new AbortController();
+  const oauthTimeout = setTimeout(() => oauthController.abort(), 8000);
+  let response;
+  try {
+    response = await fetch(tokenUri, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion
+      }),
+      signal: oauthController.signal
+    });
+  } finally {
+    clearTimeout(oauthTimeout);
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || typeof payload.access_token !== "string") {
     throw new Error("Unable to obtain FCM OAuth access token.");
@@ -1163,26 +1171,34 @@ async function sendFcmToUser(env, userId, notification) {
     for (const [key, value] of Object.entries(notification.data || {})) {
       if (value !== undefined && value !== null) messageData[key] = String(value);
     }
-    const response = await fetch(
-      "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/messages:send",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + accessToken,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          message: {
-            token,
-            data: messageData,
-            android: {
-              priority: "HIGH",
-              ttl: "3600s"
+    const pushController = new AbortController();
+    const pushTimeout = setTimeout(() => pushController.abort(), 8000);
+    let response;
+    try {
+      response = await fetch(
+        "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/messages:send",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + accessToken,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: {
+              token,
+              data: messageData,
+              android: {
+                priority: "HIGH",
+                ttl: "3600s"
+              }
             }
-          }
-        })
-      }
-    );
+          }),
+          signal: pushController.signal
+        }
+      );
+    } finally {
+      clearTimeout(pushTimeout);
+    }
     const result = await response.json().catch(() => ({}));
     if (response.ok) {
       sent++;
