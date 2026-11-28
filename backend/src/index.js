@@ -959,7 +959,7 @@ async function registerPushDevice(request, env, session) {
   const body = await readBody(request, 6000);
   const token = typeof body.token === "string" ? body.token.trim() : "";
   const deviceLabel = typeof body.deviceLabel === "string" ? body.deviceLabel.trim().slice(0, 100) : "";
-  if (token.length < 40 || token.length > 4096 || /[\\u0000-\\u0020\\u007f]/.test(token)) {
+  if (token.length < 40 || token.length > 4096 || /[\u0000-\u0020\u007f]/.test(token)) {
     throw new HttpError(400, "invalid_push_token", "Mã đăng ký thông báo không hợp lệ.");
   }
   await env.DB.prepare(
