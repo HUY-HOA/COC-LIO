@@ -22,7 +22,7 @@ test("tracked player snapshots detect Town Hall, trophy and troop level changes"
   assert.ok(changes.some((value) => value.includes("Nhà chính")));
   assert.ok(changes.some((value) => value.includes("Cúp")));
   assert.ok(changes.some((value) => value.includes("Anh hùng Barbarian King")));
-  assert.ok(changes.some((value) => value.includes("Quân Barbarian")));
+  assert.ok(changes.some((value) => value.includes("Quân, thú và máy công thành Barbarian")));
 });
 
 test("tracked Clan snapshots detect member, points and war-record changes", () => {
@@ -438,7 +438,7 @@ test("COC lookup validates tags and fails closed when the separate API key is mi
     new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23INVALID1", {
       headers: { Authorization: "Bearer " + token }
     }),
-    { DB: authenticatedDb(user, 3), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }, COC_API_TOKEN: "test-token" }
+    { DB: authenticatedDb(user, 4), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }, COC_API_TOKEN: "test-token" }
   );
   assert.equal(invalidTag.status, 400);
   assert.equal((await invalidTag.json()).error, "invalid_coc_tag");
