@@ -82,6 +82,7 @@ internal object CocCloudSessionStore {
         )
         roleCache = user.role
         CocNotificationSyncScheduler.schedule(context)
+        if (CocTrackedClanStore.list(context).isNotEmpty()) CocClanTrackingScheduler.schedule(context)
     }
 
     private fun writeEncryptedProfile(context: Context, profile: JSONObject) {
