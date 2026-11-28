@@ -361,7 +361,7 @@ fun CocApiLookupScreen() {
                                 ""
                             )
                         },
-                        enabled = !isLoading && leagueIdInput.isNotBlank() && seasonIdInput.matches(Regex("\d{4}-\d{2}")),
+                        enabled = !isLoading && leagueIdInput.isNotBlank() && seasonIdInput.matches(Regex("\\d{4}-\\d{2}")),
                         modifier = Modifier.weight(1f)
                     ) { Text("BXH mùa", fontSize = 10.sp) }
                 }
