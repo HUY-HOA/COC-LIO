@@ -75,6 +75,11 @@ internal object CocPushManager {
             val tag = item.optString("tag").trim().uppercase()
             if (tag.isBlank()) continue
             val name = item.optString("name").ifBlank { tag }
+            CocTrackedClanStore.updateLastChecked(
+                context,
+                tag,
+                item.optLong("lastCheckedAt", 0L) * 1000L
+            )
             if (CocTrackedClanStore.list(context).none { it.tag.equals(tag, true) }) {
                 CocTrackedClanStore.add(
                     context,
