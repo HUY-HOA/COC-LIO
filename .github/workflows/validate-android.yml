@@ -45,6 +45,11 @@ jobs:
   validate:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
+    env:
+      COC_LIO_FIREBASE_API_KEY: ${{ secrets.COC_LIO_FIREBASE_API_KEY }}
+      COC_LIO_FIREBASE_APP_ID: ${{ secrets.COC_LIO_FIREBASE_APP_ID }}
+      COC_LIO_FIREBASE_PROJECT_ID: ${{ secrets.COC_LIO_FIREBASE_PROJECT_ID }}
+      COC_LIO_FIREBASE_SENDER_ID: ${{ secrets.COC_LIO_FIREBASE_SENDER_ID }}
     steps:
       - name: Checkout source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
