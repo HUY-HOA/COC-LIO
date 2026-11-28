@@ -814,7 +814,7 @@ async function readTrackedTarget(env, userId, id) {
 async function createTrackingNotification(env, target, changes, snapshot) {
   // Stable event ID makes retries idempotent if a Cron invocation stops between
   // writing the inbox item, sending FCM and advancing the stored snapshot.
-  const id = await sha256(target.id + ":" + JSON.stringify(snapshot));
+  const id = await sha256(target.id + ":" + String(target.last_checked_at || 0) + ":" + target.snapshot_json + ":" + JSON.stringify(snapshot));
   const displayName = String(snapshot.name || target.display_name || target.tag).slice(0, 90);
   const targetLabel = target.target_type === "player" ? "Làng có thay đổi" : "Bang hội có thay đổi";
   const title = targetLabel + ": " + displayName;
