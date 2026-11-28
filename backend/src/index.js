@@ -1,5 +1,5 @@
 const encoder = new TextEncoder();
-const REQUIRED_CONSENT_VERSION = 3;
+const REQUIRED_CONSENT_VERSION = 4;
 const TERMS_HTML = "<!doctype html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <meta name=\"description\" content=\"Điều khoản sử dụng ứng dụng Android COC-LIO.\">\n  <meta name=\"theme-color\" content=\"#101827\">\n  <link rel=\"canonical\" href=\"https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms\">\n  <title>Điều khoản sử dụng — AILIO | COC-LIO</title>\n  <style>\n    :root{color-scheme:dark;--bg:#0b1220;--line:#263b55;--text:#eef5ff;--muted:#b4c3d7;--cyan:#48e8e8}\n    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,\"Segoe UI\",sans-serif}.wrap{width:min(900px,calc(100% - 32px));margin:auto}\n    header{padding:22px 0;border-bottom:1px solid var(--line)}header a,a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.brand{font-weight:850;letter-spacing:.12em}\n    main{padding:38px 0 56px}h1{font-size:clamp(1.9rem,5vw,2.7rem);line-height:1.2;margin:14px 0}h2{font-size:1.2rem;margin:30px 0 8px;color:#bdefff}p,li{color:var(--muted)}ul{padding-left:24px}.meta{color:#8fa8c5;font-size:.92rem}footer{border-top:1px solid var(--line);padding:20px 0 32px;color:var(--muted);font-size:.9rem}\n  </style>\n</head>\n<body>\n  <header><div class=\"wrap\"><a class=\"brand\" href=\"/\">AILIO</a> · <a href=\"/\">Trang chủ COC-LIO</a> · <a href=\"/privacy\">Quyền riêng tư</a></div></header>\n  <main class=\"wrap\">\n    <p class=\"meta\">Có hiệu lực từ ngày 24 tháng 11 năm 2026</p>\n    <h1>Điều khoản sử dụng</h1>\n    <p>Điều khoản này áp dụng cho ứng dụng Android COC-LIO do thương hiệu AILIO vận hành. Khi cài đặt hoặc sử dụng ứng dụng, bạn đồng ý tuân thủ các điều khoản dưới đây.</p>\n\n    <h2>1. Mục đích và phạm vi</h2>\n    <p>COC-LIO là công cụ cộng đồng độc lập giúp người chơi xem và so sánh dữ liệu làng Clash of Clans từ JSON do chính người chơi xuất. Ứng dụng không đăng nhập vào Supercell ID, không yêu cầu mật khẩu trò chơi và không tự truy cập tài khoản trò chơi của bạn.</p>\n\n    <h2>2. Tư cách độc lập</h2>\n    <p>COC-LIO không thuộc sở hữu, không liên kết, không được tài trợ và không được Supercell chứng thực. Clash of Clans, tên gọi, hình ảnh và tài sản liên quan thuộc về Supercell hoặc chủ sở hữu tương ứng. Việc sử dụng nội dung trò chơi phải tuân thủ <a href=\"https://supercell.com/en/fan-content-policy/\" target=\"_blank\" rel=\"noopener noreferrer\">Chính sách nội dung người hâm mộ của Supercell</a> và các quy định áp dụng.</p>\n\n    <h2>3. Trách nhiệm của người dùng</h2>\n    <ul>\n      <li>Chỉ nhập hoặc đồng bộ dữ liệu mà bạn có quyền sử dụng.</li>\n      <li>Không sử dụng ứng dụng để xâm phạm quyền riêng tư, quyền sở hữu trí tuệ hoặc quyền của người khác.</li>\n      <li>Bảo vệ tài khoản Google và thiết bị của bạn; không chia sẻ thông tin đăng nhập.</li>\n      <li>Chỉ cung cấp dữ liệu cần thiết cho tính năng tài khoản; không gửi dữ liệu cá nhân của người khác nếu không có quyền phù hợp.</li>\n    </ul>\n\n    <h2>4. Độ chính xác của dữ liệu</h2>\n    <p>COC-LIO phân tích dữ liệu từ bản JSON mà người dùng cung cấp. Dữ liệu có thể không đầy đủ, không còn mới hoặc thay đổi theo bản cập nhật của trò chơi và nguồn dữ liệu tham chiếu. Đồng hồ nâng cấp và trạng thái hiển thị là ước tính từ dữ liệu đã nhập; bạn cần nhập JSON mới để xác nhận thay đổi trong trò chơi.</p>\n\n    <h2>5. Tài khoản và dịch vụ trực tuyến</h2>\n    <p>Đăng nhập Google được xác thực thông qua Cloudflare Worker. Hồ sơ tài khoản, vai trò, trạng thái truy cập và phiên đăng nhập cần thiết được lưu trong Cloudflare D1. Khi sử dụng chức năng trực tuyến, COC-LIO xử lý hồ sơ tài khoản và thông tin thiết bị/phiên tối thiểu cần thiết để xác thực, duy trì tài khoản, kiểm soát quyền truy cập và bảo vệ dịch vụ. Hồ sơ kỹ thuật chỉ lưu hãng/model thiết bị và phiên bản Android/ứng dụng. JSON Clash of Clans, Player Tag, tên làng và tiến trình được xử lý, lưu trên điện thoại; ứng dụng không tải JSON làng lên máy chủ. COC-LIO dùng Cloudflare Worker và D1 để lưu thông báo tài khoản/cập nhật. WorkManager kiểm tra API khi có mạng theo chu kỳ định kỳ tối thiểu 15 phút; Android hiển thị bằng thông báo cục bộ. Android/OEM có thể trì hoãn tác vụ và máy chủ không thể đánh thức ứng dụng đã bị buộc dừng. COC-LIO không sử dụng Firebase Cloud Messaging (FCM); nếu bạn từ chối quyền thông báo Android, thông báo vẫn nằm trong hộp thư tài khoản để đồng bộ khi được cấp quyền. Ứng dụng không bật Firebase Auth, Firestore, Analytics, Crashlytics, Performance Monitoring hoặc theo dõi thao tác chi tiết trên từng màn hình. Chi tiết được mô tả trong <a href=\"/privacy\">Chính sách quyền riêng tư</a>.</p>\n\n    <h2>6. Quyền sở hữu và giới hạn sử dụng</h2>\n    <p>Mã nguồn và thiết kế riêng của COC-LIO thuộc về chủ dự án hoặc các bên cấp phép tương ứng. Tài sản của trò chơi và thư viện bên thứ ba vẫn thuộc chủ sở hữu của chúng. Bạn không được giả mạo COC-LIO là ứng dụng chính thức của Supercell hoặc dùng ứng dụng để thực hiện hành vi trái pháp luật.</p>\n\n    <h2>7. Tính sẵn sàng và giới hạn trách nhiệm</h2>\n    <p>Ứng dụng được cung cấp theo hiện trạng và có thể thay đổi, gián đoạn hoặc không tương thích với một số thiết bị/bản cập nhật trò chơi. Trong phạm vi pháp luật cho phép, chủ dự án không bảo đảm ứng dụng luôn không có lỗi hoặc dữ liệu hiển thị luôn chính xác tuyệt đối. Bạn chịu trách nhiệm kiểm tra thông tin quan trọng trong trò chơi trước khi đưa ra quyết định.</p>\n\n    <h2>8. Nghiên cứu, phát triển và kiểm thử bảo mật</h2>\n    <p>AILIO có thể thực hiện kiểm thử nội bộ, nghiên cứu kỹ thuật, phân tích lỗi và kiểm tra bảo mật nhằm duy trì, phát triển, phát hiện lỗ hổng và sửa lỗi COC-LIO. Công việc ưu tiên môi trường thử nghiệm và dữ liệu giả lập; nếu cần kiểm tra trên hệ thống đang vận hành, chỉ sử dụng phạm vi dữ liệu tối thiểu cần thiết, giới hạn người được truy cập và che hoặc giả danh thông tin nhận dạng khi phù hợp. Mục đích này không bao gồm quảng cáo, bán dữ liệu hoặc theo dõi hành vi ngoài chức năng ứng dụng.</p>\n    <p>Không tự ý dò quét, khai thác, truy cập dữ liệu hoặc làm gián đoạn tài khoản/hệ thống của người khác. Báo cáo lỗ hổng nên gửi riêng qua <a href=\"https://github.com/HUY-HOA/COC-LIO/security/advisories/new\">GitHub Security Advisory</a>; không đăng chi tiết khai thác, token, mật khẩu, tệp JSON làng hoặc dữ liệu cá nhân lên Issue/Discussion công khai. Chỉ gửi phiên bản bị ảnh hưởng, bước tái hiện an toàn và tác động đã quan sát.</p>\n    <p>Nếu phát hiện sự cố có nguy cơ ảnh hưởng dữ liệu, AILIO sẽ đánh giá phạm vi, hạn chế truy cập/rủi ro, thu hồi phiên hoặc thông tin xác thực liên quan khi cần, khắc phục và thông báo theo pháp luật áp dụng. Các biện pháp bảo vệ làm giảm rủi ro nhưng không thể bảo đảm tuyệt đối rằng sự cố hoặc rò rỉ dữ liệu sẽ không bao giờ xảy ra.</p>\n<h2>9. Thay đổi điều khoản</h2>\n    <p>Điều khoản có thể được cập nhật khi ứng dụng thay đổi. Phiên bản mới được đăng trên trang này cùng ngày hiệu lực. Việc tiếp tục sử dụng sau khi thay đổi có hiệu lực đồng nghĩa với việc bạn chấp nhận điều khoản mới trong phạm vi pháp luật cho phép.</p>\n\n    <h2>10. Liên hệ</h2>\n    <p>Hỗ trợ và phản hồi: <a href=\"mailto:phunghuyhoahaikba@gmail.com\">phunghuyhoahaikba@gmail.com</a>.</p>\n    <p><a href=\"/\">Quay lại trang chủ AILIO · COC-LIO</a></p>\n  </main>\n  <footer><div class=\"wrap\">© 2026 AILIO · Dự án COC-LIO · <a href=\"/privacy\">Chính sách quyền riêng tư</a></div></footer>\n</body>\n</html>\n";
 const PRIVACY_HTML = "<!doctype html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <meta name=\"description\" content=\"Chính sách bảo vệ dữ liệu cá nhân và quyền riêng tư của AILIO đối với ứng dụng COC-LIO.\">\n  <meta name=\"theme-color\" content=\"#101827\">\n  <link rel=\"canonical\" href=\"https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy\">\n  <title>Chính sách quyền riêng tư — AILIO | COC-LIO</title>\n  <style>\n    :root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#263b55;--text:#eef5ff;--muted:#b4c3d7;--cyan:#48e8e8}\n    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,\"Segoe UI\",sans-serif}.wrap{width:min(860px,calc(100% - 32px));margin:auto}\n    header{padding:22px 0;border-bottom:1px solid var(--line)}header a,a{color:var(--cyan);text-decoration:none}header a:hover,a:hover{text-decoration:underline}.brand{font-weight:850;letter-spacing:.12em}\n    main{padding:34px 0 52px}h1{font-size:clamp(1.9rem,5vw,2.6rem);line-height:1.2;margin:12px 0 8px}h2{font-size:1.12rem;margin:26px 0 6px;color:#bdefff}p,li{color:var(--muted)}p{margin:8px 0}ul{padding-left:22px;margin:8px 0}.meta{color:#8fa8c5;font-size:.9rem}.callout{padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;background:var(--panel);margin:18px 0}\n    footer{border-top:1px solid var(--line);padding:20px 0 30px;color:var(--muted);font-size:.9rem}\n  </style>\n</head>\n<body>\n  <header><div class=\"wrap\"><a class=\"brand\" href=\"/\">AILIO</a> · <a href=\"/\">Trang chủ COC-LIO</a></div></header>\n  <main class=\"wrap\">\n    <p class=\"meta\">Có hiệu lực từ ngày 24 tháng 11 năm 2026 · Cập nhật lần cuối: 24 tháng 11 năm 2026</p>\n    <h1>Chính sách bảo vệ dữ liệu và quyền riêng tư</h1>\n    <p>Chính sách này giải thích cách dữ liệu được xử lý và bảo vệ khi bạn sử dụng ứng dụng Android COC-LIO do thương hiệu <strong>AILIO</strong> vận hành. AILIO là đầu mối tiếp nhận các yêu cầu và câu hỏi liên quan đến dữ liệu cá nhân.</p>\n    <div class=\"callout\">\n      AILIO · Liên hệ về dữ liệu cá nhân: <a href=\"mailto:phunghuyhoahaikba@gmail.com\">phunghuyhoahaikba@gmail.com</a>.\n    </div>\n\n    <h2>1. Dữ liệu được xử lý</h2>\n    <ul>\n      <li><strong>Hồ sơ tài khoản Google:</strong> UID, email, tên hiển thị, họ tên và ảnh hồ sơ theo thông tin Google, tên hiển thị bạn đặt, trạng thái xác minh email và nhà cung cấp đăng nhập.</li>\n      <li><strong>Thông tin duy trì tài khoản:</strong> số lần đăng nhập, số lần mở ứng dụng được ghi nhận khi đồng bộ hồ sơ, cùng các mốc tạo, cập nhật, mở ứng dụng và đăng nhập gần nhất.</li>\n      <li><strong>Thông tin kỹ thuật thiết bị:</strong> hãng, model, thương hiệu, mã sản phẩm và codename; kiến trúc CPU được hệ điều hành công bố; phiên bản Android/API và COC-LIO/build; ngôn ngữ hệ thống, múi giờ, kích thước màn hình và mật độ điểm ảnh. Các trường này được đọc từ thông tin hệ thống thông thường khi đăng nhập.</li>\n      <li><strong>Dữ liệu làng:</strong> JSON, Player Tag, tên làng, công trình và tiến trình do bạn tự nhập; được phân tích và lưu cục bộ trên điện thoại.</li>\n    </ul>\n    <p>Đăng nhập Google được xác thực tại Cloudflare Worker; hồ sơ tài khoản, vai trò, trạng thái truy cập và phiên được lưu trong Cloudflare D1. Phiên bản hiện tại không tải JSON làng lên máy chủ và không cung cấp đồng bộ JSON đám mây.</p>\n\n    <h2>2. Mục đích sử dụng</h2>\n    <ul>\n      <li><strong>Xác thực:</strong> xác minh tài khoản Google để cung cấp chức năng đăng nhập.</li>\n      <li><strong>Quản lý tài khoản và bảo mật:</strong> duy trì hồ sơ, kiểm tra khả năng tương thích thiết bị/phiên bản, xác định loại kết nối để hỗ trợ chẩn đoán lỗi kết nối và bảo vệ quyền truy cập.</li>\n      <li><strong>Phân tích dữ liệu làng:</strong> xử lý JSON bạn tự nhập và lưu lịch sử trên thiết bị để hiển thị tiến trình.</li>\n    </ul>\n    <p>Chủ sở hữu đã được xác thực ở phía máy chủ có thể xem hồ sơ tài khoản, số lần đăng nhập/mở ứng dụng, thời điểm hoạt động và thông tin kỹ thuật nêu trên trong trang quản lý người dùng. Thông báo tài khoản và thông báo cập nhật được lưu trong Cloudflare D1 theo tài khoản đã đăng nhập. WorkManager kiểm tra API theo chu kỳ định kỳ tối thiểu 15 phút khi có mạng và Android hiển thị thông báo cục bộ nếu bạn cấp quyền POST_NOTIFICATIONS. Android/OEM có thể trì hoãn tác vụ; máy chủ không thể đánh thức ứng dụng đã bị buộc dừng. Không sử dụng Firebase Cloud Messaging (FCM). Ứng dụng không bật Analytics, Crashlytics, Performance Monitoring hoặc theo dõi thao tác chi tiết trên từng màn hình. Worker COC-LIO đã tắt Workers Logs/observability; ứng dụng và Worker không ghi địa chỉ IP vào hồ sơ tài khoản. Hạ tầng Cloudflare vẫn có thể xử lý metadata kết nối cần thiết để định tuyến và bảo vệ dịch vụ theo chính sách của nhà cung cấp.</p>\n\n    <h2>3. Lựa chọn xử lý dữ liệu</h2>\n    <p>Trước khi đăng nhập Google, bạn cần tích một ô xác nhận đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư. Trang chi tiết trong ứng dụng giải thích các trường hồ sơ tài khoản cần thiết. Quyền thông báo đẩy được xin riêng qua hộp thoại quyền của Android; bạn có thể từ chối hoặc thu hồi quyền trong Cài đặt Android.</p>\n    <p>Thông tin kỹ thuật nêu tại mục 1 được đọc từ API hệ thống thông thường và không cần thêm quyền Android nhạy cảm hoặc hộp thoại xin quyền chạy-time. Ứng dụng dùng quyền <code>INTERNET</code> để kết nối dịch vụ; quyền này được Android cấp khi cài đặt. COC-LIO không thu thập hoặc lưu IP vào hồ sơ tài khoản, IMEI, số sê-ri phần cứng, địa chỉ MAC, Android ID thô, vị trí GPS, nội dung màn hình, danh bạ, SMS, nhật ký cuộc gọi, micro hoặc camera. JSON Clash of Clans, Player Tag, tên làng và tiến trình vẫn được xử lý cục bộ trên điện thoại.</p>\n    <p>Những bản JSON từng được đồng bộ từ phiên bản cũ (nếu có) không tự động bị xóa khi cập nhật ứng dụng. Bạn có thể liên hệ email hỗ trợ để yêu cầu kiểm tra và xử lý dữ liệu cũ thuộc tài khoản.</p>\n    <p>Thông tin đăng nhập Google được Google xử lý để xác thực danh tính; Cloudflare Worker/D1 xử lý hồ sơ tài khoản, phiên và thông tin kỹ thuật tối thiểu. Quyền xem hồ sơ người dùng bị giới hạn cho chủ sở hữu đã xác thực ở phía máy chủ và người có nhiệm vụ quản trị hợp lệ. Dữ liệu không được bán hoặc chia sẻ cho bên khác để quảng cáo.</p>\n    <p>Tùy dịch vụ và vị trí máy chủ, dữ liệu tài khoản trực tuyến có thể được lưu trữ hoặc xử lý ngoài Việt Nam. Việc chuyển dữ liệu xuyên biên giới, nếu phát sinh, phải được thực hiện theo quy định pháp luật áp dụng.</p>\n\n    <h2>4. Lưu trữ và xóa dữ liệu</h2>\n    <p>JSON làng và lịch sử nhập được lưu trên thiết bị cho đến khi bạn xóa dữ liệu ứng dụng hoặc gỡ ứng dụng. Hồ sơ tài khoản trực tuyến được lưu trong thời gian cần thiết để cung cấp chức năng đăng nhập và quản lý tài khoản. Bạn có thể yêu cầu xem, chỉnh sửa hoặc xóa hồ sơ trực tuyến qua email hỗ trợ; các bản JSON cũ từng được đồng bộ (nếu có) cần được xử lý riêng.</p>\n\n    <h2>5. Quyền và trách nhiệm của bạn</h2>\n    <p>Bạn có quyền được biết, đồng ý hoặc từ chối và rút lại sự đồng ý; xem, chỉnh sửa hoặc yêu cầu chỉnh sửa; yêu cầu cung cấp, xóa hoặc hạn chế xử lý dữ liệu; phản đối việc xử lý và gửi khiếu nại theo quy định pháp luật.</p>\n    <p>Để thực hiện quyền, hãy gửi yêu cầu từ email liên quan đến tài khoản, nêu rõ nội dung cần xử lý. Yêu cầu sẽ được xác minh và giải quyết theo thời hạn pháp luật quy định. Bạn có trách nhiệm cung cấp thông tin chính xác, bảo vệ tài khoản và chỉ chia sẻ dữ liệu của người khác khi có quyền hoặc sự cho phép phù hợp.</p>\n\n    <h2>6. Bảo vệ dữ liệu và cập nhật chính sách</h2>\n    <p>COC-LIO áp dụng các biện pháp kỹ thuật và quản lý phù hợp để hạn chế truy cập trái phép, mất mát hoặc sử dụng dữ liệu sai mục đích. Không nhập mật khẩu, thông tin tài chính hoặc dữ liệu cá nhân nhạy cảm vào JSON hay các trường nội dung của ứng dụng.</p>\n    <h2>7. Nghiên cứu, chẩn đoán và xử lý lỗi bảo mật</h2>\n    <p>Thông tin tài khoản, phiên, phiên bản ứng dụng/Android, hãng/model thiết bị và thông tin kỹ thuật mà người dùng tự nguyện gửi trong báo cáo có thể được sử dụng trong phạm vi cần thiết để nghiên cứu phát triển sản phẩm, tái hiện lỗi, kiểm thử quyền truy cập, phát hiện lỗ hổng và xác minh bản vá bảo mật. COC-LIO ưu tiên dữ liệu giả lập hoặc dữ liệu đã giảm nhận dạng; chỉ người được giao nhiệm vụ mới được truy cập dữ liệu thật khi thực sự cần, trong phạm vi giới hạn và thời gian cần thiết.</p>\n    <p>JSON làng, Player Tag, tên làng và lịch sử làng được xử lý trên thiết bị, không được tải lên máy chủ trong phiên bản hiện tại. Không gửi mật khẩu, token phiên, khóa ký, dữ liệu tài khoản người khác hoặc toàn bộ JSON lên báo cáo công khai. COC-LIO không dùng dữ liệu cho quảng cáo hoặc bán dữ liệu; ứng dụng không bật Analytics, Crashlytics hay Performance Monitoring. Nhà cung cấp hạ tầng vẫn có thể xử lý metadata kết nối cần thiết để định tuyến và bảo vệ dịch vụ.</p>\n    <p>Để báo cáo lỗ hổng, hãy dùng <a href=\"https://github.com/HUY-HOA/COC-LIO/security/advisories/new\">kênh báo cáo bảo mật riêng của COC-LIO</a>. Không công bố lỗ hổng chưa được khắc phục hoặc thử nghiệm trên tài khoản/thiết bị không thuộc quyền của bạn. Khi có sự cố, AILIO sẽ đánh giá ảnh hưởng, giới hạn rủi ro, thu hồi phiên liên quan nếu cần, sửa lỗi và thông báo theo quy định pháp luật áp dụng. Không có biện pháp kỹ thuật nào bảo đảm an toàn tuyệt đối.</p>\n    <p>Dữ liệu của trẻ em, nếu phát sinh, được xử lý theo điều kiện đồng ý của người đại diện và quy định pháp luật về bảo vệ trẻ em. Chính sách này sẽ được cập nhật khi cách xử lý dữ liệu thay đổi; phiên bản mới được đăng tại trang này cùng ngày cập nhật.</p>\n\n    <p><a href=\"/\">Quay lại trang chủ AILIO · COC-LIO</a></p>\n  </main>\n  <footer><div class=\"wrap\">© 2026 AILIO · Dự án COC-LIO · <a href=\"/terms\">Điều khoản sử dụng</a></div></footer>\n</body>\n</html>\n";
 
@@ -932,7 +932,397 @@ async function updateAppUpdatePolicy(request, env, session) {
     updatedAt: now
   };
 }
+
+const MAX_TRACKING_TARGETS_PER_USER = 10;
+const MAX_TRACKING_CHECKS_PER_CRON = 20;
+const TRACKING_INTERVAL_SECONDS = 60;
+let cachedFcmAccessToken = "";
+let cachedFcmAccessTokenExpiresAt = 0;
+
+function normalizeTrackingTag(value) {
+  const tag = String(value || "").trim().replace(/^#+/, "").toUpperCase();
+  if (!/^[0289PYLQGRJCUV]{3,15}$/.test(tag)) {
+    throw new HttpError(400, "invalid_coc_tag", "Mã người chơi hoặc bang hội không hợp lệ.");
+  }
+  return tag;
+}
+
+function makeTrackingSnapshot(kind, data) {
+  const scalarFields = kind === "clan"
+    ? ["name", "clanLevel", "members", "clanPoints", "clanBuilderBasePoints", "warWins",
+      "warLosses", "warTies", "warFrequency", "isWarLogPublic", "requiredTrophies",
+      "requiredTownhallLevel", "type", "description", "capitalPoints", "clanCapitalPoints"]
+    : ["name", "townHallLevel", "townHallWeaponLevel", "builderHallLevel", "expLevel",
+      "trophies", "bestTrophies", "warStars", "attackWins", "defenseWins",
+      "builderBaseTrophies", "bestBuilderBaseTrophies", "donations", "received",
+      "clan", "league", "builderBaseLeague"];
+  const result = {};
+  for (const key of scalarFields) {
+    if (data[key] === undefined || data[key] === null) continue;
+    if (typeof data[key] === "string") result[key] = data[key].slice(0, key === "description" ? 500 : 160);
+    else if (typeof data[key] === "number" || typeof data[key] === "boolean") result[key] = data[key];
+    else if (typeof data[key] === "object") {
+      if (key === "clan" || key === "league" || key === "builderBaseLeague") {
+        const item = data[key];
+        result[key] = {
+          name: typeof item.name === "string" ? item.name.slice(0, 120) : "",
+          tag: typeof item.tag === "string" ? item.tag.slice(0, 24) : ""
+        };
+      }
+    }
+  }
+  if (kind === "player") {
+    for (const key of ["heroes", "troops", "spells", "pets", "heroEquipment"]) {
+      if (!Array.isArray(data[key])) continue;
+      result[key] = data[key].slice(0, 250).map(item => ({
+        name: String(item?.name || "").slice(0, 100),
+        level: Number.isFinite(Number(item?.level)) ? Number(item.level) : null,
+        maxLevel: Number.isFinite(Number(item?.maxLevel)) ? Number(item.maxLevel) : null,
+        village: String(item?.village || "").slice(0, 30)
+      })).sort((a, b) => a.name.localeCompare(b.name));
+    }
+  }
+  return result;
+}
+
+function describeTrackingChanges(kind, previous, current) {
+  const labels = {
+    name: kind === "clan" ? "Tên bang hội" : "Tên người chơi",
+    clanLevel: "Cấp bang hội",
+    members: "Số thành viên",
+    clanPoints: "Điểm bang hội",
+    clanBuilderBasePoints: "Điểm Builder Base của hội",
+    warWins: "Số trận War thắng",
+    warLosses: "Số trận War thua",
+    warTies: "Số trận War hòa",
+    warFrequency: "Tần suất War",
+    isWarLogPublic: "Trạng thái War Log",
+    requiredTrophies: "Cúp yêu cầu",
+    requiredTownhallLevel: "Nhà chính yêu cầu",
+    type: "Loại bang hội",
+    description: "Mô tả bang hội",
+    capitalPoints: "Điểm Thủ đô",
+    clanCapitalPoints: "Điểm Thủ đô",
+    townHallLevel: "Cấp Nhà chính",
+    townHallWeaponLevel: "Cấp vũ khí Nhà chính",
+    builderHallLevel: "Cấp Nhà thợ",
+    expLevel: "Cấp kinh nghiệm",
+    trophies: "Cúp hiện tại",
+    bestTrophies: "Kỷ lục cúp",
+    warStars: "Sao War",
+    attackWins: "Số lần thắng tấn công",
+    defenseWins: "Số lần thắng phòng thủ",
+    builderBaseTrophies: "Cúp Builder Base",
+    bestBuilderBaseTrophies: "Kỷ lục cúp Builder Base",
+    donations: "Quân đã cho",
+    received: "Quân đã nhận",
+    heroes: "Cấp Anh hùng",
+    troops: "Cấp Quân",
+    spells: "Cấp Thần chú",
+    pets: "Cấp Thú cưng",
+    heroEquipment: "Cấp Trang bị Anh hùng",
+    clan: "Bang hội tham gia",
+    league: "Giải đấu",
+    builderBaseLeague: "Giải Builder Base"
+  };
+  const keys = new Set([...Object.keys(previous || {}), ...Object.keys(current || {})]);
+  const changes = [];
+  for (const key of keys) {
+    const before = JSON.stringify(previous?.[key] ?? null);
+    const after = JSON.stringify(current?.[key] ?? null);
+    if (before !== after) {
+      const oldValue = previous?.[key] == null ? "—" : typeof previous[key] === "object" ? JSON.stringify(previous[key]) : String(previous[key]);
+      const newValue = current?.[key] == null ? "—" : typeof current[key] === "object" ? JSON.stringify(current[key]) : String(current[key]);
+      changes.push((labels[key] || key) + ": " + oldValue.slice(0, 160) + " → " + newValue.slice(0, 160));
+    }
+  }
+  return changes.slice(0, 20);
+}
+
+function requireCurrentDataConsent(session) {
+  if (Number(session.required_consent_version || 0) !== REQUIRED_CONSENT_VERSION) {
+    throw new HttpError(403, "account_data_consent_required", "Vui lòng xác nhận phiên bản Chính sách quyền riêng tư mới trước khi dùng chức năng theo dõi.");
+  }
+}
+
+async function readCocTracking(request, env, session) {
+  requireCurrentDataConsent(session);
+  const result = await env.DB.prepare(
+    "SELECT t.kind, t.tag, t.display_name, t.created_at, s.last_checked_at, s.next_check_at " +
+    "FROM coc_tracking_targets t LEFT JOIN coc_tracking_snapshots s " +
+    "ON s.kind = t.kind AND s.tag = t.tag WHERE t.user_id = ? " +
+    "ORDER BY t.created_at DESC LIMIT ?"
+  ).bind(session.user_id, MAX_TRACKING_TARGETS_PER_USER).all();
+  return { targets: result.results || [], pollIntervalSeconds: TRACKING_INTERVAL_SECONDS };
+}
+
+async function saveCocTracking(request, env, session) {
+  requireCurrentDataConsent(session);
+  const body = await readBody(request, 12000);
+  const kind = body.kind === "player" ? "player" : body.kind === "clan" ? "clan" : "";
+  if (!kind) throw new HttpError(400, "invalid_tracking_kind", "Loại theo dõi không hợp lệ.");
+  const tag = normalizeTrackingTag(body.tag);
+  const displayName = textField(body.name, 100) || "#" + tag;
+  const currentCount = await env.DB.prepare(
+    "SELECT COUNT(*) AS count FROM coc_tracking_targets WHERE user_id = ?"
+  ).bind(session.user_id).first();
+  const alreadyExists = await env.DB.prepare(
+    "SELECT 1 AS found FROM coc_tracking_targets WHERE user_id = ? AND kind = ? AND tag = ?"
+  ).bind(session.user_id, kind, tag).first();
+  if (!alreadyExists && Number(currentCount?.count || 0) >= MAX_TRACKING_TARGETS_PER_USER) {
+    throw new HttpError(409, "tracking_limit_reached", "Mỗi tài khoản được theo dõi tối đa 10 mục.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const snapshot = body.snapshot && typeof body.snapshot === "object" && !Array.isArray(body.snapshot)
+    ? makeTrackingSnapshot(kind, body.snapshot) : {};
+  await env.DB.prepare(
+    "INSERT INTO coc_tracking_targets (user_id, kind, tag, display_name, created_at) VALUES (?, ?, ?, ?, ?) " +
+    "ON CONFLICT(user_id, kind, tag) DO UPDATE SET display_name = excluded.display_name"
+  ).bind(session.user_id, kind, tag, displayName, now).run();
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO coc_tracking_snapshots (kind, tag, snapshot_json, last_checked_at, next_check_at, last_error) " +
+    "VALUES (?, ?, ?, ?, ?, NULL)"
+  ).bind(kind, tag, Object.keys(snapshot).length ? JSON.stringify(snapshot) : null,
+    Object.keys(snapshot).length ? now : null, now + TRACKING_INTERVAL_SECONDS).run();
+  return { saved: true, kind, tag, displayName, pollIntervalSeconds: TRACKING_INTERVAL_SECONDS };
+}
+
+async function removeCocTracking(request, env, session) {
+  requireCurrentDataConsent(session);
+  const body = await readBody(request, 4000);
+  const kind = body.kind === "player" ? "player" : body.kind === "clan" ? "clan" : "";
+  if (!kind) throw new HttpError(400, "invalid_tracking_kind", "Loại theo dõi không hợp lệ.");
+  const tag = normalizeTrackingTag(body.tag);
+  await env.DB.prepare(
+    "DELETE FROM coc_tracking_targets WHERE user_id = ? AND kind = ? AND tag = ?"
+  ).bind(session.user_id, kind, tag).run();
+  await env.DB.prepare(
+    "DELETE FROM coc_tracking_snapshots WHERE kind = ? AND tag = ? " +
+    "AND NOT EXISTS (SELECT 1 FROM coc_tracking_targets WHERE kind = ? AND tag = ?)"
+  ).bind(kind, tag, kind, tag).run();
+  return { removed: true, kind, tag };
+}
+
+async function registerFcmDevice(request, env, session) {
+  requireCurrentDataConsent(session);
+  const body = await readBody(request, 8000);
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  if (token.length < 100 || token.length > 4096 || /[\r\n]/.test(token)) {
+    throw new HttpError(400, "invalid_push_token", "Mã thiết bị nhận thông báo không hợp lệ.");
+  }
+  const tokenHash = await sha256(token);
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    "INSERT INTO fcm_devices (token_hash, user_id, token, platform, created_at, updated_at) " +
+    "VALUES (?, ?, ?, 'android', ?, ?) " +
+    "ON CONFLICT(token_hash) DO UPDATE SET user_id = excluded.user_id, token = excluded.token, " +
+    "platform = excluded.platform, updated_at = excluded.updated_at"
+  ).bind(tokenHash, session.user_id, token, now, now).run();
+  return { registered: true };
+}
+
+async function unregisterFcmDevice(request, env, session) {
+  const body = await readBody(request, 8000);
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  if (!token) throw new HttpError(400, "invalid_push_token", "Thiếu mã thiết bị.");
+  const tokenHash = await sha256(token);
+  await env.DB.prepare("DELETE FROM fcm_devices WHERE token_hash = ? AND user_id = ?")
+    .bind(tokenHash, session.user_id).run();
+  return { unregistered: true };
+}
+
+function decodePem(pem) {
+  const normalized = String(pem || "").replace(/\\n/g, "\n").replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const binary = atob(normalized);
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+async function getFcmAccessToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedFcmAccessToken && cachedFcmAccessTokenExpiresAt > now + 90) return cachedFcmAccessToken;
+  if (!env.FCM_SERVICE_ACCOUNT_JSON) throw new Error("FCM is not configured");
+  const account = JSON.parse(env.FCM_SERVICE_ACCOUNT_JSON);
+  if (!account.client_email || !account.private_key || !account.project_id) {
+    throw new Error("FCM service account fields are incomplete");
+  }
+  const header = base64UrlEncode(encoder.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claims = base64UrlEncode(encoder.encode(JSON.stringify({
+    iss: account.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600
+  })));
+  const unsigned = header + "." + claims;
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8", decodePem(account.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, encoder.encode(unsigned));
+  const assertion = unsigned + "." + base64UrlEncode(new Uint8Array(signature));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    }).toString()
+  });
+  if (!response.ok) throw new Error("Google OAuth token exchange failed: " + response.status);
+  const result = await response.json();
+  cachedFcmAccessToken = String(result.access_token || "");
+  cachedFcmAccessTokenExpiresAt = now + Number(result.expires_in || 3600);
+  if (!cachedFcmAccessToken) throw new Error("Google OAuth returned no access token");
+  return cachedFcmAccessToken;
+}
+
+async function sendFcmData(env, token, data) {
+  if (!env.FCM_SERVICE_ACCOUNT_JSON) return false;
+  const account = JSON.parse(env.FCM_SERVICE_ACCOUNT_JSON);
+  const accessToken = await getFcmAccessToken(env);
+  const response = await fetch(
+    "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(account.project_id) + "/messages:send",
+    {
+      method: "POST",
+      headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: {
+          token,
+          data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value ?? "")])),
+          android: { priority: "HIGH", ttl: "90s" }
+        }
+      })
+    }
+  );
+  if (response.status === 404 || response.status === 400) {
+    const body = await response.json().catch(() => ({}));
+    const details = JSON.stringify(body);
+    if (/UNREGISTERED|INVALID_ARGUMENT|registration.token/i.test(details)) return "invalid";
+  }
+  if (!response.ok) throw new Error("FCM send failed: " + response.status);
+  return true;
+}
+
+async function runCocTrackingMonitor(env) {
+  if (!env.DB || !env.COC_API_TOKEN) return { checked: 0, changed: 0, skipped: true };
+  const token = String(env.COC_API_TOKEN).replace(/^\uFEFF/, "").trim()
+    .replace(/^Bearer\s+/i, "").replace(/^["']|["']$/g, "").trim();
+  if (!token) return { checked: 0, changed: 0, skipped: true };
+  const now = Math.floor(Date.now() / 1000);
+  const dueResult = await env.DB.prepare(
+    "SELECT s.kind, s.tag, s.snapshot_json, " +
+    "COALESCE(MAX(t.display_name), '#' || s.tag) AS display_name " +
+    "FROM coc_tracking_snapshots s JOIN coc_tracking_targets t " +
+    "ON t.kind = s.kind AND t.tag = s.tag " +
+    "WHERE s.next_check_at <= ? GROUP BY s.kind, s.tag, s.snapshot_json " +
+    "ORDER BY s.next_check_at ASC LIMIT ?"
+  ).bind(now, MAX_TRACKING_CHECKS_PER_CRON).all();
+  let checked = 0;
+  let changedCount = 0;
+  for (const target of dueResult.results || []) {
+    const encodedTag = "%23" + target.tag;
+    const path = target.kind === "player" ? "/players/" + encodedTag : "/clans/" + encodedTag;
+    let response;
+    let data;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), COC_API_TIMEOUT_MS);
+    try {
+      response = await fetch(COC_API_BASE + path, {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+        signal: controller.signal
+      });
+      if (response.status === 429) {
+        const retryHeader = Number(response.headers.get("x-ratelimit-retry-after") || 0);
+        const retrySeconds = Math.max(60, Math.ceil(retryHeader / 1000000));
+        await env.DB.prepare(
+          "UPDATE coc_tracking_snapshots SET next_check_at = ?, last_error = ? WHERE kind = ? AND tag = ?"
+        ).bind(now + retrySeconds, "upstream_rate_limited", target.kind, target.tag).run();
+        break;
+      }
+      if (response.status === 404) {
+        await env.DB.prepare(
+          "UPDATE coc_tracking_snapshots SET next_check_at = ?, last_error = ? WHERE kind = ? AND tag = ?"
+        ).bind(now + 600, "not_found_or_private", target.kind, target.tag).run();
+        continue;
+      }
+      if (!response.ok) {
+        await env.DB.prepare(
+          "UPDATE coc_tracking_snapshots SET next_check_at = ?, last_error = ? WHERE kind = ? AND tag = ?"
+        ).bind(now + 120, "upstream_http_" + response.status, target.kind, target.tag).run();
+        continue;
+      }
+      data = await response.json();
+    } catch (error) {
+      await env.DB.prepare(
+        "UPDATE coc_tracking_snapshots SET next_check_at = ?, last_error = ? WHERE kind = ? AND tag = ?"
+      ).bind(now + 120, error?.name === "AbortError" ? "upstream_timeout" : "upstream_error",
+        target.kind, target.tag).run();
+      continue;
+    } finally {
+      clearTimeout(timeout);
+    }
+    const current = makeTrackingSnapshot(target.kind, data || {});
+    if (!Object.keys(current).length) {
+      await env.DB.prepare(
+        "UPDATE coc_tracking_snapshots SET next_check_at = ?, last_error = ? WHERE kind = ? AND tag = ?"
+      ).bind(now + 120, "empty_upstream_snapshot", target.kind, target.tag).run();
+      continue;
+    }
+    let previous = {};
+    try { previous = target.snapshot_json ? JSON.parse(target.snapshot_json) : {}; } catch {}
+    const hasBaseline = Object.keys(previous).length > 0;
+    const changes = hasBaseline ? describeTrackingChanges(target.kind, previous, current) : [];
+    await env.DB.prepare(
+      "UPDATE coc_tracking_snapshots SET snapshot_json = ?, last_checked_at = ?, next_check_at = ?, last_error = NULL " +
+      "WHERE kind = ? AND tag = ?"
+    ).bind(JSON.stringify(current), now, now + TRACKING_INTERVAL_SECONDS, target.kind, target.tag).run();
+    checked++;
+    if (!changes.length) continue;
+    changedCount++;
+    const subscribers = await env.DB.prepare(
+      "SELECT user_id FROM coc_tracking_targets WHERE kind = ? AND tag = ?"
+    ).bind(target.kind, target.tag).all();
+    const title = (target.kind === "player" ? "Làng người chơi thay đổi: " : "Bang hội thay đổi: ") +
+      String(data.name || target.display_name || "#" + target.tag).slice(0, 100);
+    const body = changes.slice(0, 5).join("\n").slice(0, 1000);
+    for (const subscriber of subscribers.results || []) {
+      const notificationId = crypto.randomUUID().replace(/-/g, "");
+      await env.DB.prepare(
+        "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+        "VALUES (?, ?, 'community', ?, ?, ?, ?)"
+      ).bind(notificationId, subscriber.user_id, title, body,
+        JSON.stringify({ kind: target.kind + "_change", tag: target.tag, changes }), now).run();
+      const devices = await env.DB.prepare(
+        "SELECT token_hash, token FROM fcm_devices WHERE user_id = ?"
+      ).bind(subscriber.user_id).all();
+      for (const device of devices.results || []) {
+        try {
+          const sent = await sendFcmData(env, device.token, {
+            id: notificationId,
+            type: "community",
+            title,
+            body,
+            kind: target.kind + "_change",
+            tag: target.tag
+          });
+          if (sent === "invalid") {
+            await env.DB.prepare("DELETE FROM fcm_devices WHERE token_hash = ?")
+              .bind(device.token_hash).run();
+          }
+        } catch {
+          // Keep the D1 inbox item for the existing Android sync fallback.
+        }
+      }
+    }
+  }
+  return { checked, changed: changedCount, skipped: false };
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runCocTrackingMonitor(env));
+  },
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
@@ -943,11 +1333,33 @@ export default {
           service: "coc-lio-auth-api",
           googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
           databaseConfigured: Boolean(env.DB),
-          cocApiConfigured: Boolean(env.COC_API_TOKEN)
+          cocApiConfigured: Boolean(env.COC_API_TOKEN),
+          clanMonitorConfigured: Boolean(env.COC_API_TOKEN && env.DB),
+          fcmConfigured: Boolean(env.FCM_SERVICE_ACCOUNT_JSON)
         }, 200, env);
       }
       validateOrigin(request, env);
       if (request.method === "OPTIONS") return jsonResponse(request, {}, 204, env);
+      if (path === "/api/coc/tracking" && request.method === "GET") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await readCocTracking(request, env, session), 200, env);
+      }
+      if (path === "/api/coc/tracking" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await saveCocTracking(request, env, session), 201, env);
+      }
+      if (path === "/api/coc/tracking" && request.method === "DELETE") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await removeCocTracking(request, env, session), 200, env);
+      }
+      if (path === "/api/push/register" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await registerFcmDevice(request, env, session), 200, env);
+      }
+      if (path === "/api/push/register" && request.method === "DELETE") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await unregisterFcmDevice(request, env, session), 200, env);
+      }
       if (request.method === "GET" && path === "/api/coc/lookup") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await lookupCocApi(request, env, session), 200, env);
