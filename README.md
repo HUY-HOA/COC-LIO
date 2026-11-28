@@ -37,6 +37,15 @@ Dữ liệu phụ: trang trí, chướng ngại, bộ phận nhà, trang phục,
 
 Trường timer được tính theo timestamp của bản xuất cộng số giây còn lại. Khi timer về 0, app chỉ báo hết giờ; cần nhập JSON mới để xác nhận nâng cấp đã hoàn thành.
 
+## Tra cứu Clash of Clans
+
+COC-LIO có tab **Tra cứu** riêng trong Android, sử dụng API công khai để lấy hồ sơ người chơi, hồ sơ/tìm kiếm bang hội, thành viên, War hiện tại, War Log, CWL, Raid Weekend, Battle Log, lịch sử League, bảng xếp hạng, danh mục League, Gold Pass, địa điểm và nhãn.
+
+- Tra cứu chỉ chạy khi bạn chủ động nhập tag/từ khóa hoặc chọn loại dữ liệu; app không tự gửi Player Tag lấy từ JSON đã lưu.
+- JSON làng, dữ liệu phân tích và lịch sử JSON không được gửi tới API tra cứu.
+- Worker COC-LIO giữ khóa API riêng bằng secret máy chủ; khóa không nằm trong APK.
+- BOT-COC-LIO là dự án Discord độc lập, không phải dịch vụ trung gian của ứng dụng. Hai dự án không gọi Worker, backend hoặc secret của nhau; chỉ có thể cùng dùng nguồn dữ liệu Clash of Clans.
+
 ## Build APK
 
 GitHub Actions tạo APK Release có chữ ký khi quy trình build được kích hoạt theo yêu cầu. APK được lưu dưới dạng artifact của lần chạy trong 1 ngày. Dùng cùng khóa ký Release cho các bản cập nhật để có thể cài đè phiên bản cũ.
