@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS coc_tracking_snapshots (
     last_checked_at INTEGER,
     next_check_at INTEGER NOT NULL,
     last_error TEXT,
+    lease_until INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (kind, tag)
 );
 
