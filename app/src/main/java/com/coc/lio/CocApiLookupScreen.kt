@@ -461,9 +461,14 @@ fun CocApiLookupScreen() {
     var showRaw by rememberSaveable { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showMonitoringConsentDialog by remember { mutableStateOf(false) }
+    var monitoringConsentGranted by remember { mutableStateOf(CocCloudSessionStore.cachedMonitoringConsentVersion(context) == 1L) }
     var pendingClanToTrack by remember { mutableStateOf<Triple<String, String, JSONObject>?>(null) }
     var historyItems by remember { mutableStateOf(CocLookupHistoryStore.list(context)) }
     var trackedItems by remember { mutableStateOf(CocTrackedClanStore.list(context)) }
+
+    LaunchedEffect(Unit) {
+        monitoringConsentGranted = runCatching { CocCloudApi.hasMonitoringConsent(context) }.getOrDefault(false)
+    }
 
     fun reloadLocalLists() {
         historyItems = CocLookupHistoryStore.list(context)
@@ -879,8 +884,12 @@ fun CocApiLookupScreen() {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CocLookupAction(
-                        if (alreadyTracked) "ĐÃ THEO DÕI" else "THEO DÕI HỘI",
-                        enabled = !alreadyTracked && tag.isNotBlank() && trackedItems.size < 10,
+                        when {
+                            alreadyTracked && monitoringConsentGranted -> "ĐÃ THEO DÕI"
+                            alreadyTracked -> "BẬT THEO DÕI MÁY CHỦ"
+                            else -> "THEO DÕI HỘI"
+                        },
+                        enabled = tag.isNotBlank() && ((alreadyTracked && !monitoringConsentGranted) || (!alreadyTracked && trackedItems.size < 10)),
                         onClick = {
                             scope.launch {
                                 try {
