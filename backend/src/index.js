@@ -1002,16 +1002,22 @@ async function addTrackingTarget(request, env, session) {
   const snapshot = await fetchTrackedCocData(env, targetType, tag, session.user_id);
   const now = Math.floor(Date.now() / 1000);
   const id = existing?.id || crypto.randomUUID().replace(/-/g, "");
-  await env.DB.prepare(
+  const saved = await env.DB.prepare(
     "INSERT INTO tracked_targets (id, user_id, target_type, tag, display_name, snapshot_json, created_at, last_checked_at, next_check_at) " +
-    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+    "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? " +
+    "WHERE EXISTS (SELECT 1 FROM tracked_targets WHERE user_id = ? AND target_type = ? AND tag = ?) " +
+    "OR (SELECT COUNT(*) FROM tracked_targets WHERE user_id = ?) < ? " +
     "ON CONFLICT(user_id, target_type, tag) DO UPDATE SET display_name = excluded.display_name, " +
     "snapshot_json = excluded.snapshot_json, last_checked_at = excluded.last_checked_at, next_check_at = excluded.next_check_at"
   ).bind(
     id, session.user_id, targetType, tag,
     String(snapshot.name || tag).slice(0, 100),
-    JSON.stringify(snapshot), now, now, now + TRACKING_INTERVAL_SECONDS
+    JSON.stringify(snapshot), now, now, now + TRACKING_INTERVAL_SECONDS,
+    session.user_id, targetType, tag, session.user_id, MAX_TRACKED_TARGETS_PER_USER
   ).run();
+  if (Number(saved?.meta?.changes || 0) === 0) {
+    throw new HttpError(409, "tracking_limit_reached", "Mỗi tài khoản được theo dõi tối đa 10 hồ sơ.");
+  }
   return { added: true, target: {
     id, targetType, tag, name: String(snapshot.name || tag).slice(0, 100),
     createdAt: now, lastCheckedAt: now, nextCheckAt: now + TRACKING_INTERVAL_SECONDS
