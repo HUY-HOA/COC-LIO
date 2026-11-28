@@ -57,6 +57,24 @@ test("tracked Clan snapshots detect member, points and war-record changes", () =
   assert.ok(changes.some((value) => value.includes("Số trận thắng")));
 });
 
+test("tracked Clan roster detects joins, departures and member progression", () => {
+  const changes = diffTrackedSnapshots("clan", {
+    memberRoster: [
+      { tag: "#AAAA111", name: "Alpha", role: "member", expLevel: 200, townHallLevel: 17, trophies: 5000 },
+      { tag: "#BBBB222", name: "Bravo", role: "admin", expLevel: 180, townHallLevel: 16, trophies: 4500 }
+    ]
+  }, {
+    memberRoster: [
+      { tag: "#AAAA111", name: "Alpha", role: "coLeader", expLevel: 201, townHallLevel: 18, trophies: 5100 },
+      { tag: "#CCCC333", name: "Charlie", role: "member", expLevel: 100, townHallLevel: 14, trophies: 3000 }
+    ]
+  });
+  assert.ok(changes.some((value) => value.includes("Thành viên mới: Charlie")));
+  assert.ok(changes.some((value) => value.includes("Thành viên rời hội: Bravo")));
+  assert.ok(changes.some((value) => value.includes("Alpha đổi vai trò")));
+  assert.ok(changes.some((value) => value.includes("Alpha nâng Nhà chính")));
+});
+
 test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
   const result = sanitizeDeviceInfo({
     deviceManufacturer: " Google ",
