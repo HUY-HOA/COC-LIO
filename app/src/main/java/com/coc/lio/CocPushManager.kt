@@ -148,7 +148,7 @@ internal object CocPushManager {
         }
         FirebaseApp.getApps(appContext)
             .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
-            ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = false }
+            ?.let { FirebaseMessaging.getInstance().isAutoInitEnabled = false }
         preferences.edit().remove("registered_" + accountId).apply()
     }
 
@@ -162,7 +162,7 @@ internal object CocPushManager {
         initialize(appContext)
         FirebaseApp.getApps(appContext)
             .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
-            ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
+            ?.let { FirebaseMessaging.getInstance().isAutoInitEnabled = true }
         scope.launch {
             syncMutex.withLock {
                 val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@withLock
