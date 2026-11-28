@@ -720,7 +720,7 @@ async function unregisterPushToken(request, env, session) {
 async function listTrackedClans(env, session) {
   requireMonitoringConsent(session);
   const result = await env.DB.prepare(
-    "SELECT w.clan_tag AS tag, w.clan_name AS name, w.created_at AS createdAt, " +
+    "SELECT char(35) || w.clan_tag AS tag, w.clan_name AS name, w.created_at AS createdAt, " +
     "s.last_checked_at AS lastCheckedAt, s.next_check_at AS nextCheckAt " +
     "FROM clan_watchlist w LEFT JOIN clan_monitor_state s ON s.clan_tag = w.clan_tag " +
     "WHERE w.user_id = ? ORDER BY w.created_at DESC LIMIT 10"
