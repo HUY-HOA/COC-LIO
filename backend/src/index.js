@@ -721,8 +721,10 @@ export function diffTrackedSnapshots(targetType, previous, current) {
         capitalLeague: "Giải Clan Capital"
       };
   for (const [key, label] of Object.entries(scalarLabels)) {
-    const oldValue = previous[key] === undefined ? null : previous[key];
-    const newValue = current[key] === undefined ? null : current[key];
+    // Missing API fields are unavailable data, not a change to null.
+    if (previous[key] === undefined || current[key] === undefined) continue;
+    const oldValue = previous[key];
+    const newValue = current[key];
     if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
       changes.push(label + ": " + trackingValue(oldValue) + " → " + trackingValue(newValue));
     }
@@ -882,7 +884,10 @@ async function fetchTrackedClanMemberRoster(env, tag, token, userId) {
     if (response.status === 429) throw new HttpError(429, "coc_member_upstream_rate_limited", "API danh sách thành viên đang giới hạn truy vấn.");
     throw new HttpError(response.status >= 500 ? 503 : 400, "coc_member_api_request_failed", "Không thể lấy danh sách thành viên công khai.");
   }
-  const items = Array.isArray(payload?.items) ? payload.items : [];
+  if (!Array.isArray(payload?.items)) {
+    throw new HttpError(502, "coc_member_api_invalid_response", "API không trả về danh sách thành viên đúng cấu trúc; bỏ qua lượt này để tránh thông báo sai.");
+  }
+  const items = payload.items;
   return items.map((item) => ({
     tag: String(item.tag || "").toUpperCase().slice(0, 20),
     name: String(item.name || "").slice(0, 100),
