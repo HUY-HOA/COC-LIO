@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -460,11 +461,19 @@ fun CocApiLookupScreen() {
     var showRaw by rememberSaveable { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var historyItems by remember { mutableStateOf(CocLookupHistoryStore.list(context)) }
-    var trackedItems by remember { mutableStateOf(CocTrackedClanStore.list(context)) }
+    var trackedItems by remember { mutableStateOf(emptyList<CocRemoteTrackedTarget>()) }
 
     fun reloadLocalLists() {
         historyItems = CocLookupHistoryStore.list(context)
-        trackedItems = CocTrackedClanStore.list(context)
+        scope.launch {
+            runCatching { CocCloudApi.listTrackedTargets(context) }
+                .onSuccess { trackedItems = it }
+                .onFailure { errorMessage = it.message ?: "Không tải được danh sách theo dõi từ máy chủ." }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        reloadLocalLists()
     }
 
     fun runLookup(command: CocLookupCommand, saveHistory: Boolean = true) {
@@ -494,32 +503,21 @@ fun CocApiLookupScreen() {
         runLookup(CocLookupCommand(resource, params, subject, tag, title))
     }
 
-    fun refreshTrackedClan(clan: CocTrackedClan) {
+    fun refreshTrackedTarget(target: CocRemoteTrackedTarget) {
         scope.launch {
             isLoading = true
             errorMessage = null
             feedbackMessage = null
             try {
-                val result = CocLookupApi.lookup(context, "clan", mapOf("tag" to clan.tag))
-                val data = result.optJSONObject("data")
-                    ?: throw IllegalStateException("API không trả về hồ sơ bang hội.")
-                val changes = CocTrackedClanStore.changedFields(clan.snapshot, data)
-                CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
-                if (changes.isNotEmpty()) {
-                    val name = data.optString("name").ifBlank { clan.name }
-                    CocLocalNotificationCenter.show(
-                        context,
-                        "clan-manual:${clan.tag}:${data.toString().hashCode()}",
-                        "Bang hội có thay đổi: $name",
-                        changes.take(5).joinToString("\n")
-                    )
-                    feedbackMessage = "Đã phát hiện ${changes.size} thay đổi ở $name."
+                val changes = CocCloudApi.checkTrackedTarget(context, target.id)
+                feedbackMessage = if (changes.isNotEmpty()) {
+                    "Đã phát hiện ${changes.size} thay đổi ở ${target.name}. Máy chủ đã lưu lịch sử và gửi thông báo."
                 } else {
-                    feedbackMessage = "Chưa phát hiện thay đổi ở ${clan.name}."
+                    "Chưa phát hiện thay đổi ở ${target.name}."
                 }
-                trackedItems = CocTrackedClanStore.list(context)
+                trackedItems = CocCloudApi.listTrackedTargets(context)
             } catch (error: Exception) {
-                errorMessage = error.message ?: "Không thể kiểm tra bang hội."
+                errorMessage = error.message ?: "Không thể kiểm tra hồ sơ."
             } finally {
                 isLoading = false
             }
@@ -532,35 +530,21 @@ fun CocApiLookupScreen() {
             isLoading = true
             errorMessage = null
             feedbackMessage = null
-            var changedClans = 0
-            var checkedClans = 0
+            var changedTargets = 0
+            var checkedTargets = 0
             var firstError: String? = null
             try {
-                CocTrackedClanStore.list(context).take(10).forEach { clan ->
+                trackedItems.toList().forEach { target ->
                     try {
-                        val result = CocLookupApi.lookup(context, "clan", mapOf("tag" to clan.tag))
-                        val data = result.optJSONObject("data")
-                            ?: throw IllegalStateException("API không trả về hồ sơ bang hội.")
-                        val changes = CocTrackedClanStore.changedFields(clan.snapshot, data)
-                        CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
-                        checkedClans++
-                        if (changes.isNotEmpty()) {
-                            changedClans++
-                            val name = data.optString("name").ifBlank { clan.name }
-                            CocLocalNotificationCenter.show(
-                                context,
-                                "clan-manual-all:${clan.tag}:${data.toString().hashCode()}",
-                                "Bang hội có thay đổi: $name",
-                                changes.take(5).joinToString("\n")
-                            )
-                        }
+                        if (CocCloudApi.checkTrackedTarget(context, target.id).isNotEmpty()) changedTargets++
+                        checkedTargets++
                     } catch (error: Exception) {
-                        if (firstError == null) firstError = error.message ?: "Không thể kiểm tra ${clan.name}."
+                        if (firstError == null) firstError = error.message ?: "Không thể kiểm tra ${target.name}."
                     }
                 }
-                feedbackMessage = "Đã kiểm tra $checkedClans/${trackedItems.size} bang hội; phát hiện thay đổi ở $changedClans hội."
+                trackedItems = CocCloudApi.listTrackedTargets(context)
+                feedbackMessage = "Đã kiểm tra ${checkedTargets}/${trackedItems.size} hồ sơ; phát hiện thay đổi ở ${changedTargets} hồ sơ. Máy chủ đã xử lý thông báo."
                 if (firstError != null) errorMessage = firstError
-                trackedItems = CocTrackedClanStore.list(context)
             } finally {
                 isLoading = false
             }
@@ -789,22 +773,31 @@ fun CocApiLookupScreen() {
                     refreshAllTracked()
                 }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
-            Text("Tối đa 10 hội trên thiết bị. COC-LIO tự kiểm tra nền khoảng 6 giờ/lần khi có mạng; Android có thể trì hoãn tác vụ.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (trackedItems.isEmpty()) Text("Chưa theo dõi hội nào. Mở hồ sơ bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
-            trackedItems.forEach { clan ->
+            Text("Tối đa 10 hồ sơ trên mỗi tài khoản. Cloudflare kiểm tra API khoảng mỗi phút và gửi FCM khi phát hiện thay đổi; điện thoại không cần chạy nền để kiểm tra dữ liệu.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (trackedItems.isEmpty()) Text("Chưa theo dõi hồ sơ nào. Mở hồ sơ người chơi hoặc bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
+            trackedItems.forEach { target ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(clan.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(clan.tag, fontFamily = FontFamily.Monospace, fontSize = 9.sp)
+                        Text(target.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text((if (target.targetType == "player") "NGƯỜI CHƠI" else "BANG HỘI") + " · " + target.tag, fontFamily = FontFamily.Monospace, fontSize = 9.sp)
                         Text(
-                            if (clan.lastCheckedAt > 0L) "Kiểm tra gần nhất: " + SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(clan.lastCheckedAt)) else "Chưa kiểm tra",
+                            if (target.lastCheckedAt > 0L) "Máy chủ kiểm tra gần nhất: " + SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(target.lastCheckedAt)) else "Đang chờ lượt kiểm tra máy chủ",
                             fontSize = 9.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            CocLookupAction("Hồ sơ", onClick = { query("clan", mapOf("tag" to clan.tag), "clan", clan.tag, "Bang hội ${clan.name}") }, modifier = Modifier.weight(1f))
-                            CocLookupAction("Kiểm tra", enabled = !isLoading, onClick = { refreshTrackedClan(clan) }, modifier = Modifier.weight(1f))
-                            CocLookupAction("Bỏ theo dõi", onClick = { CocTrackedClanStore.remove(context, clan.tag); reloadLocalLists() }, modifier = Modifier.weight(1f))
+                            CocLookupAction("Hồ sơ", onClick = {
+                                if (target.targetType == "player") query("player", mapOf("tag" to target.tag), "player", target.tag, "Người chơi ${target.name}")
+                                else query("clan", mapOf("tag" to target.tag), "clan", target.tag, "Bang hội ${target.name}")
+                            }, modifier = Modifier.weight(1f))
+                            CocLookupAction("Kiểm tra", enabled = !isLoading, onClick = { refreshTrackedTarget(target) }, modifier = Modifier.weight(1f))
+                            CocLookupAction("Bỏ theo dõi", onClick = {
+                                scope.launch {
+                                    runCatching { CocCloudApi.removeTrackedTarget(context, target.id) }
+                                        .onSuccess { reloadLocalLists(); feedbackMessage = "Đã bỏ theo dõi ${target.name}." }
+                                        .onFailure { errorMessage = it.message ?: "Không thể bỏ theo dõi." }
+                                }
+                            }, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -822,7 +815,7 @@ fun CocApiLookupScreen() {
                 }
                 Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(10.dp)) {
-                        Text("Hội theo dõi", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Hồ sơ theo dõi", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(trackedItems.size.toString(), fontSize = 20.sp, fontWeight = FontWeight.Black)
                     }
                 }
@@ -831,9 +824,12 @@ fun CocApiLookupScreen() {
             historyItems.take(5).forEach { item ->
                 CocLookupAction(item.title, onClick = { runLookup(item.command(), saveHistory = false) }, modifier = Modifier.fillMaxWidth())
             }
-            Text("Danh sách hội đang theo dõi", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            trackedItems.forEach { clan ->
-                CocLookupAction("${clan.name} · ${clan.tag}", onClick = { query("clan", mapOf("tag" to clan.tag), "clan", clan.tag, "Bang hội ${clan.name}") }, modifier = Modifier.fillMaxWidth())
+            Text("Danh sách hồ sơ đang theo dõi", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            trackedItems.forEach { target ->
+                CocLookupAction("${target.name} · ${target.tag}", onClick = {
+                    if (target.targetType == "player") query("player", mapOf("tag" to target.tag), "player", target.tag, "Người chơi ${target.name}")
+                    else query("clan", mapOf("tag" to target.tag), "clan", target.tag, "Bang hội ${target.name}")
+                }, modifier = Modifier.fillMaxWidth())
             }
         }
 
@@ -864,9 +860,14 @@ fun CocApiLookupScreen() {
                         if (alreadyTracked) "ĐÃ THEO DÕI" else "THEO DÕI HỘI",
                         enabled = !alreadyTracked && tag.isNotBlank() && trackedItems.size < 10,
                         onClick = {
-                            val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
-                            reloadLocalLists()
-                            feedbackMessage = if (saved) "Đã thêm $name vào danh sách theo dõi trên thiết bị." else "Đã đạt giới hạn 10 bang hội theo dõi."
+                            scope.launch {
+                                runCatching { CocCloudApi.addTrackedTarget(context, "clan", tag) }
+                                    .onSuccess {
+                                        trackedItems = CocCloudApi.listTrackedTargets(context)
+                                        feedbackMessage = "Đã thêm $name. Máy chủ bắt đầu kiểm tra định kỳ."
+                                    }
+                                    .onFailure { errorMessage = it.message ?: "Không thể thêm bang hội vào danh sách theo dõi." }
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -879,6 +880,25 @@ fun CocApiLookupScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     CocLookupAction("Battle Log", onClick = { query("player_battlelog", mapOf("tag" to command.tag), "player_detail", command.tag, "Battle Log ${command.tag}") }, modifier = Modifier.weight(1f))
                     CocLookupAction("Lịch sử League", onClick = { query("player_leaguehistory", mapOf("tag" to command.tag), "player_detail", command.tag, "Lịch sử League ${command.tag}") }, modifier = Modifier.weight(1f))
+                }
+                val playerAlreadyTracked = trackedItems.any { it.targetType == "player" && it.tag.equals(command.tag, ignoreCase = true) }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    CocLookupAction(
+                        if (playerAlreadyTracked) "ĐÃ THEO DÕI NGƯỜI CHƠI" else "THEO DÕI NGƯỜI CHƠI",
+                        enabled = !playerAlreadyTracked && command.tag.isNotBlank() && trackedItems.size < 10,
+                        onClick = {
+                            scope.launch {
+                                runCatching { CocCloudApi.addTrackedTarget(context, "player", command.tag) }
+                                    .onSuccess {
+                                        trackedItems = CocCloudApi.listTrackedTargets(context)
+                                        feedbackMessage = "Đã thêm ${it.name}. Máy chủ bắt đầu kiểm tra định kỳ."
+                                    }
+                                    .onFailure { errorMessage = it.message ?: "Không thể thêm người chơi vào danh sách theo dõi." }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    CocLookupAction("DANH SÁCH THEO DÕI", onClick = { reloadLocalLists(); activePanel = "tracking" }, modifier = Modifier.weight(1f))
                 }
             }
             if (command.subject == "clan") {
