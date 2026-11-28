@@ -693,6 +693,8 @@ private fun CocLioApp(
     var accountProfileReady by remember { mutableStateOf(false) }
     var googleSignInSubmitting by remember { mutableStateOf(false) }
     var accountProfileError by remember { mutableStateOf<String?>(null) }
+    var requiredConsentAccepted by rememberSaveable { mutableStateOf(false) }
+    var requiresConsentUpdate by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         try {
