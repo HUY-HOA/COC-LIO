@@ -366,6 +366,108 @@ test("production OAuth fails closed if a rate limit binding is missing", async (
 });
 
 
+test("server tracking requires the newly updated account-data consent", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "player-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  }, 3);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/tracking", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ kind: "player", tag: "2PPQ", name: "Player" })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "account_data_consent_required");
+  assert.equal(db.calls.some(call => call.sql.includes("INSERT INTO coc_tracking_targets")), false);
+});
+
+test("server tracking stores account-scoped player tags and a bounded snapshot", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "player-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  }, 4);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/tracking", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        kind: "player",
+        tag: "#2PPQ",
+        name: "Player",
+        snapshot: {
+          name: "Player",
+          townHallLevel: 18,
+          trophies: 5100,
+          heroes: [{ name: "Barbarian King", level: 95, maxLevel: 100 }],
+          achievements: [{ name: "Sweet Victory!", value: 1000, target: 1250 }]
+        }
+      })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.saved, true);
+  assert.equal(body.kind, "player");
+  assert.equal(body.tag, "2PPQ");
+  assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO coc_tracking_targets")));
+  const snapshotInsert = db.calls.find(call => call.sql.includes("INSERT OR IGNORE INTO coc_tracking_snapshots"));
+  assert.ok(snapshotInsert);
+  assert.equal(snapshotInsert.params[0], "player");
+  assert.equal(snapshotInsert.params[1], "2PPQ");
+  const snapshot = JSON.parse(snapshotInsert.params[2]);
+  assert.equal(snapshot.townHallLevel, 18);
+  assert.equal(snapshot.heroes[0].level, 95);
+  assert.equal(snapshot.achievements[0].value, 1000);
+});
+
+test("FCM device registration is bound to the current account", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "player-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  }, 4);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/push/register", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ token: "f".repeat(200) })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).registered, true);
+  const insert = db.calls.find(call => call.sql.includes("INSERT INTO fcm_devices"));
+  assert.ok(insert);
+  assert.equal(insert.params[1], "user-1");
+});
+
 test("COC lookup requires the current account-data consent", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
