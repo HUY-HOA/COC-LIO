@@ -45,7 +45,7 @@ COC-LIO có tab **Tra cứu** riêng trong Android, sử dụng API công khai �
 - Cung cấp hồ sơ Player/Clan, quân đội, anh hùng, trang bị, thú cưng, thần chú, thành tựu, Battle Log, lịch sử League, thành viên, War, War Log, CWL và Raid Weekend; dữ liệu lồng nhau được trình bày thành các thẻ/nhóm dễ đọc.
 - Có tìm bang hội theo tên với bộ lọc địa điểm, số thành viên, cấp hội, điểm hội, tần suất War và nhãn; có bảng xếp hạng Nhà chính, Builder Base và Clan Capital, danh sách League/mùa, Gold Pass, location và labels.
 - Có phân trang API, lịch sử tối đa 25 mục lưu cục bộ và danh sách theo dõi tối đa 10 Clan/tài khoản lưu trên D1. Máy chủ dùng snapshot chung theo Clan Tag để so sánh; sự kiện thay đổi giữ 30 ngày.
-- Theo dõi Clan do máy chủ thực hiện, không cần app chạy nền liên tục. Worker Cron chạy mỗi phút, mỗi lượt tối đa 15 Clan duy nhất; FCM gửi push khi phát hiện thay đổi. API game, FCM và Android/OEM vẫn có thể gây trễ, không bảo đảm từng giây.
+- Theo dõi Clan do máy chủ thực hiện, không cần app chạy nền liên tục. Worker Cron chạy mỗi phút, mỗi lượt tối đa 5 Clan duy nhất; FCM gửi push khi phát hiện thay đổi. API game, FCM và Android/OEM vẫn có thể gây trễ, không bảo đảm từng giây.
 - JSON làng, dữ liệu phân tích và lịch sử JSON không được gửi tới API tra cứu.
 - Worker COC-LIO giữ khóa API riêng bằng secret máy chủ; khóa không nằm trong APK.
 - BOT-COC-LIO là dự án Discord độc lập, không phải dịch vụ trung gian của ứng dụng. Hai dự án không gọi Worker, backend hoặc secret của nhau; chỉ có thể cùng dùng nguồn dữ liệu Clash of Clans.
