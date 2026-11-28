@@ -122,16 +122,16 @@ internal object CocPushManager {
 
         scope.launch {
             syncMutex.withLock {
-                val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@launch
+                val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@withLock
                 if (serverTrackedCount == 0 || !isConfigured() || !notificationsAllowed(appContext)) {
                     unregisterSavedToken(appContext, accountId)
-                    return@launch
+                    return@withLock
                 }
                 initialize(appContext)
                 FirebaseApp.getApps(appContext)
                     .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
                     ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
-                val token = obtainToken(appContext) ?: return@launch
+                val token = obtainToken(appContext) ?: return@withLock
                 runCatching { registerTokenForCurrentAccount(appContext, token) }
             }
         }
