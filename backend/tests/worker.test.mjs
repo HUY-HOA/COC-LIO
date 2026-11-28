@@ -25,6 +25,18 @@ test("tracked player snapshots detect Town Hall, trophy and troop level changes"
   assert.ok(changes.some((value) => value.includes("Quân, thú và máy công thành Barbarian")));
 });
 
+test("missing upstream player collections do not create false removal alerts", () => {
+  const changes = diffTrackedSnapshots("player", {
+    name: "Player",
+    heroes: [{ name: "Barbarian King", level: 90, maxLevel: 100 }],
+    troops: [{ name: "Barbarian", level: 12, maxLevel: 13 }],
+    heroEquipment: [{ name: "Giant Gauntlet", level: 18, maxLevel: 27 }]
+  }, {
+    name: "Player"
+  });
+  assert.deepEqual(changes, []);
+});
+
 test("tracked Clan snapshots detect member, points and war-record changes", () => {
   const changes = diffTrackedSnapshots("clan", {
     clanLevel: 15,
