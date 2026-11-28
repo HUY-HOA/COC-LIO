@@ -812,7 +812,9 @@ async function readTrackedTarget(env, userId, id) {
 }
 
 async function createTrackingNotification(env, target, changes, snapshot) {
-  const id = crypto.randomUUID().replace(/-/g, "");
+  // Stable event ID makes retries idempotent if a Cron invocation stops between
+  // writing the inbox item, sending FCM and advancing the stored snapshot.
+  const id = await sha256(target.id + ":" + JSON.stringify(snapshot));
   const displayName = String(snapshot.name || target.display_name || target.tag).slice(0, 90);
   const targetLabel = target.target_type === "player" ? "Làng có thay đổi" : "Bang hội có thay đổi";
   const title = targetLabel + ": " + displayName;
@@ -826,7 +828,7 @@ async function createTrackingNotification(env, target, changes, snapshot) {
     changes: changes.slice(0, 8)
   };
   await env.DB.prepare(
-    "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
+    "INSERT OR IGNORE INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
     "SELECT ?, id, 'system', ?, ?, ?, ? FROM users WHERE id = ? AND status = 'ACTIVE'"
   ).bind(id, title, body, JSON.stringify(payload), Math.floor(Date.now() / 1000), target.user_id).run();
   let push = { sent: 0, configured: false };
