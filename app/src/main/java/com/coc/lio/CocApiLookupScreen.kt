@@ -772,7 +772,7 @@ fun CocApiLookupScreen() {
                     refreshAllTracked()
                 }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
-            Text("Tối đa 10 hồ sơ trên mỗi tài khoản. Cloudflare kiểm tra API khoảng mỗi phút và gửi FCM khi phát hiện thay đổi; điện thoại không cần chạy nền để kiểm tra dữ liệu.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tối đa 10 hồ sơ trên mỗi tài khoản. Cloudflare chạy lượt kiểm tra mỗi phút, xử lý tối đa 5 hồ sơ mỗi lượt và gửi FCM khi phát hiện thay đổi; điện thoại không cần chạy nền để kiểm tra dữ liệu.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (trackedItems.isEmpty()) Text("Chưa theo dõi hồ sơ nào. Mở hồ sơ người chơi hoặc bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
             trackedItems.forEach { target ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
