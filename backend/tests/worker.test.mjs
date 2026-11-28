@@ -447,7 +447,7 @@ test("COC lookup validates tags and fails closed when the separate API key is mi
     new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%232PPQ", {
       headers: { Authorization: "Bearer " + token }
     }),
-    { DB: authenticatedDb(user, 3), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) } }
+    { DB: authenticatedDb(user, 4), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) } }
   );
   assert.equal(missingKey.status, 503);
   assert.equal((await missingKey.json()).error, "coc_api_not_configured");
@@ -469,7 +469,7 @@ test("COC lookup has an isolated per-account rate limit", async () => {
       headers: { Authorization: "Bearer " + token }
     }),
     {
-      DB: authenticatedDb(user, 3),
+      DB: authenticatedDb(user, 4),
       COC_LOOKUP_LIMITER: { limit: async input => { limiterKey = input.key; return { success: false }; } },
       COC_API_TOKEN: "test-token"
     }
@@ -510,7 +510,7 @@ test("COC lookup proxies only a validated public-data GET and keeps the API key 
         headers: { Authorization: "Bearer " + token }
       }),
       {
-        DB: authenticatedDb(user, 3),
+        DB: authenticatedDb(user, 4),
         COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) },
         COC_API_TOKEN: "coc-lio-only-secret"
       }
