@@ -102,7 +102,7 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 
 ## Theo dõi Clash of Clans phía máy chủ
 
-- `wrangler.jsonc` bật Cron Trigger `* * * * *`; mỗi lần chạy xử lý tối đa 20 tag đến hạn. Với số mục nhiều hơn năng lực mỗi lượt, hàng đợi được xử lý theo `next_check_at` và có thể trễ hơn một phút.
+- `wrangler.jsonc` bật Cron Trigger `* * * * *`; mỗi lần chạy xử lý tối đa 5 tag đến hạn để giữ biên an toàn cho CPU/subrequest của Workers Free. Với 10 mục trong một tài khoản, mỗi mục thường được kiểm tra trong khoảng hai phút nếu hệ thống chỉ có tài khoản đó; nhiều mục từ nhiều tài khoản sẽ làm tăng thời gian chờ. Đây là giới hạn của phương án giữ Workers Free, không phải cam kết SLA.
 - D1 lưu `coc_tracking_targets` theo tài khoản, `coc_tracking_snapshots` theo loại/tag và lease 90 giây để tránh hai lịch chạy xử lý cùng một tag đồng thời.
 - Worker chỉ lưu whitelist dữ liệu hồ sơ công khai cần so sánh; không lưu tệp JSON làng. Mỗi tag được chia sẻ một snapshot khi có nhiều tài khoản theo dõi cùng mục.
 - Khi upstream trả 429, Worker tôn trọng `x-ratelimit-retry-after` và lùi thời gian kiểm tra; 404/timeout/lỗi upstream cũng được retry theo lịch lùi. Chỉ các trường API trả về mới có thể được theo dõi.
