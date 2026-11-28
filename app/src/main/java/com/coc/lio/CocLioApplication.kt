@@ -7,6 +7,8 @@ import android.os.Bundle
 class CocLioApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        CocClanTrackingScheduler.cancel(this)
+        CocFcmRegistration.initialize(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit

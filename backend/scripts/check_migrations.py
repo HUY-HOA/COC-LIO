@@ -37,7 +37,7 @@ tables = {
     row[0]
     for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
 }
-required = {"users", "auth_challenges", "sessions", "audit_logs"}
+required = {"users", "auth_challenges", "sessions", "audit_logs", "notifications", "tracked_targets", "push_devices"}
 missing = required - tables
 if missing:
     raise SystemExit("Missing D1 tables: " + ", ".join(sorted(missing)))
@@ -63,6 +63,23 @@ if connection.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0] != 1:
 if connection.execute("PRAGMA foreign_key_check").fetchall():
     raise SystemExit("D1 migration left broken foreign-key references.")
 
+tracked_columns = {
+    row[1]
+    for row in connection.execute("PRAGMA table_info(tracked_targets)").fetchall()
+}
+for column in ("user_id", "target_type", "tag", "snapshot_json", "last_checked_at", "next_check_at", "lock_until"):
+    if column not in tracked_columns:
+        raise SystemExit("Missing tracked_targets column: " + column)
+
+push_columns = {
+    row[1]
+    for row in connection.execute("PRAGMA table_info(push_devices)").fetchall()
+}
+for column in ("token", "user_id", "platform", "last_seen_at"):
+    if column not in push_columns:
+        raise SystemExit("Missing push_devices column: " + column)
+
+
 try:
     connection.execute(
         "INSERT INTO users (id, google_sub, email, role, status, created_at, updated_at) "
@@ -73,4 +90,4 @@ except sqlite3.IntegrityError:
 else:
     raise SystemExit("The database must enforce a single OWNER account.")
 
-print("D1 migrations validated: legacy identity removed; profiles, sessions and audit history preserved; single OWNER enforced.")
+print("D1 migrations validated: profiles, sessions, notifications, tracking targets and push devices are present; foreign keys and single OWNER are enforced.")

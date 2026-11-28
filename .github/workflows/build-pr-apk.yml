@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
     branches: [main]
+    paths:
+      - "app/src/main/java/com/coc/lio/AppUpdateManager.kt"
+      - "app/src/main/java/com/coc/lio/UpdateInstallStatusReceiver.kt"
+      - ".github/workflows/build-pr-apk.yml"
 
 permissions:
   contents: read

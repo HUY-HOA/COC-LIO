@@ -19,6 +19,14 @@ android {
         val cocApiBaseUrl = System.getenv("COC_API_BASE_URL")
             ?: "https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev"
         buildConfigField("String", "COC_API_BASE_URL", "\"" + cocApiBaseUrl.replace("\"", "") + "\"")
+        val firebaseApiKey = System.getenv("COC_LIO_FIREBASE_API_KEY").orEmpty()
+        val firebaseAppId = System.getenv("COC_LIO_FIREBASE_APP_ID").orEmpty()
+        val firebaseProjectId = System.getenv("COC_LIO_FIREBASE_PROJECT_ID").orEmpty()
+        val firebaseSenderId = System.getenv("COC_LIO_FIREBASE_SENDER_ID").orEmpty()
+        buildConfigField("String", "FIREBASE_API_KEY", "\"" + firebaseApiKey.replace("\\", "").replace("\"", "") + "\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"" + firebaseAppId.replace("\\", "").replace("\"", "") + "\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"" + firebaseProjectId.replace("\\", "").replace("\"", "") + "\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"" + firebaseSenderId.replace("\\", "").replace("\"", "") + "\"")
     }
 
     signingConfigs {
@@ -73,6 +81,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-messaging")
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")

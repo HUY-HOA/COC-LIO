@@ -1,10 +1,103 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker, { normalizeEmail, sanitizeDeviceInfo } from "../src/index.js";
+import worker, { diffTrackedSnapshots, normalizeEmail, sanitizeDeviceInfo } from "../src/index.js";
 
 test("normalizeEmail trims and lowercases addresses", () => {
   assert.equal(normalizeEmail("  Owner@Example.COM "), "owner@example.com");
+});
+
+test("tracked player snapshots detect Town Hall, trophy and troop level changes", () => {
+  const changes = diffTrackedSnapshots("player", {
+    townHallLevel: 17,
+    trophies: 5200,
+    heroes: [{ name: "Barbarian King", level: 90, maxLevel: 100, isActive: true }],
+    troops: [{ name: "Barbarian", level: 12, maxLevel: 13, isActive: true }]
+  }, {
+    townHallLevel: 18,
+    trophies: 5300,
+    heroes: [{ name: "Barbarian King", level: 91, maxLevel: 100, isActive: true }],
+    troops: [{ name: "Barbarian", level: 13, maxLevel: 14, isActive: true }]
+  });
+  assert.ok(changes.some((value) => value.includes("Nhà chính")));
+  assert.ok(changes.some((value) => value.includes("Cúp")));
+  assert.ok(changes.some((value) => value.includes("Anh hùng Barbarian King")));
+  assert.ok(changes.some((value) => value.includes("Quân, thú và máy công thành Barbarian")));
+});
+
+test("missing public API fields do not create false player upgrade or removal alerts", () => {
+  const changes = diffTrackedSnapshots("player", {
+    townHallLevel: 18,
+    trophies: 5500,
+    heroes: [{ name: "Barbarian King", level: 95, maxLevel: 100 }],
+    troops: [{ name: "Barbarian", level: 14, maxLevel: 14 }]
+  }, {
+    name: "Player"
+  });
+  assert.deepEqual(changes, []);
+});
+
+test("missing Clan roster does not create false member-departure alerts", () => {
+  const changes = diffTrackedSnapshots("clan", {
+    memberRoster: [
+      { tag: "#AAAA111", name: "Alpha", role: "member", townHallLevel: 17 }
+    ]
+  }, {
+    name: "Clan",
+    members: 1
+  });
+  assert.deepEqual(changes, []);
+});
+
+test("missing upstream player collections do not create false removal alerts", () => {
+  const changes = diffTrackedSnapshots("player", {
+    name: "Player",
+    heroes: [{ name: "Barbarian King", level: 90, maxLevel: 100 }],
+    troops: [{ name: "Barbarian", level: 12, maxLevel: 13 }],
+    heroEquipment: [{ name: "Giant Gauntlet", level: 18, maxLevel: 27 }]
+  }, {
+    name: "Player"
+  });
+  assert.deepEqual(changes, []);
+});
+
+test("tracked Clan snapshots detect member, points and war-record changes", () => {
+  const changes = diffTrackedSnapshots("clan", {
+    clanLevel: 15,
+    clanPoints: 30000,
+    members: 48,
+    warWins: 100,
+    description: "Old"
+  }, {
+    clanLevel: 16,
+    clanPoints: 32000,
+    members: 50,
+    warWins: 101,
+    description: "New"
+  });
+  assert.ok(changes.some((value) => value.includes("Cấp hội")));
+  assert.ok(changes.some((value) => value.includes("Điểm hội")));
+  assert.ok(changes.some((value) => value.includes("Số thành viên")));
+  assert.ok(changes.some((value) => value.includes("Số trận thắng")));
+});
+
+test("tracked Clan roster detects joins, departures and member progression", () => {
+  const changes = diffTrackedSnapshots("clan", {
+    memberRoster: [
+      { tag: "#AAAA111", name: "Alpha", role: "member", expLevel: 200, townHallLevel: 17, trophies: 5000, builderBaseTrophies: 3500 },
+      { tag: "#BBBB222", name: "Bravo", role: "admin", expLevel: 180, townHallLevel: 16, trophies: 4500, builderBaseTrophies: 3000 }
+    ]
+  }, {
+    memberRoster: [
+      { tag: "#AAAA111", name: "Alpha", role: "coLeader", expLevel: 201, townHallLevel: 18, trophies: 5100, builderBaseTrophies: 3600 },
+      { tag: "#CCCC333", name: "Charlie", role: "member", expLevel: 100, townHallLevel: 14, trophies: 3000, builderBaseTrophies: 2000 }
+    ]
+  });
+  assert.ok(changes.some((value) => value.includes("Thành viên mới: Charlie")));
+  assert.ok(changes.some((value) => value.includes("Thành viên rời hội: Bravo")));
+  assert.ok(changes.some((value) => value.includes("Alpha đổi vai trò")));
+  assert.ok(changes.some((value) => value.includes("Alpha nâng Nhà chính")));
+  assert.ok(changes.some((value) => value.includes("Alpha thay đổi cúp Builder Base")));
 });
 
 test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
@@ -113,6 +206,7 @@ function authenticatedDb(user, consentVersion = 0) {
             async first() {
               calls.push({ operation: "first", sql, params });
               if (sql.includes("SELECT s.id AS session_id")) return session;
+              if (sql.includes("SELECT id FROM users WHERE id = ?")) return { id: params[0] };
               if (sql.includes("SELECT id, email, display_name")) return user;
               return null;
             },
@@ -193,6 +287,38 @@ test("notification inbox is scoped to the authenticated COC-LIO account", async 
   );
   assert.ok(query);
   assert.equal(query.params[0], "user-1");
+});
+
+test("disabling a COC-LIO account revokes sessions and removes FCM device registrations", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "owner-1",
+    email: "owner@example.com",
+    display_name: "Owner",
+    preferred_name: "Owner",
+    role: "OWNER",
+    email_verified: 1,
+    required_consent_version: 4
+  }, 4);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/accounts/customer-1/status", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ accountDisabled: true })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).accountDisabled, true);
+  assert.ok(db.calls.some((call) =>
+    call.sql.includes("UPDATE sessions SET revoked_at") && call.params.includes("customer-1")
+  ));
+  assert.ok(db.calls.some((call) =>
+    call.sql.includes("DELETE FROM push_devices WHERE user_id = ?") && call.params[0] === "customer-1"
+  ));
 });
 
 test("only OWNER can publish COC-LIO notifications", async () => {
@@ -386,6 +512,62 @@ test("COC lookup requires the current account-data consent", async () => {
   assert.equal((await response.json()).error, "account_data_consent_required");
 });
 
+test("legacy APK consent v3 remains valid for basic access without enabling remote tracking", async () => {
+  const { token } = await bearerToken();
+  const user = {
+    id: "legacy-player",
+    email: "legacy@example.com",
+    display_name: "Legacy Player",
+    preferred_name: "Legacy Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  };
+  const db = authenticatedDb(user, 0);
+  const accepted = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/account/consent", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ version: 3 })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(accepted.status, 200);
+  assert.equal((await accepted.json()).version, 3);
+
+  const tracking = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/tracking/targets", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ targetType: "player", tag: "#2PPQ" })
+    }),
+    { DB: authenticatedDb(user, 3), ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(tracking.status, 403);
+  assert.equal((await tracking.json()).error, "account_data_consent_required");
+});
+
+test("consent v3 cannot downgrade an account that has accepted v4", async () => {
+  const { token } = await bearerToken();
+  const user = {
+    id: "current-player",
+    email: "current@example.com",
+    display_name: "Current Player",
+    preferred_name: "Current Player",
+    role: "CUSTOMER",
+    email_verified: 1
+  };
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/account/consent", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ version: 3 })
+    }),
+    { DB: authenticatedDb(user, 4), ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_consent_version");
+});
+
 test("COC lookup validates tags and fails closed when the separate API key is missing", async () => {
   const { token } = await bearerToken();
   const user = {
@@ -400,7 +582,7 @@ test("COC lookup validates tags and fails closed when the separate API key is mi
     new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23INVALID1", {
       headers: { Authorization: "Bearer " + token }
     }),
-    { DB: authenticatedDb(user, 3), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }, COC_API_TOKEN: "test-token" }
+    { DB: authenticatedDb(user, 4), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }, COC_API_TOKEN: "test-token" }
   );
   assert.equal(invalidTag.status, 400);
   assert.equal((await invalidTag.json()).error, "invalid_coc_tag");
@@ -409,7 +591,7 @@ test("COC lookup validates tags and fails closed when the separate API key is mi
     new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%232PPQ", {
       headers: { Authorization: "Bearer " + token }
     }),
-    { DB: authenticatedDb(user, 3), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) } }
+    { DB: authenticatedDb(user, 4), COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) } }
   );
   assert.equal(missingKey.status, 503);
   assert.equal((await missingKey.json()).error, "coc_api_not_configured");
@@ -431,7 +613,7 @@ test("COC lookup has an isolated per-account rate limit", async () => {
       headers: { Authorization: "Bearer " + token }
     }),
     {
-      DB: authenticatedDb(user, 3),
+      DB: authenticatedDb(user, 4),
       COC_LOOKUP_LIMITER: { limit: async input => { limiterKey = input.key; return { success: false }; } },
       COC_API_TOKEN: "test-token"
     }
@@ -472,7 +654,7 @@ test("COC lookup proxies only a validated public-data GET and keeps the API key 
         headers: { Authorization: "Bearer " + token }
       }),
       {
-        DB: authenticatedDb(user, 3),
+        DB: authenticatedDb(user, 4),
         COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) },
         COC_API_TOKEN: "coc-lio-only-secret"
       }

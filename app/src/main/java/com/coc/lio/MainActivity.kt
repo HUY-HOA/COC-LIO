@@ -693,11 +693,13 @@ private fun CocLioApp(
     var accountProfileReady by remember { mutableStateOf(false) }
     var googleSignInSubmitting by remember { mutableStateOf(false) }
     var accountProfileError by remember { mutableStateOf<String?>(null) }
+    var requiredConsentAccepted by rememberSaveable { mutableStateOf(false) }
+    var requiresConsentUpdate by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         try {
             val restored = CocCloudApi.restoreSession(context)
-            if (restored != null) {
+            if (restored != null && restored.requiredConsentVersion == AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
                 val savedProfile = AccountProfileStore.active(context)
                 googleAccountEmail = restored.email
                 activeProfile = if (
@@ -706,11 +708,20 @@ private fun CocLioApp(
                 ) savedProfile else restored.email
                 accountProfileReadyForEmail = restored.email
                 accountProfileReady = true
+                requiresConsentUpdate = false
+            } else if (restored != null) {
+                // Keep the server session, but block app access until the current data notice is accepted.
+                googleAccountEmail = null
+                activeProfile = "local"
+                accountProfileReadyForEmail = null
+                accountProfileReady = false
+                requiresConsentUpdate = true
             } else {
                 activeProfile = "local"
                 googleAccountEmail = null
                 accountProfileReadyForEmail = null
                 accountProfileReady = false
+                requiresConsentUpdate = false
             }
         } catch (error: Exception) {
             activeProfile = "local"
@@ -877,6 +888,7 @@ private fun CocLioApp(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
+            CocFcmRegistration.registerStoredToken(context)
             AppPreferences.setNotificationsEnabled(context, activeProfile, true)
             notificationsEnabled = true
             UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, true)
@@ -891,6 +903,7 @@ private fun CocLioApp(
     val firstLaunchNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        if (granted) CocFcmRegistration.registerStoredToken(context)
         AppPreferences.setNotificationsEnabled(context, activeProfile, granted)
         notificationsEnabled = granted
         UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, granted)
@@ -1165,6 +1178,21 @@ private fun CocLioApp(
         }
         AccountProfileStore.saveGoogleData(context, googleAccount)
         CocAccountAdministration.savePreferredName(context, profileName)
+        val currentCloudUser = CocCloudApi.restoreSession(context)
+            ?: throw IllegalStateException("Không thể xác nhận phiên tài khoản COC-LIO.")
+        if (currentCloudUser.requiredConsentVersion != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+            if (!requiredConsentAccepted) {
+                throw IllegalStateException("Bạn cần xác nhận Điều khoản và Chính sách quyền riêng tư trước khi tiếp tục.")
+            }
+            CocCloudApi.saveConsent(context, AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION)
+        }
+        val consentedCloudUser = CocCloudApi.restoreSession(context)
+            ?: throw IllegalStateException("Không thể xác nhận phiên tài khoản sau khi lưu đồng ý.")
+        check(consentedCloudUser.requiredConsentVersion == AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+            "Chưa xác nhận được phiên bản Điều khoản và Chính sách quyền riêng tư hiện hành."
+        }
+        requiredConsentAccepted = false
+        requiresConsentUpdate = false
         AccountActivityTracker.start(context)
         AccountProfileStore.setActive(context, googleAccount.email)
         googleAccountEmail = googleAccount.email
@@ -1216,6 +1244,41 @@ private fun CocLioApp(
                 } else {
                     googleAuthError = appErrorMessage(error.message, "Không thể hoàn tất đăng nhập. Hãy kiểm tra quyền truy cập tài khoản và kết nối mạng.")
                 }
+            }
+        }
+    }
+
+    fun acceptExistingSessionConsent() {
+        if (googleSignInSubmitting || interactiveGoogleSignIn) return
+        scope.launch {
+            googleSignInSubmitting = true
+            accountProfileError = null
+            try {
+                val previousUser = CocCloudApi.restoreSession(context)
+                    ?: throw IllegalStateException("Phiên đăng nhập không còn hợp lệ. Hãy đăng nhập Google lại.")
+                if (previousUser.requiredConsentVersion != AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+                    CocCloudApi.saveConsent(context, AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION)
+                }
+                val consentedUser = CocCloudApi.restoreSession(context)
+                    ?: throw IllegalStateException("Không thể xác nhận phiên tài khoản sau khi lưu đồng ý.")
+                check(consentedUser.requiredConsentVersion == AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION) {
+                    "Chưa xác nhận được phiên bản Điều khoản và Chính sách quyền riêng tư hiện hành."
+                }
+                AccountProfileStore.setActive(context, consentedUser.email)
+                googleAccountEmail = consentedUser.email
+                activeProfile = consentedUser.email
+                accountProfileReadyForEmail = consentedUser.email
+                accountProfileReady = true
+                requiresConsentUpdate = false
+                requiredConsentAccepted = false
+                AccountActivityTracker.start(context)
+                selectedTab = 2
+                jsonSection = 0
+                snackbar.showAppSnackbar(context, "Đã lưu xác nhận chính sách dữ liệu mới.")
+            } catch (error: Exception) {
+                accountProfileError = appErrorMessage(error.message, "Không thể lưu xác nhận quyền riêng tư.")
+            } finally {
+                googleSignInSubmitting = false
             }
         }
     }
@@ -1348,7 +1411,12 @@ private fun CocLioApp(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
                     isBusy = googleSignInSubmitting || interactiveGoogleSignIn,
                     readError = accountProfileError,
-                    onGoogleSignIn = { signInWithGoogle() }
+                    consentAccepted = requiredConsentAccepted,
+                    onConsentAcceptedChange = { requiredConsentAccepted = it },
+                    requiresConsentUpdate = requiresConsentUpdate,
+                    onGoogleSignIn = {
+                        if (requiresConsentUpdate) acceptExistingSessionConsent() else signInWithGoogle()
+                    }
                 )
             }
         } else {
@@ -1654,8 +1722,16 @@ private fun GoogleLoginStartScreen(
     modifier: Modifier = Modifier,
     isBusy: Boolean,
     readError: String?,
+    consentAccepted: Boolean,
+    onConsentAcceptedChange: (Boolean) -> Unit,
+    requiresConsentUpdate: Boolean,
     onGoogleSignIn: () -> Unit
 ) {
+    val context = LocalContext.current
+    var legacyTrackedClans by remember { mutableStateOf(emptyList<CocTrackedClan>()) }
+    LaunchedEffect(requiresConsentUpdate) {
+        legacyTrackedClans = if (requiresConsentUpdate) CocTrackedClanStore.list(context) else emptyList()
+    }
     Box(
         modifier = modifier.padding(10.dp),
         contentAlignment = Alignment.Center
@@ -1686,12 +1762,139 @@ private fun GoogleLoginStartScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
-                GoogleSignInButton(
-                    onClick = onGoogleSignIn,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isBusy,
-                    loading = isBusy
+                if (requiresConsentUpdate) {
+                    MaterialText(
+                        "Chính sách dữ liệu đã được cập nhật. Hãy xem chi tiết và xác nhận để tiếp tục sử dụng dịch vụ trực tuyến.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                MaterialText(
+                    "JSON làng và lịch sử JSON vẫn lưu trên điện thoại. Chỉ khi bạn chủ động theo dõi Player/Clan, máy chủ mới lưu Tag và snapshot dữ liệu công khai; mã thông báo thiết bị được dùng để gửi cảnh báo thay đổi.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
+                if (requiresConsentUpdate && legacyTrackedClans.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            MaterialText(
+                                "Danh sách Clan đang theo dõi từ phiên bản cũ",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            MaterialText(
+                                "Các tag dưới đây vẫn chỉ lưu trên điện thoại. Xóa mục nào bạn không muốn chuyển lên máy chủ khi chấp nhận chính sách mới.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                                lineHeight = 13.sp
+                            )
+                            legacyTrackedClans.forEach { trackedClan ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        MaterialText(
+                                            trackedClan.name,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 10.sp
+                                        )
+                                        MaterialText(
+                                            trackedClan.tag,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 9.sp
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            CocTrackedClanStore.remove(context, trackedClan.tag)
+                                            legacyTrackedClans = CocTrackedClanStore.list(context)
+                                        },
+                                        enabled = !isBusy
+                                    ) {
+                                        MaterialText("XÓA", fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = consentAccepted,
+                        onCheckedChange = onConsentAcceptedChange,
+                        enabled = !isBusy
+                    )
+                    Column(Modifier.weight(1f)) {
+                        MaterialText(
+                            "Tôi đã đọc và đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms")
+                                )
+                            )
+                        },
+                        enabled = !isBusy
+                    ) { MaterialText("Điều khoản", fontSize = 10.sp) }
+                    MaterialText("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy")
+                                )
+                            )
+                        },
+                        enabled = !isBusy
+                    ) { MaterialText("Chi tiết dữ liệu", fontSize = 10.sp) }
+                }
+                if (requiresConsentUpdate) {
+                    Button(
+                        onClick = onGoogleSignIn,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isBusy && consentAccepted
+                    ) {
+                        MaterialText(
+                            if (isBusy) "ĐANG LƯU XÁC NHẬN…" else "ĐỒNG Ý VÀ TIẾP TỤC",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    GoogleSignInButton(
+                        onClick = onGoogleSignIn,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isBusy && consentAccepted,
+                        loading = isBusy
+                    )
+                }
             }
         }
     }

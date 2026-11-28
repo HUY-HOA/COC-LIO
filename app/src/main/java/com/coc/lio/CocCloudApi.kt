@@ -34,6 +34,16 @@ internal data class CocGoogleChallenge(
     val nonce: String
 )
 
+internal data class CocRemoteTrackedTarget(
+    val id: String,
+    val targetType: String,
+    val tag: String,
+    val name: String,
+    val createdAt: Long,
+    val lastCheckedAt: Long,
+    val nextCheckAt: Long
+)
+
 internal object CocCloudSessionStore {
     private const val PREFS = "coc_lio_cloud_session"
     private const val KEY_ALIAS = "coc_lio_api_session_key"
@@ -82,7 +92,7 @@ internal object CocCloudSessionStore {
         )
         roleCache = user.role
         CocNotificationSyncScheduler.schedule(context)
-        if (CocTrackedClanStore.list(context).isNotEmpty()) CocClanTrackingScheduler.schedule(context)
+        CocFcmRegistration.registerStoredToken(context)
     }
 
     private fun writeEncryptedProfile(context: Context, profile: JSONObject) {
@@ -161,6 +171,9 @@ internal object CocCloudSessionStore {
 
     fun cachedUserId(context: Context): String? =
         cachedProfile(context)?.optString("user_id")?.takeIf { it.isNotBlank() }
+
+    fun cachedConsentVersion(context: Context): Long =
+        cachedProfile(context)?.optLong("consent_version", 0L) ?: 0L
 
     fun cachedRole(context: Context): String? =
         cachedProfile(context)?.optString("role")?.takeIf { it.isNotBlank() }?.also { roleCache = it }
@@ -324,6 +337,7 @@ internal object CocCloudApi {
         )
         val restored = restoreSession(context)
         if (restored == null) throw IllegalStateException("Không thể xác nhận phiên đăng nhập sau khi lưu đồng ý.")
+        CocFcmRegistration.registerStoredToken(context)
     }
 
     suspend fun savePreferredName(context: Context, name: String) {
@@ -409,12 +423,133 @@ internal object CocCloudApi {
     }
 
     suspend fun signOut(context: Context) {
+        runCatching { CocFcmRegistration.unregisterCurrentDevice(context) }
         if (!CocCloudSessionStore.accessToken(context).isNullOrBlank()) {
             runCatching {
                 request(context, "/api/auth/logout", "POST", JSONObject(), authenticated = true)
             }
         }
         CocCloudSessionStore.clear(context)
+    }
+
+
+    suspend fun registerPushDevice(context: Context, token: String) {
+        if (token.isBlank()) return
+        request(
+            context,
+            "/api/push/devices",
+            "POST",
+            JSONObject()
+                .put("token", token)
+                .put("deviceLabel", listOf(Build.MANUFACTURER, Build.MODEL).filter { it.isNotBlank() }.joinToString(" ").take(100)),
+            authenticated = true
+        )
+    }
+
+    suspend fun unregisterPushDevice(context: Context, token: String) {
+        if (token.isBlank()) return
+        request(
+            context,
+            "/api/push/devices",
+            "DELETE",
+            JSONObject().put("token", token),
+            authenticated = true
+        )
+    }
+
+    private fun parseTrackedTargets(array: JSONArray): List<CocRemoteTrackedTarget> =
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val id = item.optString("id")
+                if (id.isBlank()) continue
+                add(
+                    CocRemoteTrackedTarget(
+                        id = id,
+                        targetType = item.optString("targetType", "player"),
+                        tag = item.optString("tag"),
+                        name = item.optString("name").ifBlank { item.optString("tag") },
+                        createdAt = item.optLong("createdAt") * 1000L,
+                        lastCheckedAt = item.optLong("lastCheckedAt") * 1000L,
+                        nextCheckAt = item.optLong("nextCheckAt") * 1000L
+                    )
+                )
+            }
+        }
+
+    suspend fun listTrackedTargets(context: Context): List<CocRemoteTrackedTarget> {
+        val response = request(context, "/api/tracking/targets", "GET", authenticated = true)
+        var current = parseTrackedTargets(response.optJSONArray("targets") ?: JSONArray())
+
+        // Migrate legacy device-only Clan entries, even when other remote targets already exist.
+        val remoteKeys = current.map { it.targetType + ":" + it.tag.uppercase() }.toMutableSet()
+        for (legacy in CocTrackedClanStore.list(context).take(10)) {
+            val key = "clan:" + legacy.tag.uppercase()
+            if (key in remoteKeys) {
+                CocTrackedClanStore.remove(context, legacy.tag)
+                continue
+            }
+            val migrated = runCatching { addTrackedTarget(context, "clan", legacy.tag) }.isSuccess
+            if (migrated) {
+                CocTrackedClanStore.remove(context, legacy.tag)
+                remoteKeys.add(key)
+            }
+        }
+        if (remoteKeys.isNotEmpty()) {
+            current = parseTrackedTargets(
+                request(context, "/api/tracking/targets", "GET", authenticated = true)
+                    .optJSONArray("targets") ?: JSONArray()
+            )
+        }
+        return current
+    }
+
+    suspend fun addTrackedTarget(context: Context, targetType: String, tag: String): CocRemoteTrackedTarget {
+        val response = request(
+            context,
+            "/api/tracking/targets",
+            "POST",
+            JSONObject().put("targetType", targetType).put("tag", tag),
+            authenticated = true
+        )
+        val item = response.optJSONObject("target")
+            ?: throw IllegalStateException("Máy chủ không trả về hồ sơ theo dõi.")
+        return CocRemoteTrackedTarget(
+            id = item.optString("id"),
+            targetType = item.optString("targetType"),
+            tag = item.optString("tag"),
+            name = item.optString("name").ifBlank { item.optString("tag") },
+            createdAt = item.optLong("createdAt") * 1000L,
+            lastCheckedAt = item.optLong("lastCheckedAt") * 1000L,
+            nextCheckAt = item.optLong("nextCheckAt") * 1000L
+        )
+    }
+
+    suspend fun removeTrackedTarget(context: Context, id: String) {
+        request(context, "/api/tracking/targets/" + Uri.encode(id), "DELETE", authenticated = true)
+    }
+
+    suspend fun checkTrackedTarget(context: Context, id: String): List<String> {
+        val response = request(
+            context,
+            "/api/tracking/targets/" + Uri.encode(id) + "/check",
+            "POST",
+            JSONObject(),
+            authenticated = true
+        )
+        val changes = response.optJSONArray("changes") ?: JSONArray()
+        return buildList { for (index in 0 until changes.length()) add(changes.optString(index)) }
+    }
+
+    suspend fun markNotificationRead(context: Context, id: String) {
+        if (id.isBlank()) return
+        request(
+            context,
+            "/api/notifications/" + Uri.encode(id) + "/read",
+            "POST",
+            JSONObject(),
+            authenticated = true
+        )
     }
 
     suspend fun syncNotifications(context: Context) {

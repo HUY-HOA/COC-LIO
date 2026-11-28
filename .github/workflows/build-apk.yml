@@ -41,6 +41,10 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 1.${{ github.run_number }}.0
       COC_API_BASE_URL: https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev
+      COC_LIO_FIREBASE_API_KEY: ${{ secrets.COC_LIO_FIREBASE_API_KEY }}
+      COC_LIO_FIREBASE_APP_ID: ${{ secrets.COC_LIO_FIREBASE_APP_ID }}
+      COC_LIO_FIREBASE_PROJECT_ID: ${{ secrets.COC_LIO_FIREBASE_PROJECT_ID }}
+      COC_LIO_FIREBASE_SENDER_ID: ${{ secrets.COC_LIO_FIREBASE_SENDER_ID }}
     steps:
       - name: Verify GitHub runner
         shell: bash
@@ -70,6 +74,24 @@ jobs:
         uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
         with:
           gradle-version: "8.11.1"
+
+      - name: Validate Firebase Cloud Messaging release configuration
+        shell: bash
+        env:
+          COC_LIO_FIREBASE_API_KEY: ${{ secrets.COC_LIO_FIREBASE_API_KEY }}
+          COC_LIO_FIREBASE_APP_ID: ${{ secrets.COC_LIO_FIREBASE_APP_ID }}
+          COC_LIO_FIREBASE_PROJECT_ID: ${{ secrets.COC_LIO_FIREBASE_PROJECT_ID }}
+          COC_LIO_FIREBASE_SENDER_ID: ${{ secrets.COC_LIO_FIREBASE_SENDER_ID }}
+          COC_LIO_FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.COC_LIO_FCM_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          for name in COC_LIO_FIREBASE_API_KEY COC_LIO_FIREBASE_APP_ID COC_LIO_FIREBASE_PROJECT_ID COC_LIO_FIREBASE_SENDER_ID COC_LIO_FCM_SERVICE_ACCOUNT_JSON; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Thiếu GitHub Actions secret $name. Cần cấu hình Firebase Messaging trước khi phát hành APK có thông báo đẩy."
+              exit 1
+            fi
+          done
+          printf '%s' "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" | python3 -c 'import json,os,sys; x=json.load(sys.stdin); assert x.get("client_email") and x.get("private_key"), "FCM service account JSON is incomplete"; assert str(x.get("project_id", "")).strip() == os.environ["COC_LIO_FIREBASE_PROJECT_ID"].strip(), "FCM service account project does not match the Android Firebase project"; print("Android Firebase and FCM service-account configuration match.")'
 
       - name: Prepare Android signing key
         id: signing
@@ -108,6 +130,35 @@ jobs:
           echo "Fingerprint của keystore đang được dùng để ký APK:"
           echo "$FINGERPRINTS"
           echo "::notice::Đối chiếu SHA-1 ở trên với Android OAuth Client của package com.coc.lio trong Google Cloud Console. Workflow không còn so sánh với fingerprint cũ được ghi cứng trong mã nguồn."
+
+      - name: Validate Firebase Messaging client configuration
+        shell: bash
+        env:
+          COC_LIO_FIREBASE_API_KEY: ${{ secrets.COC_LIO_FIREBASE_API_KEY }}
+          COC_LIO_FIREBASE_APP_ID: ${{ secrets.COC_LIO_FIREBASE_APP_ID }}
+          COC_LIO_FIREBASE_PROJECT_ID: ${{ secrets.COC_LIO_FIREBASE_PROJECT_ID }}
+          COC_LIO_FIREBASE_SENDER_ID: ${{ secrets.COC_LIO_FIREBASE_SENDER_ID }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+
+          names = (
+              "COC_LIO_FIREBASE_API_KEY",
+              "COC_LIO_FIREBASE_APP_ID",
+              "COC_LIO_FIREBASE_PROJECT_ID",
+              "COC_LIO_FIREBASE_SENDER_ID",
+          )
+          missing = [name for name in names if not os.environ.get(name, "").strip()]
+          if missing:
+              raise SystemExit("Thiếu GitHub Actions secrets bắt buộc để bật FCM: " + ", ".join(missing))
+          if not re.fullmatch(r"[0-9]+", os.environ["COC_LIO_FIREBASE_SENDER_ID"].strip()):
+              raise SystemExit("COC_LIO_FIREBASE_SENDER_ID phải là Sender ID dạng số.")
+          if not re.fullmatch(r"[a-z0-9][a-z0-9-]{4,28}[a-z0-9]", os.environ["COC_LIO_FIREBASE_PROJECT_ID"].strip()):
+              raise SystemExit("COC_LIO_FIREBASE_PROJECT_ID không đúng định dạng Firebase Project ID.")
+          print("Firebase Messaging client configuration is present.")
+          PY
 
       - name: Validate and build signed release APK
         env:
