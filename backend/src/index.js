@@ -857,6 +857,9 @@ async function addTrackingTarget(request, env, session) {
 }
 
 async function checkTrackingTarget(request, env, session, id) {
+  if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
+    throw new HttpError(403, "account_data_consent_required", "Vui lòng xác nhận Điều khoản và Quyền riêng tư trước khi kiểm tra.");
+  }
   const target = await readTrackedTarget(env, session.user_id, id);
   if (!target) throw new HttpError(404, "tracking_target_not_found", "Không tìm thấy hồ sơ đang theo dõi.");
   const result = await processTrackedTarget(env, target);
@@ -1018,8 +1021,8 @@ async function runTrackingSweep(env) {
   const now = Math.floor(Date.now() / 1000);
   const result = await env.DB.prepare(
     "SELECT id, user_id, target_type, tag, display_name, snapshot_json, created_at, last_checked_at, next_check_at " +
-    "FROM tracked_targets WHERE next_check_at <= ? ORDER BY next_check_at ASC, created_at ASC LIMIT ?"
-  ).bind(now, TRACKING_BATCH_SIZE).all();
+    "FROM tracked_targets t JOIN users u ON u.id = t.user_id AND u.status = 'ACTIVE' AND u.required_consent_version = ? WHERE t.next_check_at <= ? ORDER BY t.next_check_at ASC, t.created_at ASC LIMIT ?"
+  ).bind(REQUIRED_CONSENT_VERSION, now, TRACKING_BATCH_SIZE).all();
   const targets = result.results || [];
   let checked = 0;
   let changed = 0;
