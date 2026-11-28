@@ -523,7 +523,7 @@ test("server Clan snapshots detect profile changes and member join, departure, a
   assert.match(memberChange, /đổi Nhà chính: Alpha/);
 });
 
-test("push-token registration requires the current account-data consent", async () => {
+test("push-token registration requires separate Clan-monitoring consent", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
     id: "user-1",
@@ -556,7 +556,7 @@ test("push-token registration stores a token only for the authenticated account 
     display_name: "Player",
     preferred_name: "",
     role: "CUSTOMER",
-    email_verified: 1
+    email_verified: 1,
     monitoring_consent_version: 1
   }, 3);
   const deviceToken = "device-token-" + "x".repeat(64);
