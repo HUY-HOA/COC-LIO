@@ -524,6 +524,38 @@ test("server Clan snapshots detect profile changes and member join, departure, a
   assert.match(memberChange, /đổi Nhà chính: Alpha/);
 });
 
+
+test("monitoring consent can be enabled separately without changing existing account-data consent", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "",
+    role: "CUSTOMER",
+    email_verified: 1
+  }, 3);
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/account/monitoring-consent", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ version: 1 })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).saved, true);
+  const write = db.calls.find(call =>
+    call.operation === "run" && call.sql.includes("UPDATE users SET monitoring_consent_version")
+  );
+  assert.ok(write);
+  assert.equal(write.params[0], 1);
+  assert.equal(write.params[3], "user-1");
+});
+
 test("push-token registration requires separate Clan-monitoring consent", async () => {
   const { token } = await bearerToken();
   const db = authenticatedDb({
