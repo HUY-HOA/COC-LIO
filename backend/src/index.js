@@ -1482,6 +1482,8 @@ async function updateAdminAccount(request, env, session, userId) {
   if (disabled) {
     await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
       .bind(now, userId).run();
+    await env.DB.prepare("DELETE FROM push_devices WHERE user_id = ?")
+      .bind(userId).run();
   }
   return { updated: true, accountDisabled: disabled };
 }
