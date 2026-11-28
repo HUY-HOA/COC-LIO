@@ -41,12 +41,12 @@ Trường timer được tính theo timestamp của bản xuất cộng số gi�
 
 COC-LIO có tab **Tra cứu** riêng trong Android, sử dụng API công khai để lấy hồ sơ người chơi, hồ sơ/tìm kiếm bang hội, thành viên, War hiện tại, War Log, CWL, Raid Weekend, Battle Log, lịch sử League, bảng xếp hạng, danh mục League, Gold Pass, địa điểm và nhãn.
 
-- Tra cứu chạy khi bạn chủ động nhập tag/từ khóa hoặc chọn loại dữ liệu; nếu bạn thêm Clan vào danh sách theo dõi, ứng dụng có thể gửi lại Clan Tag đã lưu để kiểm tra hồ sơ nền khoảng 6 giờ/lần khi có mạng. App không tự gửi Player Tag lấy từ JSON đã lưu.
+- Tra cứu chạy khi bạn chủ động nhập tag/từ khóa hoặc chọn loại dữ liệu. Khi chủ động bật theo dõi Player/Clan, tag và bản chụp dữ liệu công khai giới hạn được lưu trên Worker/D1 để máy chủ tự kiểm tra.
 - Cung cấp hồ sơ Player/Clan, quân đội, anh hùng, trang bị, thú cưng, thần chú, thành tựu, Battle Log, lịch sử League, thành viên, War, War Log, CWL và Raid Weekend; dữ liệu lồng nhau được trình bày thành các thẻ/nhóm dễ đọc.
 - Có tìm bang hội theo tên với bộ lọc địa điểm, số thành viên, cấp hội, điểm hội, tần suất War và nhãn; có bảng xếp hạng Nhà chính, Builder Base và Clan Capital, danh sách League/mùa, Gold Pass, location và labels.
-- Có phân trang API, lịch sử tối đa 25 mục và danh sách theo dõi tối đa 10 bang hội. Lịch sử và danh sách theo dõi chỉ lưu cục bộ trên thiết bị, được tách theo tài khoản COC-LIO; không đồng bộ lịch sử tìm kiếm/tag lên máy chủ.
-- Theo dõi bang hội có thể kiểm tra thủ công và chạy nền khoảng 6 giờ/lần khi có mạng; Android/OEM có thể trì hoãn WorkManager và thông báo. Đây không phải cảnh báo tức thời.
-- JSON làng, dữ liệu phân tích và lịch sử JSON không được gửi tới API tra cứu.
+- Có phân trang API, lịch sử tra cứu tối đa 25 mục lưu cục bộ và danh sách theo dõi tối đa 10 mục Player/Clan kết hợp theo tài khoản. Danh sách theo dõi và bản chụp so sánh được lưu trên Cloudflare D1; lịch sử tra cứu vẫn chỉ ở trên thiết bị.
+- Cloudflare Cron kiểm tra các mục theo dõi khoảng mỗi phút, lưu mốc dữ liệu và so sánh thay đổi trên máy chủ. Khi phát hiện thay đổi, Worker ghi thông báo vào D1 và gửi push FCM đến thiết bị; WorkManager vẫn đồng bộ hộp thư D1 làm phương án dự phòng. Không cần ứng dụng chạy liên tục ở nền; mạng, API game, FCM và Android/OEM vẫn có thể gây trễ.
+- JSON làng, dữ liệu phân tích và lịch sử JSON không được gửi lên Worker hoặc API tra cứu. Chỉ tag và bản chụp trường công khai được gửi khi người dùng chủ động bật theo dõi.
 - Worker COC-LIO giữ khóa API riêng bằng secret máy chủ; khóa không nằm trong APK.
 - BOT-COC-LIO là dự án Discord độc lập, không phải dịch vụ trung gian của ứng dụng. Hai dự án không gọi Worker, backend hoặc secret của nhau; chỉ có thể cùng dùng nguồn dữ liệu Clash of Clans.
 
