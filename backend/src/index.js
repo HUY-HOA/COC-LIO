@@ -275,6 +275,273 @@ async function requireSession(request, env) {
   return session;
 }
 
+
+const COC_API_BASE = "https://cocproxy.royaleapi.dev/v1";
+const COC_API_TIMEOUT_MS = 12000;
+const COC_API_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+
+function normalizeCocTag(value, label = "Mã Clash of Clans") {
+  const raw = String(value || "").trim().replace(/^#+/, "").toUpperCase();
+  if (!/^[0289PYLQGRJCUV]{3,15}$/.test(raw)) {
+    throw new HttpError(400, "invalid_coc_tag", label + " không hợp lệ.");
+  }
+  return encodeURIComponent("#" + raw);
+}
+
+function numericQuery(url, name, fallback, min, max) {
+  const raw = url.searchParams.get(name);
+  if (raw === null || raw === "") return fallback;
+  if (!/^\d+$/.test(raw)) throw new HttpError(400, "invalid_coc_parameter", "Tham số " + name + " không hợp lệ.");
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new HttpError(400, "invalid_coc_parameter", "Tham số " + name + " nằm ngoài giới hạn.");
+  }
+  return value;
+}
+
+function optionalCursor(url, name) {
+  const value = String(url.searchParams.get(name) || "").trim();
+  if (!value) return "";
+  if (value.length > 100 || /[\r\n]/.test(value)) {
+    throw new HttpError(400, "invalid_coc_cursor", "Con trỏ phân trang không hợp lệ.");
+  }
+  return value;
+}
+
+function appendCocPaging(params, url, defaultLimit = 25, maxLimit = 50) {
+  params.set("limit", String(numericQuery(url, "limit", defaultLimit, 1, maxLimit)));
+  const after = optionalCursor(url, "after");
+  const before = optionalCursor(url, "before");
+  if (after && before) throw new HttpError(400, "invalid_coc_cursor", "Chỉ được dùng một chiều phân trang mỗi lần.");
+  if (after) params.set("after", after);
+  if (before) params.set("before", before);
+}
+
+function buildCocApiPath(url) {
+  const type = String(url.searchParams.get("type") || "").trim();
+  const tag = () => normalizeCocTag(url.searchParams.get("tag"));
+  const warTag = () => normalizeCocTag(url.searchParams.get("warTag"), "War Tag");
+  const leagueId = () => numericQuery(url, "leagueId", 0, 1, 1000000);
+  const params = new URLSearchParams();
+
+  switch (type) {
+    case "player":
+      return "/players/" + tag();
+    case "player_battlelog":
+      return "/players/" + tag() + "/battlelog";
+    case "player_leaguehistory":
+      return "/players/" + tag() + "/leaguehistory";
+    case "clan":
+      return "/clans/" + tag();
+    case "clan_members":
+      params.set("limit", String(numericQuery(url, "limit", 50, 1, 50)));
+      return "/clans/" + tag() + "/members?" + params.toString();
+    case "clan_currentwar":
+      return "/clans/" + tag() + "/currentwar";
+    case "clan_warlog":
+      appendCocPaging(params, url, 25, 50);
+      return "/clans/" + tag() + "/warlog?" + params.toString();
+    case "clan_cwl_group":
+      return "/clans/" + tag() + "/currentwar/leaguegroup";
+    case "clan_raid":
+      appendCocPaging(params, url, 10, 10);
+      return "/clans/" + tag() + "/capitalraidseasons?" + params.toString();
+    case "cwl_war":
+      return "/clanwarleagues/wars/" + warTag();
+    case "clan_search": {
+      const name = String(url.searchParams.get("name") || "").trim();
+      if (name.length < 3 || name.length > 100 || /[\r\n]/.test(name)) {
+        throw new HttpError(400, "invalid_clan_search", "Tên bang hội phải có từ 3 đến 100 ký tự.");
+      }
+      params.set("name", name);
+      appendCocPaging(params, url, 25, 50);
+      const locationId = String(url.searchParams.get("locationId") || "").trim();
+      if (locationId) {
+        if (!/^\d{1,12}$/.test(locationId)) throw new HttpError(400, "invalid_location_id", "Location ID không hợp lệ.");
+        params.set("locationId", locationId);
+      }
+      for (const [key, min, max] of [
+        ["minMembers", 0, 50], ["maxMembers", 0, 50],
+        ["minClanPoints", 0, 1000000], ["minClanLevel", 1, 100]
+      ]) {
+        const value = url.searchParams.get(key);
+        if (value !== null && value !== "") params.set(key, String(numericQuery(url, key, min, min, max)));
+      }
+      const warFrequency = String(url.searchParams.get("warFrequency") || "").trim();
+      if (warFrequency) {
+        const allowed = new Set(["always", "moreThanOncePerWeek", "oncePerWeek", "lessThanOncePerWeek", "never", "unknown"]);
+        if (!allowed.has(warFrequency)) throw new HttpError(400, "invalid_war_frequency", "War Frequency không hợp lệ.");
+        params.set("warFrequency", warFrequency);
+      }
+      const labels = String(url.searchParams.get("labels") || "").trim();
+      if (labels) {
+        if (!/^\d+(,\d+)*$/.test(labels) || labels.length > 100) throw new HttpError(400, "invalid_clan_labels", "Danh sách nhãn bang hội không hợp lệ.");
+        params.set("labels", labels);
+      }
+      return "/clans?" + params.toString();
+    }
+    case "locations":
+      appendCocPaging(params, url, 50, 50);
+      return "/locations?" + params.toString();
+    case "location": {
+      const id = String(url.searchParams.get("locationId") || "").trim();
+      if (!/^\d{1,12}$/.test(id)) throw new HttpError(400, "invalid_location_id", "Location ID không hợp lệ.");
+      return "/locations/" + id;
+    }
+    case "ranking_players":
+    case "ranking_clans":
+    case "ranking_builder_players":
+    case "ranking_builder_clans":
+    case "ranking_capitals": {
+      const id = String(url.searchParams.get("locationId") || "").trim();
+      if (!/^\d{1,12}$/.test(id)) throw new HttpError(400, "invalid_location_id", "Location ID không hợp lệ.");
+      const endpoint = {
+        ranking_players: "players",
+        ranking_clans: "clans",
+        ranking_builder_players: "players-builder-base",
+        ranking_builder_clans: "clans-builder-base",
+        ranking_capitals: "capitals"
+      }[type];
+      appendCocPaging(params, url, 25, 25);
+      return "/locations/" + id + "/rankings/" + endpoint + "?" + params.toString();
+    }
+    case "leagues":
+      return "/leagues";
+    case "warleagues":
+      return "/warleagues";
+    case "builderbaseleagues":
+      return "/builderbaseleagues";
+    case "capitalleagues":
+      return "/capitalleagues";
+    case "league_tiers":
+      return "/leaguetiers";
+    case "league_seasons":
+      return "/leagues/" + leagueId() + "/seasons";
+    case "league_season_rankings": {
+      const seasonId = String(url.searchParams.get("seasonId") || "").trim();
+      if (!/^\d{4}-\d{2}$/.test(seasonId)) throw new HttpError(400, "invalid_season_id", "Mã mùa League phải theo dạng YYYY-MM.");
+      appendCocPaging(params, url, 25, 50);
+      return "/leagues/" + leagueId() + "/seasons/" + seasonId + "?" + params.toString();
+    }
+    case "goldpass_current":
+      return "/goldpass/seasons/current";
+    case "clan_labels":
+      return "/labels/clans";
+    case "player_labels":
+      return "/labels/players";
+    default:
+      throw new HttpError(400, "unsupported_coc_resource", "Loại tra cứu Clash of Clans chưa được hỗ trợ.");
+  }
+}
+
+async function enforceCocLookupRateLimit(env, userId) {
+  const limiter = env.COC_LOOKUP_LIMITER;
+  if (!limiter || typeof limiter.limit !== "function") {
+    if (env.RUNTIME_ENV === "production") {
+      throw new HttpError(503, "coc_rate_limit_not_configured", "Giới hạn tra cứu Clash of Clans chưa được cấu hình.");
+    }
+    return;
+  }
+  let result;
+  try {
+    result = await limiter.limit({ key: "account:" + String(userId || "").slice(0, 120) });
+  } catch {
+    throw new HttpError(503, "coc_rate_limit_unavailable", "Bộ giới hạn tra cứu tạm thời không khả dụng.");
+  }
+  if (!result?.success) {
+    throw new HttpError(429, "coc_rate_limited", "Bạn đã tra cứu quá nhiều lần. Vui lòng chờ rồi thử lại.");
+  }
+}
+
+async function readCocApiResponseBounded(response) {
+  const contentLength = Number(response.headers.get("content-length") || 0);
+  if (contentLength > COC_API_MAX_RESPONSE_BYTES) {
+    throw new HttpError(502, "coc_response_too_large", "Dữ liệu API Clash of Clans vượt quá giới hạn an toàn.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > COC_API_MAX_RESPONSE_BYTES) {
+        try { await reader.cancel(); } catch {}
+        throw new HttpError(502, "coc_response_too_large", "Dữ liệu API Clash of Clans vượt quá giới hạn an toàn.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+async function lookupCocApi(request, env, session) {
+  if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
+    throw new HttpError(403, "account_data_consent_required", "Vui lòng hoàn tất xác nhận Điều khoản và Quyền riêng tư trước khi tra cứu.");
+  }
+  await enforceCocLookupRateLimit(env, session.user_id);
+  if (!env.COC_API_TOKEN) {
+    throw new HttpError(503, "coc_api_not_configured", "API Clash of Clans của COC-LIO chưa được cấu hình khóa riêng.");
+  }
+
+  const url = new URL(request.url);
+  const path = buildCocApiPath(url);
+  const token = String(env.COC_API_TOKEN || "")
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .replace(/^Bearer\s+/i, "")
+    .replace(/^["']|["']$/g, "")
+    .trim();
+  if (!token) throw new HttpError(503, "coc_api_not_configured", "Khóa API Clash of Clans của COC-LIO đang trống.");
+
+  let response;
+  let raw;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), COC_API_TIMEOUT_MS);
+  try {
+    response = await fetch(COC_API_BASE + path, {
+      method: "GET",
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      signal: controller.signal
+    });
+    raw = await readCocApiResponseBounded(response);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (controller.signal.aborted || error?.name === "AbortError") {
+      throw new HttpError(504, "coc_api_timeout", "API Clash of Clans phản hồi quá thời gian chờ. Vui lòng thử lại.");
+    }
+    throw new HttpError(502, "coc_api_connection_failed", "Không kết nối được máy chủ dữ liệu Clash of Clans.");
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  let data;
+  try { data = raw ? JSON.parse(raw) : null; } catch {
+    throw new HttpError(502, "coc_api_invalid_response", "API Clash of Clans trả về dữ liệu không hợp lệ.");
+  }
+  if (!response.ok) {
+    if (response.status === 404) throw new HttpError(404, "coc_data_not_found", "Không tìm thấy dữ liệu hoặc dữ liệu không được công khai.");
+    if (response.status === 429) throw new HttpError(429, "coc_upstream_rate_limited", "API Clash of Clans đang giới hạn yêu cầu. Hãy thử lại sau.");
+    if (response.status === 401 || response.status === 403) throw new HttpError(502, "coc_api_credentials_rejected", "Máy chủ dữ liệu Clash of Clans từ chối khóa API riêng của COC-LIO.");
+    if (response.status >= 500) throw new HttpError(503, "coc_api_temporarily_unavailable", "Máy chủ dữ liệu Clash of Clans đang tạm thời gặp sự cố.");
+    throw new HttpError(400, "coc_api_request_rejected", "Yêu cầu tra cứu Clash of Clans không hợp lệ.");
+  }
+  if (!data || (typeof data !== "object")) {
+    throw new HttpError(502, "coc_api_invalid_response", "API Clash of Clans trả về dữ liệu không đúng định dạng.");
+  }
+  return { ok: true, resource: url.searchParams.get("type"), data };
+}
+
 function requireOwner(session) {
   if (session.role !== "OWNER") {
     throw new HttpError(403, "insufficient_permissions", "Chỉ chủ sở hữu COC-LIO được thực hiện thao tác này.");
@@ -675,11 +942,16 @@ export default {
           ok: true,
           service: "coc-lio-auth-api",
           googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
-          databaseConfigured: Boolean(env.DB)
+          databaseConfigured: Boolean(env.DB),
+          cocApiConfigured: Boolean(env.COC_API_TOKEN)
         }, 200, env);
       }
       validateOrigin(request, env);
       if (request.method === "OPTIONS") return jsonResponse(request, {}, 204, env);
+      if (request.method === "GET" && path === "/api/coc/lookup") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await lookupCocApi(request, env, session), 200, env);
+      }
       if (request.method === "GET" && path === "/api/app-update-policy") {
         return jsonResponse(request, await readAppUpdatePolicy(env), 200, env);
       }
