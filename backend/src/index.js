@@ -848,9 +848,10 @@ async function runClanMonitor(env) {
     ).bind(now).all();
 
     const statements = [];
+    let upstreamQuotaExhausted = false;
     for (const item of due.results || []) {
       try {
-        const { data } = await fetchCocClanUpstream(env, item.clan_tag);
+        const { data, headers } = await fetchCocClanUpstream(env, item.clan_tag);
         const previous = JSON.parse(item.snapshot_json || "{}");
         const current = clanSnapshotProjection(data);
         const changes = clanSnapshotChanges(previous, data);
@@ -888,6 +889,8 @@ async function runClanMonitor(env) {
             "next_check_at = ?, failure_count = 0 WHERE clan_tag = ?"
           ).bind(String(data.name || item.clan_name || ""), JSON.stringify(current), checkedAt, checkedAt + 1, item.clan_tag)
         );
+        const remaining = Number(headers.get("x-ratelimit-remaining"));
+        if (Number.isFinite(remaining) && remaining <= 0) upstreamQuotaExhausted = true;
       } catch (error) {
         const status = Number(error?.status || 0);
         const failures = Math.min(Number(item.failure_count || 0) + 1, 8);
@@ -899,7 +902,9 @@ async function runClanMonitor(env) {
             "UPDATE clan_monitor_state SET next_check_at = ?, failure_count = ? WHERE clan_tag = ?"
           ).bind(Math.floor(Date.now() / 1000) + retryDelay, failures, item.clan_tag)
         );
+        if (status === 429) upstreamQuotaExhausted = true;
       }
+      if (upstreamQuotaExhausted) break;
     }
     if (statements.length) await env.DB.batch(statements);
   } finally {
