@@ -433,8 +433,8 @@ internal object CocCloudApi {
         if (token.isBlank()) return
         request(
             context,
-            "/api/push/register",
-            "DELETE",
+            "/api/push/unregister",
+            "POST",
             JSONObject().put("token", token),
             authenticated = true
         )
