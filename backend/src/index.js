@@ -1020,7 +1020,7 @@ async function runTrackingSweep(env) {
   if (!env.DB || !env.COC_API_TOKEN) return { checked: 0, configured: false };
   const now = Math.floor(Date.now() / 1000);
   const result = await env.DB.prepare(
-    "SELECT id, user_id, target_type, tag, display_name, snapshot_json, created_at, last_checked_at, next_check_at " +
+    "SELECT t.id, t.user_id, t.target_type, t.tag, t.display_name, t.snapshot_json, t.created_at, t.last_checked_at, t.next_check_at " +
     "FROM tracked_targets t JOIN users u ON u.id = t.user_id AND u.status = 'ACTIVE' AND u.required_consent_version = ? WHERE t.next_check_at <= ? ORDER BY t.next_check_at ASC, t.created_at ASC LIMIT ?"
   ).bind(REQUIRED_CONSENT_VERSION, now, TRACKING_BATCH_SIZE).all();
   const targets = result.results || [];
