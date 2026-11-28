@@ -817,6 +817,9 @@ fun CocApiLookupScreen() {
                                         CocCloudApi.removeTrackedClan(context, clan.tag)
                                         CocTrackedClanStore.remove(context, clan.tag)
                                         reloadLocalLists()
+                                        if (trackedItems.isEmpty()) {
+                                            runCatching { CocPushManager.unregisterCurrentToken(context) }
+                                        }
                                         feedbackMessage = "Đã tắt theo dõi máy chủ cho ${clan.name}."
                                     } catch (error: Exception) {
                                         feedbackMessage = "Không thể tắt theo dõi máy chủ: " + (error.message ?: "Lỗi kết nối.")
