@@ -588,7 +588,7 @@ fun CocApiLookupScreen() {
             fontSize = 16.sp
         )
         Text(
-            "Bộ công cụ tra cứu của COC-LIO. Dữ liệu lấy trực tiếp từ API công khai; không sử dụng backend, API key hoặc dữ liệu của BOT Discord.",
+            "Bộ công cụ tra cứu dùng proxy và khóa API riêng của COC-LIO; không sử dụng backend, khóa API hoặc dữ liệu của BOT Discord.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 10.sp
         )
