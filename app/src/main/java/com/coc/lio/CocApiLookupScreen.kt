@@ -785,13 +785,13 @@ fun CocApiLookupScreen() {
 
         if (activePanel == "tracking") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("BANG HỘI ĐANG THEO DÕI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("DANH SÁCH ĐANG THEO DÕI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 TextButton(onClick = {
                     trackedItems = CocTrackedClanStore.list(context)
                     refreshAllTracked()
                 }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
-            Text("Tối đa 10 người chơi/bang hội kết hợp cho mỗi tài khoản. Máy chủ kiểm tra gần mỗi phút và gửi push khi có thay đổi; độ trễ vẫn phụ thuộc API game và FCM.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tối đa 10 mục Player/Clan. Máy chủ quét mỗi phút và xử lý tối đa 5 tag mỗi lượt; với 10 mục, mỗi tag thường được kiểm tra khoảng hai phút/lần. API game, FCM và kết nối có thể gây trễ.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             trackedItems.forEach { clan ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -824,7 +824,7 @@ fun CocApiLookupScreen() {
                             Text(player.name, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Text(player.tag, fontFamily = FontFamily.Monospace, fontSize = 9.sp)
                             Text(
-                                "Được máy chủ theo dõi; kiểm tra gần mỗi phút.",
+                                "Được máy chủ theo dõi; chu kỳ phụ thuộc số mục trong hàng đợi.",
                                 fontSize = 9.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -858,8 +858,8 @@ fun CocApiLookupScreen() {
                 }
                 Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(10.dp)) {
-                        Text("Hội theo dõi", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(trackedItems.size.toString(), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text("Mục theo dõi", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text((trackedItems.size + trackedPlayerItems.size).toString(), fontSize = 20.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
@@ -867,9 +867,12 @@ fun CocApiLookupScreen() {
             historyItems.take(5).forEach { item ->
                 CocLookupAction(item.title, onClick = { runLookup(item.command(), saveHistory = false) }, modifier = Modifier.fillMaxWidth())
             }
-            Text("Danh sách hội đang theo dõi", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text("Danh sách đang theo dõi", fontWeight = FontWeight.Bold, fontSize = 11.sp)
             trackedItems.forEach { clan ->
                 CocLookupAction("${clan.name} · ${clan.tag}", onClick = { query("clan", mapOf("tag" to clan.tag), "clan", clan.tag, "Bang hội ${clan.name}") }, modifier = Modifier.fillMaxWidth())
+            }
+            trackedPlayerItems.forEach { player ->
+                CocLookupAction("${player.name} · ${player.tag}", onClick = { query("player", mapOf("tag" to player.tag), "player", player.tag, "Người chơi ${player.name}") }, modifier = Modifier.fillMaxWidth())
             }
         }
 
