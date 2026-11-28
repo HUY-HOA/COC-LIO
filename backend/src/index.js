@@ -764,6 +764,41 @@ export function diffTrackedSnapshots(targetType, previous, current) {
       }
     }
   }
+  if (targetType === "clan") {
+    const oldMembers = new Map(
+      (Array.isArray(previous.memberRoster) ? previous.memberRoster : []).map((member) => [member.tag, member])
+    );
+    const newMembers = new Map(
+      (Array.isArray(current.memberRoster) ? current.memberRoster : []).map((member) => [member.tag, member])
+    );
+    for (const [tag, member] of newMembers) {
+      const oldMember = oldMembers.get(tag);
+      if (!oldMember) {
+        changes.push(
+          "Thành viên mới: " + member.name + " (" + tag + ")" +
+          (member.townHallLevel === null ? "" : " · Nhà chính " + member.townHallLevel)
+        );
+        continue;
+      }
+      if (oldMember.role !== member.role) {
+        changes.push(member.name + " đổi vai trò: " + trackingValue(oldMember.role) + " → " + trackingValue(member.role));
+      }
+      if (oldMember.townHallLevel !== member.townHallLevel) {
+        changes.push(member.name + " nâng Nhà chính: " + trackingValue(oldMember.townHallLevel) + " → " + trackingValue(member.townHallLevel));
+      }
+      if (oldMember.expLevel !== member.expLevel) {
+        changes.push(member.name + " tăng cấp kinh nghiệm: " + trackingValue(oldMember.expLevel) + " → " + trackingValue(member.expLevel));
+      }
+      if (oldMember.trophies !== member.trophies) {
+        changes.push(member.name + " thay đổi cúp: " + trackingValue(oldMember.trophies) + " → " + trackingValue(member.trophies));
+      }
+    }
+    for (const [tag, member] of oldMembers) {
+      if (!newMembers.has(tag)) {
+        changes.push("Thành viên rời hội: " + member.name + " (" + tag + ")");
+      }
+    }
+  }
   return changes.slice(0, 8);
 }
 
@@ -802,7 +837,58 @@ async function fetchTrackedCocData(env, targetType, tag) {
     throw new HttpError(response.status >= 500 ? 503 : 400, "coc_api_request_failed", "Không thể lấy hồ sơ Clash of Clans.");
   }
   if (!data || typeof data !== "object") throw new HttpError(502, "coc_api_invalid_response", "API Clash of Clans trả về dữ liệu không hợp lệ.");
-  return trackedSnapshot(targetType, data);
+  const snapshot = trackedSnapshot(targetType, data);
+  if (targetType === "clan") {
+    snapshot.memberRoster = await fetchTrackedClanMemberRoster(env, tag, token);
+  }
+  return snapshot;
+}
+
+async function fetchTrackedClanMemberRoster(env, tag, token) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), COC_API_TIMEOUT_MS);
+  let response;
+  let raw;
+  try {
+    response = await fetch(
+      COC_API_BASE + "/clans/" + normalizeCocTag(tag) + "/members?limit=50",
+      {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+        signal: controller.signal
+      }
+    );
+    raw = await readCocApiResponseBounded(response);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (controller.signal.aborted || error?.name === "AbortError") {
+      throw new HttpError(504, "coc_member_api_timeout", "API danh sách thành viên phản hồi quá thời gian chờ.");
+    }
+    throw new HttpError(502, "coc_member_api_connection_failed", "Không kết nối được API danh sách thành viên.");
+  } finally {
+    clearTimeout(timeout);
+  }
+  let payload;
+  try { payload = raw ? JSON.parse(raw) : null; } catch {
+    throw new HttpError(502, "coc_member_api_invalid_response", "API danh sách thành viên trả về dữ liệu không hợp lệ.");
+  }
+  if (!response.ok) {
+    if (response.status === 404) throw new HttpError(404, "coc_member_data_not_found", "Không tìm thấy danh sách thành viên công khai của bang hội.");
+    if (response.status === 429) throw new HttpError(429, "coc_member_upstream_rate_limited", "API danh sách thành viên đang giới hạn truy vấn.");
+    throw new HttpError(response.status >= 500 ? 503 : 400, "coc_member_api_request_failed", "Không thể lấy danh sách thành viên công khai.");
+  }
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  return items.map((item) => ({
+    tag: String(item.tag || "").toUpperCase().slice(0, 20),
+    name: String(item.name || "").slice(0, 100),
+    role: String(item.role || "").slice(0, 30),
+    expLevel: numberOrNull(item.expLevel),
+    townHallLevel: numberOrNull(item.townHallLevel),
+    trophies: numberOrNull(item.trophies),
+    builderBaseTrophies: numberOrNull(item.builderBaseTrophies),
+    donations: numberOrNull(item.donations),
+    donationsReceived: numberOrNull(item.donationsReceived)
+  })).filter((item) => item.tag && item.name).sort((a, b) => a.tag.localeCompare(b.tag)).slice(0, 50);
 }
 
 async function readTrackedTarget(env, userId, id) {
