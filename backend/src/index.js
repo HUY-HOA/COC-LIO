@@ -1531,10 +1531,9 @@ export default {
         return jsonResponse(request, await lookupCocApi(request, env, session), 200, env);
       }
       if (path === "/api/tracking/targets" && request.method === "GET") {
+        // Allow account owners to inspect and remove old entries even before accepting the new processing consent.
+        // Cron and add/check routes remain gated by the current consent version.
         const session = await requireSession(request, env);
-        if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
-          throw new HttpError(403, "account_data_consent_required", "Vui lòng xác nhận Điều khoản và Quyền riêng tư trước khi xem theo dõi.");
-        }
         return jsonResponse(request, await listTrackingTargets(env, session), 200, env);
       }
       if (path === "/api/tracking/targets" && request.method === "POST") {
