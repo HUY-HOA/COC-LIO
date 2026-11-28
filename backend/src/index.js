@@ -1377,8 +1377,13 @@ async function getMe(request, env, session) {
 async function saveConsent(request, env, session) {
   const body = await readBody(request, 4000);
   const version = Number(body.version);
-  if (version !== REQUIRED_CONSENT_VERSION) {
-    throw new HttpError(400, "invalid_consent_version", "Phiên bản xác nhận dữ liệu không hợp lệ.");
+  const supportedLegacyVersion = 3;
+  const isSupportedVersion = version === REQUIRED_CONSENT_VERSION || version === supportedLegacyVersion;
+  const wouldDowngradeCurrentConsent =
+    version === supportedLegacyVersion &&
+    Number(session.required_consent_version || 0) >= REQUIRED_CONSENT_VERSION;
+  if (!isSupportedVersion || wouldDowngradeCurrentConsent) {
+    throw new HttpError(400, "invalid_consent_version", "Phiên bản xác nhận dữ liệu không hợp lệ hoặc không được phép hạ cấp.");
   }
   const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare(
