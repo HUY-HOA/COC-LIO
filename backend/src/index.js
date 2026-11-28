@@ -1138,7 +1138,7 @@ async function googleLogin(request, env) {
   const ownerGoogleSub = typeof env.OWNER_GOOGLE_SUB === "string" ? env.OWNER_GOOGLE_SUB.trim() : "";
   const ownerCandidate = ownerGoogleSub.length > 0 && identity.sub === ownerGoogleSub;
   let user = await env.DB.prepare(
-    "SELECT id, email, display_name, preferred_name, role, status, email_verified, sign_in_count, app_open_count " +
+    "SELECT id, email, display_name, preferred_name, role, status, email_verified, sign_in_count, app_open_count, monitoring_consent_version " +
     "FROM users WHERE google_sub = ?"
   ).bind(identity.sub).first();
 
@@ -1161,7 +1161,7 @@ async function googleLogin(request, env) {
     user = {
       id: identity.sub, email: identity.email, display_name: identity.displayName,
       preferred_name: "", role, status: "ACTIVE", email_verified: 1,
-      sign_in_count: 1, app_open_count: 1
+      sign_in_count: 1, app_open_count: 1, monitoring_consent_version: 0
     };
   } else {
     if (user.status !== "ACTIVE") {
@@ -1216,7 +1216,7 @@ async function getMe(request, env, session) {
     "UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1 WHERE id = ?"
   ).bind(now, session.user_id).run();
   const user = await env.DB.prepare(
-    "SELECT id, email, display_name, preferred_name, role, email_verified, required_consent_version " +
+    "SELECT id, email, display_name, preferred_name, role, email_verified, required_consent_version, monitoring_consent_version " +
     "FROM users WHERE id = ?"
   ).bind(session.user_id).first();
   return { user: publicUser(user) };
