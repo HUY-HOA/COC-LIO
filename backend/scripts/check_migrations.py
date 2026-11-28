@@ -67,7 +67,7 @@ tracked_columns = {
     row[1]
     for row in connection.execute("PRAGMA table_info(tracked_targets)").fetchall()
 }
-for column in ("user_id", "target_type", "tag", "snapshot_json", "last_checked_at", "next_check_at"):
+for column in ("user_id", "target_type", "tag", "snapshot_json", "last_checked_at", "next_check_at", "lock_until"):
     if column not in tracked_columns:
         raise SystemExit("Missing tracked_targets column: " + column)
 
