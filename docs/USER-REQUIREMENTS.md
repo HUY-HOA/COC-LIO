@@ -19,7 +19,7 @@
 - COC-LIO là ứng dụng Android theo dõi tiến trình làng Clash of Clans bằng JSON do chính game xuất ra.
 - Không yêu cầu Supercell ID và không yêu cầu Clash of Clans API token/key.
 - JSON là ảnh chụp dữ liệu tại thời điểm xuất, không phải kết nối trực tiếp/live với game.
-- Phân tích JSON, dữ liệu làng và lịch sử nhập phải được xử lý/lưu cục bộ trên điện thoại. Không tải JSON, Player Tag, tên làng hoặc lịch sử nhập lên Cloudflare.
+- JSON làng, dữ liệu phân tích, tên làng và lịch sử nhập phải được xử lý/lưu cục bộ trên điện thoại. Không tải tệp JSON hoặc lịch sử nhập lên Cloudflare. Chỉ khi người dùng chủ động bật theo dõi Player/Clan mới gửi tag và bản chụp giới hạn các trường dữ liệu công khai cần so sánh lên Worker/D1.
 - Đăng nhập Google, hồ sơ tài khoản, quyền OWNER/CUSTOMER, phiên và các API trực tuyến dùng Cloudflare Worker + D1. Không dùng Firebase Auth, Firestore, Storage, Functions hoặc Hosting.
 - Chức năng phân tích dữ liệu đã lưu phải dùng được ngoại tuyến; phần cần Internet phải thể hiện rõ khi không có mạng.
 - Mỗi tài khoản lưu tối đa 50 bản JSON trên thiết bị theo quy tắc hiện hành; vượt giới hạn thì xóa bản cũ nhất. Các bản trong mục Đã xóa vẫn tính vào giới hạn.
@@ -74,8 +74,8 @@
 - COC-LIO và BOT-COC-LIO là hai sản phẩm độc lập; không gọi API, backend, Worker hoặc khóa bí mật của nhau.
 - COC-LIO có proxy API riêng trên Worker COC-LIO, rate limit riêng và secret riêng. Có thể cùng dùng nguồn API dữ liệu Clash of Clans nhưng không phụ thuộc BOT Discord.
 - Chỉ gửi tag/từ khóa/bộ lọc do người dùng chủ động nhập; riêng Clan Tag trong danh sách theo dõi được gửi lại theo chu kỳ nền sau khi người dùng chủ động thêm hội vào danh sách. Không tự trích tag từ JSON đã lưu; không gửi JSON làng, lịch sử JSON hoặc hồ sơ Google cho nhà cung cấp API.
-- Lịch sử tra cứu tối đa 25 mục và danh sách theo dõi tối đa 10 bang hội được lưu cục bộ trên thiết bị, phân tách theo tài khoản COC-LIO; không đồng bộ tag/lịch sử tìm kiếm lên máy chủ.
-- Theo dõi bang hội hỗ trợ kiểm tra thủ công và WorkManager nền khoảng 6 giờ/lần khi có mạng; đây là tác vụ best-effort, không cam kết thông báo tức thời. Có thể tắt/bỏ theo dõi bằng cách xóa hội khỏi danh sách.
+- Lịch sử tra cứu tối đa 25 mục vẫn lưu cục bộ. Danh sách theo dõi tối đa 10 mục Player/Clan kết hợp được lưu theo tài khoản trên Cloudflare D1 sau khi người dùng chủ động thêm mục; không đồng bộ lịch sử tra cứu hoặc tệp JSON.
+- Theo dõi chạy phía máy chủ bằng Cloudflare Cron khoảng mỗi phút, so sánh snapshot và ghi sự kiện vào D1. FCM gửi thông báo đẩy; WorkManager chỉ đồng bộ hộp thư D1 dự phòng. Không cần Android chạy dịch vụ liên tục ở nền.
 - Không nhúng khóa API vào APK. Chức năng API trực tuyến yêu cầu phiên COC-LIO hợp lệ và quyền truy cập ở phía Worker.
 
 ### Cộng đồng và JSON chia sẻ
@@ -128,17 +128,18 @@
 
 **Quy tắc cập nhật sổ:** Khi chủ dự án đưa ra yêu cầu mới hoặc thay đổi quyết định, cập nhật tài liệu này cùng tài liệu kỹ thuật liên quan trong cùng đợt công việc. Không đánh dấu yêu cầu là hoàn thành chỉ vì đã thêm giao diện hoặc đã ghi chú.
 
-## 9. Quyết định kiến trúc thông báo — dùng chung chuẩn không Firebase/FCM
+## 9. Kiến trúc theo dõi và thông báo đẩy
 
-Quyết định ngày 26/11/2026: COC-LIO dùng Cloudflare + WorkManager + Android Local Notification làm phương án thông báo mặc định. Không yêu cầu Firebase hoặc Firebase Cloud Messaging (FCM).
+Quyết định cập nhật ngày 28/11/2026: COC-LIO dùng Cloudflare Cron + D1 để theo dõi Player/Clan phía máy chủ; Firebase Cloud Messaging chỉ làm kênh chuyển thông báo tới Android. Không dùng Firebase Auth, Firestore, Storage, Functions, Analytics, Crashlytics hoặc Hosting.
 
-- Cloudflare Workers xử lý API thông báo trực tuyến; Cloudflare D1 lưu thông báo và trạng thái nhận/đã đọc khi cần. Không tải JSON làng, Player Tag hoặc lịch sử JSON cục bộ lên backend chỉ để gửi thông báo.
-- Android WorkManager kiểm tra API khi có mạng; ứng dụng tự hiển thị thông báo bằng Android NotificationManager/NotificationCompat. Dùng notification channel phù hợp, kiểm tra quyền POST_NOTIFICATIONS và chống thông báo trùng bằng ID sự kiện/thông báo.
-- Công việc định kỳ WorkManager không được đặt dưới 15 phút; Android, Doze, tiết kiệm pin và chính sách OEM có thể trì hoãn thêm. Đây không phải kênh push tức thời và không bảo đảm thời điểm hiển thị chính xác.
-- Thông báo cộng đồng, cập nhật và trạng thái tài khoản được đồng bộ khi worker chạy hoặc khi người dùng mở ứng dụng/kết nối mạng. UI phải thể hiện trạng thái khi ngoại tuyến.
-- Không thêm Firebase/FCM, OneSignal, Pushy, ntfy hoặc dịch vụ push bên ngoài cho kiến trúc mặc định. Chỉ xem xét nhà cung cấp push khác nếu chủ dự án yêu cầu riêng.
-- Không gỡ một SDK Firebase đang có trước khi kiểm tra toàn bộ nơi sử dụng; quyết định này chỉ xác định rằng thông báo không phụ thuộc Firebase/FCM.
-- Không thay đổi nguyên tắc dữ liệu: JSON làng và dữ liệu phân tích vẫn xử lý/lưu cục bộ.
+- Cron Trigger chạy mỗi phút; mỗi lượt xử lý tối đa 20 tag đến hạn. Nếu tổng số tag trên toàn hệ thống vượt năng lực một lượt, hàng đợi có thể trễ hơn một phút.
+- D1 lưu danh sách Player/Clan mà tài khoản chủ động chọn theo dõi, bản chụp whitelist trường công khai, thời điểm kiểm tra và sự kiện thay đổi. Giới hạn 10 mục Player/Clan kết hợp cho mỗi tài khoản.
+- Worker gọi API Clash of Clans, so sánh snapshot mới với snapshot trước và ghi notification vào D1. Cùng một Player/Clan Tag được dùng chung snapshot khi nhiều tài khoản đăng ký theo dõi.
+- Khi có thay đổi, Worker gửi FCM data message ưu tiên cao tới token thiết bị đã đăng ký; Android hiển thị bằng NotificationCompat. WorkManager tiếp tục đồng bộ hộp thư D1 làm phương án dự phòng.
+- Không yêu cầu foreground service hoặc tiến trình Android chạy liên tục để quét API. Dịch vụ nền trên điện thoại không làm tăng tần suất kiểm tra khi máy chủ đã đảm nhận việc đó.
+- API công khai không có webhook sự kiện thay đổi; kiểm tra theo lịch không thể bảo đảm phát hiện đúng giây. Upstream 429/timeout, mạng, FCM, Doze và chính sách OEM có thể gây trễ. Chỉ theo dõi được trường API thực sự cung cấp.
+- Việc gửi tag và snapshot lên D1 chỉ được thực hiện sau khi người dùng chủ động bật theo dõi và chấp thuận phiên bản Chính sách quyền riêng tư hiện hành. Không gửi JSON làng hoặc lịch sử JSON.
+- Yêu cầu FCM là secret service account phía Worker và client config Firebase app cho Android. Không lưu service-account JSON/private key trong APK/repository. Nếu chưa cấu hình FCM, D1 inbox vẫn lưu sự kiện nhưng push chưa hoạt động.
 
 ## 10. Baseline bảo mật cho repository Public
 
