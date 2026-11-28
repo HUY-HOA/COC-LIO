@@ -35,7 +35,7 @@ internal object CocTrackedClanStore {
 
     private fun storageKey(context: Context) = "tracked_" + profileKey(context)
 
-    private fun normalizeTag(tag: String): String = "#" + tag.trim().removePrefix("#").uppercase()
+    private fun normalizeTag(tag: String): String = tag.trim().removePrefix("#").uppercase().let { if (it.isBlank()) "" else "#$it" }
 
     fun list(context: Context): List<CocTrackedClan> {
         val raw = context.applicationContext
@@ -108,7 +108,7 @@ internal object CocTrackedClanStore {
 
     fun updateServerMetadata(context: Context, tag: String, name: String, lastCheckedAt: Long) {
         val items = list(context).toMutableList()
-        val index = items.indexOfFirst { it.tag.equals(tag, ignoreCase = true) }
+        val index = items.indexOfFirst { normalizeTag(it.tag) == normalizeTag(tag) }
         if (index < 0) return
         val old = items[index]
         items[index] = old.copy(
