@@ -20,7 +20,6 @@ import kotlin.coroutines.resume
 internal object CocPushManager {
     private const val PREFS = "coc_lio_fcm"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var syncedAccountId: String? = null
     @Volatile private var syncingAccountId: String? = null
 
     fun initialize(context: Context) {
@@ -54,12 +53,12 @@ internal object CocPushManager {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    private suspend fun syncServerWatchlist(context: Context, accountId: String): Boolean {
+    private suspend fun syncServerWatchlist(context: Context, accountId: String): Int? {
         val remote = try {
             CocCloudApi.listServerTrackedClans(context).optJSONArray("clans")
-                ?: return false
+                ?: return null
         } catch (_: Exception) {
-            return false
+            return null
         }
         val remoteTags = mutableSetOf<String>()
         for (index in 0 until remote.length()) {
@@ -85,8 +84,7 @@ internal object CocPushManager {
         }
         // The server list is authoritative. Do not upload old local-only entries here:
         // doing so could resurrect a Clan that the user removed on another device.
-        syncedAccountId = accountId
-        return true
+        return remoteTags.size
     }
 
     private suspend fun obtainToken(context: Context): String? {
@@ -121,26 +119,38 @@ internal object CocPushManager {
         if (accountId.isBlank() || syncingAccountId == accountId) return
 
         scope.launch {
-            if (syncedAccountId != accountId) {
-                syncingAccountId = accountId
-                try {
-                    if (!syncServerWatchlist(appContext, accountId)) {
-                        syncedAccountId = null
-                        return@launch
-                    }
-                } finally {
-                    syncingAccountId = null
+            syncingAccountId = accountId
+            try {
+                val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@launch
+                if (serverTrackedCount == 0 || !isConfigured() || !notificationsAllowed(appContext)) {
+                    unregisterSavedToken(appContext, accountId)
+                    return@launch
                 }
+                initialize(appContext)
+                FirebaseApp.getApps(appContext)
+                    .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+                    ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
+                val token = obtainToken(appContext) ?: return@launch
+                runCatching { registerTokenForCurrentAccount(appContext, token) }
+            } finally {
+                syncingAccountId = null
             }
-            if (CocTrackedClanStore.list(appContext).isEmpty()) return@launch
-            if (!isConfigured() || !notificationsAllowed(appContext)) return@launch
-            initialize(appContext)
-            FirebaseApp.getApps(appContext)
-                .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
-                ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
-            val token = obtainToken(appContext) ?: return@launch
-            runCatching { registerTokenForCurrentAccount(appContext, token) }
         }
+    }
+
+    private suspend fun unregisterSavedToken(context: Context, accountId: String) {
+        val appContext = context.applicationContext
+        val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val token = preferences.getString("registered_" + accountId, null)
+        if (!token.isNullOrBlank() &&
+            !CocCloudSessionStore.accessToken(appContext).isNullOrBlank()
+        ) {
+            runCatching { CocCloudApi.unregisterPushToken(appContext, token) }
+        }
+        FirebaseApp.getApps(appContext)
+            .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+            ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = false }
+        preferences.edit().remove("registered_" + accountId).apply()
     }
 
     fun onNewToken(context: Context, token: String) {
@@ -149,32 +159,34 @@ internal object CocPushManager {
         if (CocCloudSessionStore.cachedMonitoringConsentVersion(appContext) != 1L) return
         if (!isConfigured() || !notificationsAllowed(appContext)) return
         val accountId = CocCloudSessionStore.cachedUserId(appContext).orEmpty()
-        if (accountId.isBlank()) return
+        if (accountId.isBlank() || syncingAccountId == accountId) return
         initialize(appContext)
         FirebaseApp.getApps(appContext)
             .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
             ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
         scope.launch {
-            if (syncedAccountId != accountId && !syncServerWatchlist(appContext, accountId)) return@launch
-            if (CocTrackedClanStore.list(appContext).isEmpty()) return@launch
-            runCatching { registerTokenForCurrentAccount(appContext, token) }
+            syncingAccountId = accountId
+            try {
+                val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@launch
+                if (serverTrackedCount == 0) {
+                    unregisterSavedToken(appContext, accountId)
+                    return@launch
+                }
+                runCatching { registerTokenForCurrentAccount(appContext, token) }
+            } finally {
+                syncingAccountId = null
+            }
         }
     }
 
     suspend fun unregisterCurrentToken(context: Context) {
         val appContext = context.applicationContext
-        if (!isConfigured() || CocCloudSessionStore.accessToken(appContext).isNullOrBlank()) return
-        initialize(appContext)
-        val token = obtainToken(appContext)
-        if (!token.isNullOrBlank()) {
-            runCatching { CocCloudApi.unregisterPushToken(appContext, token) }
-        }
-        FirebaseApp.getApps(appContext)
-            .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
-            ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = false }
         val accountId = CocCloudSessionStore.cachedUserId(appContext).orEmpty()
-        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove("registered_" + accountId).apply()
-        syncedAccountId = null
+        if (accountId.isBlank()) return
+        if (isConfigured()) unregisterSavedToken(appContext, accountId)
+        else {
+            appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove("registered_" + accountId).apply()
+        }
     }
 }
