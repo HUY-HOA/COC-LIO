@@ -82,7 +82,7 @@ internal object CocCloudSessionStore {
         )
         roleCache = user.role
         CocNotificationSyncScheduler.schedule(context)
-        if (CocTrackedClanStore.list(context).isNotEmpty()) CocClanTrackingScheduler.schedule(context)
+        CocPushManager.ensureRegistered(context)
     }
 
     private fun writeEncryptedProfile(context: Context, profile: JSONObject) {
@@ -408,8 +408,56 @@ internal object CocCloudApi {
         )
     }
 
+    suspend fun registerPushToken(context: Context, token: String) {
+        require(token.isNotBlank()) { "Thiếu mã đăng ký thông báo." }
+        request(
+            context,
+            "/api/push/register",
+            "POST",
+            JSONObject().put("token", token),
+            authenticated = true
+        )
+    }
+
+    suspend fun unregisterPushToken(context: Context, token: String) {
+        if (token.isBlank()) return
+        request(
+            context,
+            "/api/push/unregister",
+            "POST",
+            JSONObject().put("token", token),
+            authenticated = true
+        )
+    }
+
+    suspend fun addTrackedClan(context: Context, tag: String, name: String) {
+        require(tag.isNotBlank()) { "Thiếu Clan Tag." }
+        request(
+            context,
+            "/api/tracking/clans",
+            "POST",
+            JSONObject().put("tag", tag).put("name", name),
+            authenticated = true
+        )
+    }
+
+    suspend fun removeTrackedClan(context: Context, tag: String) {
+        require(tag.isNotBlank()) { "Thiếu Clan Tag." }
+        request(
+            context,
+            "/api/tracking/clans/remove",
+            "POST",
+            JSONObject().put("tag", tag),
+            authenticated = true
+        )
+    }
+
+    suspend fun listServerTrackedClans(context: Context): JSONObject =
+        request(context, "/api/tracking/clans", "GET", authenticated = true)
+
     suspend fun signOut(context: Context) {
         if (!CocCloudSessionStore.accessToken(context).isNullOrBlank()) {
+            runCatching { CocPushManager.unregisterCurrentToken(context) }
             runCatching {
                 request(context, "/api/auth/logout", "POST", JSONObject(), authenticated = true)
             }
