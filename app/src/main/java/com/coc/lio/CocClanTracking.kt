@@ -104,6 +104,18 @@ internal object CocTrackedClanStore {
         write(context, items)
     }
 
+    fun updateServerMetadata(context: Context, tag: String, name: String, lastCheckedAt: Long) {
+        val items = list(context).toMutableList()
+        val index = items.indexOfFirst { it.tag.equals(tag, ignoreCase = true) }
+        if (index < 0) return
+        val old = items[index]
+        items[index] = old.copy(
+            name = name.ifBlank { old.name },
+            lastCheckedAt = lastCheckedAt
+        )
+        write(context, items)
+    }
+
     fun remove(context: Context, tag: String) {
         write(context, list(context).filterNot { it.tag.equals(tag, ignoreCase = true) })
     }
