@@ -9,11 +9,12 @@ CREATE TABLE IF NOT EXISTS tracked_targets (
   created_at INTEGER NOT NULL,
   last_checked_at INTEGER NOT NULL DEFAULT 0,
   next_check_at INTEGER NOT NULL DEFAULT 0,
+  lock_until INTEGER NOT NULL DEFAULT 0,
   UNIQUE(user_id, target_type, tag)
 );
 
 CREATE INDEX IF NOT EXISTS idx_tracked_targets_due
-ON tracked_targets(next_check_at, created_at);
+ON tracked_targets(next_check_at, lock_until, created_at);
 
 CREATE INDEX IF NOT EXISTS idx_tracked_targets_user
 ON tracked_targets(user_id, created_at DESC);
