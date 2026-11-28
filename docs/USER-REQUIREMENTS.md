@@ -70,6 +70,12 @@
 - Việc tải ảnh hoặc ánh xạ artwork không được quyết định việc hiển thị huy hiệu: nếu có `lvl` hợp lệ thì vẫn hiện số cấp khi ảnh chưa có, chưa tải được hoặc đang ngoại tuyến. Không tạo ảnh game giả, không gọi Clash of Clans API và không sửa JSON gốc để làm huy hiệu.
 - Không tự tạo huy hiệu Clan/cấp Clan từ Player Tag; chỉ hiển thị khi một trường cấp Clan thực sự có trong JSON và được xác minh. Định dạng export hiện được kiểm chứng không khai báo nhóm Clan.
 
+### Tra cứu Clash of Clans qua API
+- COC-LIO và BOT-COC-LIO là hai sản phẩm độc lập; không gọi API, backend, Worker hoặc khóa bí mật của nhau.
+- COC-LIO có proxy API riêng trên Worker COC-LIO, rate limit riêng và secret riêng. Có thể cùng dùng nguồn API dữ liệu Clash of Clans nhưng không phụ thuộc BOT Discord.
+- Chỉ gửi tag/từ khóa/bộ lọc do người dùng chủ động nhập. Không tự trích tag từ JSON đã lưu; không gửi JSON làng, lịch sử JSON hoặc hồ sơ Google cho nhà cung cấp API.
+- Không lưu lịch sử tìm kiếm; không nhúng khóa API vào APK. Chức năng API trực tuyến yêu cầu phiên COC-LIO hợp lệ và quyền truy cập ở phía Worker.
+
 ### Cộng đồng và JSON chia sẻ
 - Chat cộng đồng có nút gửi JSON rõ ràng.
 - Tab JSON chia sẻ chỉ lưu các JSON nhận từ người dùng khác, không trộn lẫn với JSON làng tự nhập của chính người dùng.
