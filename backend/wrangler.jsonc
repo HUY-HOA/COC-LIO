@@ -15,6 +15,12 @@
       "namespace_id": "63002",
       "simple": { "limit": 30, "period": 60 }
     }
+    ,
+    {
+      "name": "COC_LOOKUP_LIMITER",
+      "namespace_id": "63003",
+      "simple": { "limit": 30, "period": 60 }
+    }
   ],
   "assets": {
     "directory": "../website",
