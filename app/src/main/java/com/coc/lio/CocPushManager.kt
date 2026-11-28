@@ -72,7 +72,7 @@ internal object CocPushManager {
         }
         for (index in 0 until remote.length()) {
             val item = remote.optJSONObject(index) ?: continue
-            val tag = item.optString("tag").trim().uppercase()
+            val tag = "#" + item.optString("tag").trim().removePrefix("#").uppercase()
             if (tag.isBlank()) continue
             val name = item.optString("name").ifBlank { tag }
             CocTrackedClanStore.updateLastChecked(
