@@ -46,7 +46,7 @@ Clash of Clans, Supercell and all related game marks and game artwork belong to 
 COC-LIO's optional in-app lookup requests public game data through the RoyaleAPI Clash of Clans proxy endpoint:
 
 - API base: https://cocproxy.royaleapi.dev/v1
-- The app sends only the Player Tag, Clan Tag, search filters, or pagination parameters the user explicitly submits for a lookup.
-- The app does not upload village-export JSON, locally saved JSON history, Google profile data, or game credentials to this API.
+- The app sends Player Tags, Clan Tags, filters, and pagination parameters for lookups explicitly initiated by the user. When the user opts a clan into the on-device watchlist, WorkManager can send that saved Clan Tag again for periodic public-profile checks (best-effort, approximately every six hours when connected).
+- Search history (up to 25 items) and the clan watchlist (up to 10 clans) remain local to the device and are not synchronized to D1. The app does not upload village-export JSON, locally saved JSON history, Google profile data, or game credentials to this API.
 - The COC-LIO Worker holds its own API credential as a server-side secret. It is not included in Android builds and is not shared automatically with BOT-COC-LIO.
 - API response availability and fields are controlled by the upstream public API and may change independently of COC-LIO.
