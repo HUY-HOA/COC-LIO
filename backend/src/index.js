@@ -544,7 +544,7 @@ async function lookupCocApi(request, env, session) {
 
 
 const MAX_TRACKED_TARGETS_PER_USER = 10;
-const TRACKING_BATCH_SIZE = 10;
+const TRACKING_BATCH_SIZE = 50;
 const TRACKING_CONCURRENCY = 5;
 const TRACKING_INTERVAL_SECONDS = 60;
 let fcmTokenCache = null;
@@ -633,7 +633,7 @@ function trackingValue(value) {
   return String(value);
 }
 
-function diffTrackedSnapshots(targetType, previous, current) {
+export function diffTrackedSnapshots(targetType, previous, current) {
   const changes = [];
   const scalarLabels = targetType === "player"
     ? {
@@ -675,8 +675,17 @@ function diffTrackedSnapshots(targetType, previous, current) {
         const oldItem = oldItems.get(name);
         if (!oldItem) {
           changes.push(label + " mới: " + name + (item.level === null ? "" : " Lv." + item.level));
-        } else if (oldItem.level !== item.level) {
-          changes.push(label + " " + name + ": Lv." + trackingValue(oldItem.level) + " → Lv." + trackingValue(item.level));
+        } else if (
+          oldItem.level !== item.level ||
+          oldItem.maxLevel !== item.maxLevel ||
+          oldItem.isActive !== item.isActive ||
+          oldItem.village !== item.village
+        ) {
+          changes.push(
+            label + " " + name + ": Lv." + trackingValue(oldItem.level) +
+            " → Lv." + trackingValue(item.level) +
+            (oldItem.maxLevel !== item.maxLevel ? " (max " + trackingValue(oldItem.maxLevel) + " → " + trackingValue(item.maxLevel) + ")" : "")
+          );
         }
       }
     }
@@ -747,18 +756,25 @@ async function createTrackingNotification(env, target, changes, snapshot) {
     "INSERT INTO notifications (id, user_id, type, title, body, payload_json, created_at) " +
     "SELECT ?, id, 'system', ?, ?, ?, ? FROM users WHERE id = ? AND status = 'ACTIVE'"
   ).bind(id, title, body, JSON.stringify(payload), Math.floor(Date.now() / 1000), target.user_id).run();
-  await sendFcmToUser(env, target.user_id, {
-    title,
-    body,
-    data: {
-      type: "coc_tracking",
-      targetType: target.target_type,
-      targetTag: target.tag,
-      targetId: target.id,
-      notificationId: id
-    }
-  });
-  return { id, title, body, changes };
+  let push = { sent: 0, configured: false };
+  try {
+    push = await sendFcmToUser(env, target.user_id, {
+      title,
+      body,
+      data: {
+        type: "coc_tracking",
+        title,
+        body,
+        targetType: target.target_type,
+        targetTag: target.tag,
+        targetId: target.id,
+        notificationId: id
+      }
+    });
+  } catch {
+    // D1 inbox remains the durable fallback; a transient FCM failure must not duplicate the change event.
+  }
+  return { id, title, body, changes, push };
 }
 
 async function processTrackedTarget(env, target) {
@@ -811,19 +827,19 @@ async function addTrackingTarget(request, env, session) {
     throw new HttpError(400, "invalid_tracking_type", "Chỉ hỗ trợ theo dõi người chơi hoặc bang hội.");
   }
   const tag = cleanTrackedTag(body.tag);
+  const existing = await env.DB.prepare(
+    "SELECT id FROM tracked_targets WHERE user_id = ? AND target_type = ? AND tag = ?"
+  ).bind(session.user_id, targetType, tag).first();
   const count = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM tracked_targets WHERE user_id = ?"
   ).bind(session.user_id).first();
-  if (Number(count?.total || 0) >= MAX_TRACKED_TARGETS_PER_USER) {
-    const duplicate = await env.DB.prepare(
-      "SELECT id FROM tracked_targets WHERE user_id = ? AND target_type = ? AND tag = ?"
-    ).bind(session.user_id, targetType, tag).first();
-    if (!duplicate) throw new HttpError(409, "tracking_limit_reached", "Mỗi tài khoản được theo dõi tối đa 10 hồ sơ.");
+  if (Number(count?.total || 0) >= MAX_TRACKED_TARGETS_PER_USER && !existing) {
+    throw new HttpError(409, "tracking_limit_reached", "Mỗi tài khoản được theo dõi tối đa 10 hồ sơ.");
   }
   await enforceCocLookupRateLimit(env, session.user_id);
   const snapshot = await fetchTrackedCocData(env, targetType, tag);
   const now = Math.floor(Date.now() / 1000);
-  const id = crypto.randomUUID().replace(/-/g, "");
+  const id = existing?.id || crypto.randomUUID().replace(/-/g, "");
   await env.DB.prepare(
     "INSERT INTO tracked_targets (id, user_id, target_type, tag, display_name, snapshot_json, created_at, last_checked_at, next_check_at) " +
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
@@ -975,14 +991,10 @@ async function sendFcmToUser(env, userId, notification) {
         body: JSON.stringify({
           message: {
             token,
-            notification: {
-              title: String(notification.title || "COC-LIO").slice(0, 120),
-              body: String(notification.body || "").slice(0, 1000)
-            },
             data: messageData,
             android: {
               priority: "HIGH",
-              notification: { channel_id: "coc_lio_tracking", sound: "default" }
+              ttl: "60s"
             }
           }
         })
