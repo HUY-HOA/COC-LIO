@@ -526,6 +526,47 @@ fun CocApiLookupScreen() {
         }
     }
 
+    fun refreshAllTracked() {
+        scope.launch {
+            if (isLoading) return@launch
+            isLoading = true
+            errorMessage = null
+            feedbackMessage = null
+            var changedClans = 0
+            var checkedClans = 0
+            var firstError: String? = null
+            try {
+                CocTrackedClanStore.list(context).take(10).forEach { clan ->
+                    try {
+                        val result = CocLookupApi.lookup(context, "clan", mapOf("tag" to clan.tag))
+                        val data = result.optJSONObject("data")
+                            ?: throw IllegalStateException("API không trả về hồ sơ bang hội.")
+                        val changes = CocTrackedClanStore.changedFields(clan.snapshot, data)
+                        CocTrackedClanStore.updateSnapshot(context, clan.tag, data)
+                        checkedClans++
+                        if (changes.isNotEmpty()) {
+                            changedClans++
+                            val name = data.optString("name").ifBlank { clan.name }
+                            CocLocalNotificationCenter.show(
+                                context,
+                                "clan-manual-all:${clan.tag}:${data.toString().hashCode()}",
+                                "Bang hội có thay đổi: $name",
+                                changes.take(5).joinToString("\n")
+                            )
+                        }
+                    } catch (error: Exception) {
+                        if (firstError == null) firstError = error.message ?: "Không thể kiểm tra ${clan.name}."
+                    }
+                }
+                feedbackMessage = "Đã kiểm tra $checkedClans/${trackedItems.size} bang hội; phát hiện thay đổi ở $changedClans hội."
+                if (firstError != null) errorMessage = firstError
+                trackedItems = CocTrackedClanStore.list(context)
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
     val resultData = response?.opt("data")
     val resultObject = resultData as? JSONObject
     val paging = resultObject?.optJSONObject("paging")
@@ -741,8 +782,8 @@ fun CocApiLookupScreen() {
                 Text("BANG HỘI ĐANG THEO DÕI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 TextButton(onClick = {
                     trackedItems = CocTrackedClanStore.list(context)
-                    trackedItems.firstOrNull()?.let { refreshTrackedClan(it) }
-                }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra đầu tiên", fontSize = 9.sp) }
+                    refreshAllTracked()
+                }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
             Text("Tối đa 10 hội trên thiết bị. COC-LIO tự kiểm tra nền khoảng 6 giờ/lần khi có mạng; Android có thể trì hoãn tác vụ.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (trackedItems.isEmpty()) Text("Chưa theo dõi hội nào. Mở hồ sơ bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
