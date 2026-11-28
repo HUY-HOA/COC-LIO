@@ -767,9 +767,8 @@ fun CocApiLookupScreen() {
 
         if (activePanel == "tracking") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("BANG HỘI ĐANG THEO DÕI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("HỒ SƠ ĐANG THEO DÕI", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 TextButton(onClick = {
-                    trackedItems = CocTrackedClanStore.list(context)
                     refreshAllTracked()
                 }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
@@ -854,7 +853,7 @@ fun CocApiLookupScreen() {
             if (command.subject == "clan" && resultObject != null) {
                 val tag = resultObject.optString("tag").ifBlank { command.tag }
                 val name = resultObject.optString("name").ifBlank { tag }
-                val alreadyTracked = trackedItems.any { it.tag.equals(tag, ignoreCase = true) }
+                val alreadyTracked = trackedItems.any { it.targetType == "clan" && it.tag.equals(tag, ignoreCase = true) }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CocLookupAction(
                         if (alreadyTracked) "ĐÃ THEO DÕI" else "THEO DÕI HỘI",
