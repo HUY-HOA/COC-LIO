@@ -41,7 +41,7 @@ Trường timer được tính theo timestamp của bản xuất cộng số gi�
 
 COC-LIO có tab **Tra cứu** riêng trong Android, sử dụng API công khai để lấy hồ sơ người chơi, hồ sơ/tìm kiếm bang hội, thành viên, War hiện tại, War Log, CWL, Raid Weekend, Battle Log, lịch sử League, bảng xếp hạng, danh mục League, Gold Pass, địa điểm và nhãn.
 
-- Tra cứu chỉ chạy khi bạn chủ động nhập tag/từ khóa hoặc chọn loại dữ liệu; app không tự gửi Player Tag lấy từ JSON đã lưu.
+- Tra cứu chạy khi bạn chủ động nhập tag/từ khóa hoặc chọn loại dữ liệu; nếu bạn thêm Clan vào danh sách theo dõi, ứng dụng có thể gửi lại Clan Tag đã lưu để kiểm tra hồ sơ nền khoảng 6 giờ/lần khi có mạng. App không tự gửi Player Tag lấy từ JSON đã lưu.
 - Cung cấp hồ sơ Player/Clan, quân đội, anh hùng, trang bị, thú cưng, thần chú, thành tựu, Battle Log, lịch sử League, thành viên, War, War Log, CWL và Raid Weekend; dữ liệu lồng nhau được trình bày thành các thẻ/nhóm dễ đọc.
 - Có tìm bang hội theo tên với bộ lọc địa điểm, số thành viên, cấp hội, điểm hội, tần suất War và nhãn; có bảng xếp hạng Nhà chính, Builder Base và Clan Capital, danh sách League/mùa, Gold Pass, location và labels.
 - Có phân trang API, lịch sử tối đa 25 mục và danh sách theo dõi tối đa 10 bang hội. Lịch sử và danh sách theo dõi chỉ lưu cục bộ trên thiết bị, được tách theo tài khoản COC-LIO; không đồng bộ lịch sử tìm kiếm/tag lên máy chủ.
