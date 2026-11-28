@@ -804,7 +804,18 @@ fun CocApiLookupScreen() {
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             CocLookupAction("Hồ sơ", onClick = { query("clan", mapOf("tag" to clan.tag), "clan", clan.tag, "Bang hội ${clan.name}") }, modifier = Modifier.weight(1f))
                             CocLookupAction("Kiểm tra", enabled = !isLoading, onClick = { refreshTrackedClan(clan) }, modifier = Modifier.weight(1f))
-                            CocLookupAction("Bỏ theo dõi", onClick = { CocTrackedClanStore.remove(context, clan.tag); reloadLocalLists() }, modifier = Modifier.weight(1f))
+                            CocLookupAction("Bỏ theo dõi", onClick = {
+                                scope.launch {
+                                    try {
+                                        CocCloudApi.removeTrackedClan(context, clan.tag)
+                                        CocTrackedClanStore.remove(context, clan.tag)
+                                        reloadLocalLists()
+                                        feedbackMessage = "Đã tắt theo dõi máy chủ cho ${clan.name}."
+                                    } catch (error: Exception) {
+                                        feedbackMessage = "Không thể tắt theo dõi máy chủ: " + (error.message ?: "Lỗi kết nối.")
+                                    }
+                                }
+                            }, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -864,9 +875,21 @@ fun CocApiLookupScreen() {
                         if (alreadyTracked) "ĐÃ THEO DÕI" else "THEO DÕI HỘI",
                         enabled = !alreadyTracked && tag.isNotBlank() && trackedItems.size < 10,
                         onClick = {
-                            val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
-                            reloadLocalLists()
-                            feedbackMessage = if (saved) "Đã thêm $name vào danh sách theo dõi trên thiết bị." else "Đã đạt giới hạn 10 bang hội theo dõi."
+                            scope.launch {
+                                try {
+                                    CocCloudApi.addTrackedClan(context, tag, name)
+                                    val saved = CocTrackedClanStore.add(context, tag, name, resultObject)
+                                    reloadLocalLists()
+                                    if (saved) {
+                                        CocPushManager.ensureRegistered(context)
+                                        feedbackMessage = "Đã bật theo dõi máy chủ cho $name. Máy chủ sẽ kiểm tra định kỳ và gửi thông báo đẩy khi phát hiện thay đổi."
+                                    } else {
+                                        feedbackMessage = "Danh sách trên thiết bị đã đạt giới hạn 10 bang hội."
+                                    }
+                                } catch (error: Exception) {
+                                    feedbackMessage = "Chưa bật được theo dõi máy chủ: " + (error.message ?: "Lỗi kết nối.")
+                                }
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     )
