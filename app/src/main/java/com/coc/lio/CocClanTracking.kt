@@ -125,7 +125,7 @@ internal object CocTrackedClanStore {
     fun updateLastChecked(context: Context, tag: String, checkedAtMillis: Long) {
         if (checkedAtMillis <= 0L) return
         val items = list(context).toMutableList()
-        val index = items.indexOfFirst { it.tag.equals(tag, ignoreCase = true) }
+        val index = items.indexOfFirst { normalizeTag(it.tag) == normalizeTag(tag) }
         if (index < 0) return
         val old = items[index]
         if (checkedAtMillis <= old.lastCheckedAt) return
