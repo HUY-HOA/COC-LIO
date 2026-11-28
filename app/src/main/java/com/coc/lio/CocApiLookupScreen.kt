@@ -772,7 +772,7 @@ fun CocApiLookupScreen() {
                     refreshAllTracked()
                 }, enabled = !isLoading && trackedItems.isNotEmpty()) { Text("Kiểm tra tất cả", fontSize = 9.sp) }
             }
-            Text("Tối đa 10 hồ sơ mỗi tài khoản. Player: theo dõi Nhà chính, cúp, quân, anh hùng, thần chú và trang bị. Clan: theo dõi cấp/điểm, người vào/rời hội, vai trò và Nhà chính thành viên. Cron chạy mỗi phút, mỗi lượt tối đa 1 hồ sơ để phù hợp giới hạn CPU gói Free; 10 hồ sơ có thể cần khoảng 10 phút cho một vòng kiểm tra. API, hàng đợi, mạng và Android có thể làm trễ thêm. Không cần mở app để máy chủ kiểm tra.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tối đa 10 hồ sơ mỗi tài khoản. Player: theo dõi Nhà chính, cúp, quân, anh hùng, thần chú và trang bị. Clan: theo dõi cấp/điểm, người vào/rời hội, vai trò và Nhà chính thành viên. Cron chạy mỗi phút; gói Free xử lý tối đa 1 hồ sơ cho toàn hệ thống mỗi lượt. Đây là hàng đợi chung: N hồ sơ của mọi tài khoản cần tối thiểu khoảng N phút cho một vòng, chưa tính API lỗi/retry. Không cần mở app để máy chủ kiểm tra.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (trackedItems.isEmpty()) Text("Chưa theo dõi hồ sơ nào. Mở hồ sơ người chơi hoặc bang hội rồi chọn Theo dõi.", fontSize = 11.sp)
             trackedItems.forEach { target ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
