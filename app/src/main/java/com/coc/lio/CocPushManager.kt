@@ -13,6 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import kotlin.coroutines.resume
@@ -20,7 +22,7 @@ import kotlin.coroutines.resume
 internal object CocPushManager {
     private const val PREFS = "coc_lio_fcm"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var syncingAccountId: String? = null
+    private val syncMutex = Mutex()
 
     fun initialize(context: Context) {
         if (!isConfigured()) return
@@ -116,11 +118,10 @@ internal object CocPushManager {
         if (CocCloudSessionStore.accessToken(appContext).isNullOrBlank()) return
         if (CocCloudSessionStore.cachedMonitoringConsentVersion(appContext) != 1L) return
         val accountId = CocCloudSessionStore.cachedUserId(appContext).orEmpty()
-        if (accountId.isBlank() || syncingAccountId == accountId) return
+        if (accountId.isBlank()) return
 
         scope.launch {
-            syncingAccountId = accountId
-            try {
+            syncMutex.withLock {
                 val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@launch
                 if (serverTrackedCount == 0 || !isConfigured() || !notificationsAllowed(appContext)) {
                     unregisterSavedToken(appContext, accountId)
@@ -132,8 +133,6 @@ internal object CocPushManager {
                     ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
                 val token = obtainToken(appContext) ?: return@launch
                 runCatching { registerTokenForCurrentAccount(appContext, token) }
-            } finally {
-                syncingAccountId = null
             }
         }
     }
@@ -159,22 +158,19 @@ internal object CocPushManager {
         if (CocCloudSessionStore.cachedMonitoringConsentVersion(appContext) != 1L) return
         if (!isConfigured() || !notificationsAllowed(appContext)) return
         val accountId = CocCloudSessionStore.cachedUserId(appContext).orEmpty()
-        if (accountId.isBlank() || syncingAccountId == accountId) return
+        if (accountId.isBlank()) return
         initialize(appContext)
         FirebaseApp.getApps(appContext)
             .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
             ?.let { FirebaseMessaging.getInstance(it).isAutoInitEnabled = true }
         scope.launch {
-            syncingAccountId = accountId
-            try {
-                val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@launch
+            syncMutex.withLock {
+                val serverTrackedCount = syncServerWatchlist(appContext, accountId) ?: return@withLock
                 if (serverTrackedCount == 0) {
                     unregisterSavedToken(appContext, accountId)
-                    return@launch
+                    return@withLock
                 }
                 runCatching { registerTokenForCurrentAccount(appContext, token) }
-            } finally {
-                syncingAccountId = null
             }
         }
     }
