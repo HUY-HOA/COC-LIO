@@ -85,3 +85,58 @@ internal object CocTrackedPlayerStore {
         write(context, list(context).filterNot { it.tag.equals(tag, ignoreCase = true) })
     }
 }
+
+
+internal data class CocPendingTrackingRemoval(val kind: String, val tag: String)
+
+internal object CocPendingTrackingRemovalStore {
+    private const val PREFS = "coc_lio_pending_tracking_removals"
+
+    private fun accountKey(context: Context): String {
+        val identity = CocCloudSessionStore.cachedUserId(context)
+            ?: CocCloudSessionStore.cachedEmail(context)
+            ?: "no-account"
+        val safe = identity.trim().replace(Regex("[^A-Za-z0-9_-]"), "_").take(90)
+        return "pending_" + safe.ifBlank { "no-account" }
+    }
+
+    fun list(context: Context): List<CocPendingTrackingRemoval> {
+        val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(accountKey(context), null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val kind = item.optString("kind")
+                    val tag = item.optString("tag").trim().uppercase()
+                    if ((kind == "player" || kind == "clan") &&
+                        tag.matches(Regex("[0289PYLQGRJCUV]{3,15}"))
+                    ) add(CocPendingTrackingRemoval(kind, tag))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun add(context: Context, kind: String, tag: String) {
+        if (kind != "player" && kind != "clan") return
+        val normalized = tag.trim().removePrefix("#").uppercase()
+        if (!normalized.matches(Regex("[0289PYLQGRJCUV]{3,15}"))) return
+        val updated = (list(context) + CocPendingTrackingRemoval(kind, normalized))
+            .distinctBy { it.kind + ":" + it.tag }
+            .take(20)
+        val array = JSONArray()
+        updated.forEach { array.put(JSONObject().put("kind", it.kind).put("tag", it.tag)) }
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(accountKey(context), array.toString()).apply()
+    }
+
+    fun remove(context: Context, kind: String, tag: String) {
+        val normalized = tag.trim().removePrefix("#").uppercase()
+        val array = JSONArray()
+        list(context).filterNot { it.kind == kind && it.tag == normalized }
+            .forEach { array.put(JSONObject().put("kind", it.kind).put("tag", it.tag)) }
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(accountKey(context), array.toString()).apply()
+    }
+}
