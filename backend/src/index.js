@@ -893,7 +893,7 @@ async function adminPublishNotification(request, env, session) {
 
 async function updateAppUpdatePolicy(request, env, session) {
   requireOwner(session);
-  const body = await readBody(request, 12000);
+  const body = await readBody(request, 100000);
   if (body.announcement !== true) {
     throw new HttpError(400, "update_announcement_required", "Chỉ chấp nhận lệnh thông báo cập nhật không bắt buộc.");
   }
@@ -1214,9 +1214,11 @@ async function runCocTrackingMonitor(env) {
     "COALESCE(MAX(t.display_name), '#' || s.tag) AS display_name " +
     "FROM coc_tracking_snapshots s JOIN coc_tracking_targets t " +
     "ON t.kind = s.kind AND t.tag = s.tag " +
-    "WHERE s.next_check_at <= ? GROUP BY s.kind, s.tag, s.snapshot_json " +
+    "JOIN users u ON u.id = t.user_id AND u.status = 'ACTIVE' " +
+    "AND u.required_consent_version = ? " +
+    "WHERE s.next_check_at <= ? GROUP BY s.kind, s.tag, s.snapshot_json, s.next_check_at " +
     "ORDER BY s.next_check_at ASC LIMIT ?"
-  ).bind(now, MAX_TRACKING_CHECKS_PER_CRON).all();
+  ).bind(REQUIRED_CONSENT_VERSION, now, MAX_TRACKING_CHECKS_PER_CRON).all();
   let checked = 0;
   let changedCount = 0;
   for (const target of dueResult.results || []) {
@@ -1281,8 +1283,9 @@ async function runCocTrackingMonitor(env) {
     if (!changes.length) continue;
     changedCount++;
     const subscribers = await env.DB.prepare(
-      "SELECT user_id FROM coc_tracking_targets WHERE kind = ? AND tag = ?"
-    ).bind(target.kind, target.tag).all();
+      "SELECT t.user_id FROM coc_tracking_targets t JOIN users u ON u.id = t.user_id " +
+      "WHERE t.kind = ? AND t.tag = ? AND u.status = 'ACTIVE' AND u.required_consent_version = ?"
+    ).bind(target.kind, target.tag, REQUIRED_CONSENT_VERSION).all();
     const title = (target.kind === "player" ? "Làng người chơi thay đổi: " : "Bang hội thay đổi: ") +
       String(data.name || target.display_name || "#" + target.tag).slice(0, 100);
     const body = changes.slice(0, 5).join("\n").slice(0, 1000);
@@ -1348,7 +1351,7 @@ export default {
         const session = await requireSession(request, env);
         return jsonResponse(request, await saveCocTracking(request, env, session), 201, env);
       }
-      if (path === "/api/coc/tracking" && request.method === "DELETE") {
+      if (path === "/api/coc/tracking/remove" && request.method === "POST") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await removeCocTracking(request, env, session), 200, env);
       }
@@ -1356,7 +1359,7 @@ export default {
         const session = await requireSession(request, env);
         return jsonResponse(request, await registerFcmDevice(request, env, session), 200, env);
       }
-      if (path === "/api/push/register" && request.method === "DELETE") {
+      if (path === "/api/push/unregister" && request.method === "POST") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await unregisterFcmDevice(request, env, session), 200, env);
       }
