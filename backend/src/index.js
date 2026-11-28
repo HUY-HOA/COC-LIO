@@ -733,6 +733,9 @@ async function listTrackedClans(env, session) {
 
 async function addTrackedClan(request, env, session) {
   requireMonitoringConsent(session);
+  if (!env.FCM_SERVICE_ACCOUNT_JSON) {
+    throw new HttpError(503, "fcm_not_configured", "Thông báo đẩy COC-LIO chưa được cấu hình. Vui lòng thử lại sau.");
+  }
   await enforceCocLookupRateLimit(env, session.user_id);
   const body = await readBody(request, 4000);
   const rawTag = typeof body.tag === "string" ? body.tag.trim() : "";
