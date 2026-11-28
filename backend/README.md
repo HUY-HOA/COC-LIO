@@ -91,3 +91,14 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 - Android WorkManager chạy một lần sau đăng nhập và định kỳ tối thiểu 15 phút khi có mạng; NotificationCompat hiển thị thông báo cục bộ và đánh dấu đã nhận sau khi Android chấp nhận hiển thị.
 - Người dùng cần cấp quyền POST_NOTIFICATIONS trên Android 13+. Từ chối quyền không làm mất thông báo trên D1; ứng dụng có thể đồng bộ lại sau khi quyền được cấp.
 - Đây không phải push tức thời: Doze, tiết kiệm pin, chính sách OEM, mất mạng hoặc force-stop có thể trì hoãn/gián đoạn việc kiểm tra. Không dùng Firebase/FCM hay dịch vụ push ngoài.
+
+
+## Tra cứu Clash of Clans độc lập trong COC-LIO
+
+COC-LIO có proxy API tra cứu riêng tại `GET /api/coc/lookup`. API yêu cầu phiên COC-LIO hợp lệ, xác nhận dữ liệu tài khoản hiện hành và giới hạn 30 yêu cầu/phút cho mỗi tài khoản. Các endpoint chỉ cho phép GET theo danh sách tài nguyên đã định nghĩa; tag, ID, bộ lọc và con trỏ phân trang được xác thực trước khi gọi upstream. Response bị giới hạn 8 MiB và timeout 12 giây.
+
+Nguồn upstream là `https://cocproxy.royaleapi.dev/v1`, cùng loại nguồn dữ liệu Clash of Clans mà BOT-COC-LIO sử dụng. Tuy nhiên, COC-LIO có Worker, route, rate limit và secret riêng; không gọi endpoint hoặc Worker của BOT Discord. Khóa được lưu ở Cloudflare Worker Secret có tên `COC_API_TOKEN`, không đưa vào APK, biến vars, D1 hoặc log.
+
+Để cấp khóa riêng cho COC-LIO, thêm GitHub Actions Secret `COC_LIO_COC_API_TOKEN` vào repository `HUY-HOA/COC-LIO`. Workflow deploy sẽ chuyển secret này vào Worker bằng `wrangler secret put`; secret của BOT-COC-LIO không được đọc hoặc dùng chung tự động. Nếu chưa thêm secret, đăng nhập và các chức năng hiện tại vẫn triển khai bình thường; màn hình tra cứu báo dịch vụ chưa cấu hình.
+
+Các loại tài nguyên được cho phép gồm Player profile/Battle Log/League history; Clan profile/search/members/Current War/War Log/CWL/Raid Weekend; CWL war; Locations; các bảng xếp hạng Home Village/Builder Base/Clan Capital; League catalogues/seasons; Gold Pass hiện tại và Clan/Player labels. API chỉ truy vấn khi người dùng chủ động gửi tag hoặc bộ lọc. COC-LIO không tự gửi JSON làng, không đọc Player Tag từ lịch sử JSON để tra cứu, và không lưu lịch sử tìm kiếm.
