@@ -19,6 +19,16 @@ android {
         val cocApiBaseUrl = System.getenv("COC_API_BASE_URL")
             ?: "https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev"
         buildConfigField("String", "COC_API_BASE_URL", "\"" + cocApiBaseUrl.replace("\"", "") + "\"")
+        val fcmConfig = mapOf(
+            "FCM_PROJECT_ID" to "FCM_PROJECT_ID",
+            "FCM_APPLICATION_ID" to "FCM_APPLICATION_ID",
+            "FCM_API_KEY" to "FCM_API_KEY",
+            "FCM_SENDER_ID" to "FCM_SENDER_ID"
+        )
+        fcmConfig.forEach { (field, environment) ->
+            val value = System.getenv(environment).orEmpty()
+            buildConfigField("String", field, "\"" + value.replace("\\", "").replace("\"", "") + "\"")
+        }
     }
 
     signingConfigs {
@@ -71,6 +81,8 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-messaging")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.credentials:credentials:1.6.0")
