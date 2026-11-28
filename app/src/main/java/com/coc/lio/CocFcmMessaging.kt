@@ -21,12 +21,12 @@ internal object CocFcmRegistration {
 
     fun initialize(context: Context) {
         createTrackingChannel(context)
-        val app = firebaseApp(context) ?: return
-        FirebaseMessaging.getInstance(app).token
+        if (!initializeFirebaseApp(context)) return
+        FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token -> persistAndRegister(context, token) }
     }
 
-    private fun firebaseApp(context: Context): FirebaseApp? {
+    private fun initializeFirebaseApp(context: Context): Boolean {
         val options = FirebaseOptions.Builder()
             .setApiKey(BuildConfig.FIREBASE_API_KEY)
             .setApplicationId(BuildConfig.FIREBASE_APP_ID)
@@ -38,11 +38,12 @@ internal object CocFcmRegistration {
             BuildConfig.FIREBASE_APP_ID.isBlank() ||
             BuildConfig.FIREBASE_PROJECT_ID.isBlank() ||
             BuildConfig.FIREBASE_SENDER_ID.isBlank()
-        ) return null
-        return runCatching { FirebaseApp.getInstance() }.getOrElse {
-            runCatching { FirebaseApp.initializeApp(context.applicationContext, options) }
-                .getOrNull() ?: runCatching { FirebaseApp.getInstance() }.getOrNull()
-        }
+        ) return false
+        return runCatching {
+            FirebaseApp.getInstance()
+        }.isSuccess || runCatching {
+            FirebaseApp.initializeApp(context.applicationContext, options) != null
+        }.getOrDefault(false)
     }
 
     fun persistAndRegister(context: Context, token: String) {
@@ -56,8 +57,8 @@ internal object CocFcmRegistration {
     }
 
     fun registerStoredToken(context: Context) {
-        val app = firebaseApp(context) ?: return
-        FirebaseMessaging.getInstance(app).token
+        if (!initializeFirebaseApp(context)) return
+        FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token -> persistAndRegister(context, token) }
     }
 
