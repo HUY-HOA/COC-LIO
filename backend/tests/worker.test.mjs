@@ -377,7 +377,7 @@ test("COC lookup requires the current account-data consent", async () => {
     email_verified: 1
   }, 0);
   const response = await worker.fetch(
-    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%23ABC123", {
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/coc/lookup?type=player&tag=%232PPQ", {
       headers: { Authorization: "Bearer " + token }
     }),
     { DB: db, COC_LOOKUP_LIMITER: { limit: async () => ({ success: true }) }, COC_API_TOKEN: "test-token" }
