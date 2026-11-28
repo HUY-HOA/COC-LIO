@@ -1177,7 +1177,7 @@ async function sendFcmToUser(env, userId, notification) {
             data: messageData,
             android: {
               priority: "HIGH",
-              ttl: "60s"
+              ttl: "3600s"
             }
           }
         })
