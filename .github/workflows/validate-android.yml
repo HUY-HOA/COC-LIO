@@ -43,6 +43,11 @@ concurrency:
 
 jobs:
   validate:
+    env:
+      FCM_PROJECT_ID: ${{ secrets.COC_LIO_FCM_PROJECT_ID }}
+      FCM_APPLICATION_ID: ${{ secrets.COC_LIO_FCM_APPLICATION_ID }}
+      FCM_API_KEY: ${{ secrets.COC_LIO_FCM_API_KEY }}
+      FCM_SENDER_ID: ${{ secrets.COC_LIO_FCM_SENDER_ID }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
