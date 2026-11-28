@@ -161,7 +161,7 @@ fun CocApiLookupScreen() {
 
     val data = response?.opt("data")
     val objectData = data as? JSONObject
-    val arrayData = data as? JSONArray
+    val locationItems = objectData?.optJSONArray("items")
     val clanItems = objectData?.optJSONArray("items")
 
     Column(
@@ -433,8 +433,8 @@ fun CocApiLookupScreen() {
                 fontSize = 13.sp
             )
 
-            if (activeResource == "locations" && objectData?.optJSONArray("items") != null) {
-                val locations = objectData.optJSONArray("items")!!
+            if (activeResource == "locations" && locationItems != null) {
+                val locations = locationItems
                 Text("Chọn một địa điểm để dùng cho bảng xếp hạng:", fontSize = 11.sp)
                 for (index in 0 until locations.length()) {
                     val item = locations.optJSONObject(index) ?: continue
