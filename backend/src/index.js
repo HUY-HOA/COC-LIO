@@ -1,5 +1,6 @@
 const encoder = new TextEncoder();
-const REQUIRED_CONSENT_VERSION = 4;
+const REQUIRED_CONSENT_VERSION = 3;
+const REQUIRED_MONITORING_CONSENT_VERSION = 1;
 const TERMS_HTML = "<!doctype html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <meta name=\"description\" content=\"Điều khoản sử dụng ứng dụng Android COC-LIO.\">\n  <meta name=\"theme-color\" content=\"#101827\">\n  <link rel=\"canonical\" href=\"https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/terms\">\n  <title>Điều khoản sử dụng — AILIO | COC-LIO</title>\n  <style>\n    :root{color-scheme:dark;--bg:#0b1220;--line:#263b55;--text:#eef5ff;--muted:#b4c3d7;--cyan:#48e8e8}\n    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,\"Segoe UI\",sans-serif}.wrap{width:min(900px,calc(100% - 32px));margin:auto}\n    header{padding:22px 0;border-bottom:1px solid var(--line)}header a,a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.brand{font-weight:850;letter-spacing:.12em}\n    main{padding:38px 0 56px}h1{font-size:clamp(1.9rem,5vw,2.7rem);line-height:1.2;margin:14px 0}h2{font-size:1.2rem;margin:30px 0 8px;color:#bdefff}p,li{color:var(--muted)}ul{padding-left:24px}.meta{color:#8fa8c5;font-size:.92rem}footer{border-top:1px solid var(--line);padding:20px 0 32px;color:var(--muted);font-size:.9rem}\n  </style>\n</head>\n<body>\n  <header><div class=\"wrap\"><a class=\"brand\" href=\"/\">AILIO</a> · <a href=\"/\">Trang chủ COC-LIO</a> · <a href=\"/privacy\">Quyền riêng tư</a></div></header>\n  <main class=\"wrap\">\n    <p class=\"meta\">Có hiệu lực từ ngày 24 tháng 11 năm 2026</p>\n    <h1>Điều khoản sử dụng</h1>\n    <p>Điều khoản này áp dụng cho ứng dụng Android COC-LIO do thương hiệu AILIO vận hành. Khi cài đặt hoặc sử dụng ứng dụng, bạn đồng ý tuân thủ các điều khoản dưới đây.</p>\n\n    <h2>1. Mục đích và phạm vi</h2>\n    <p>COC-LIO là công cụ cộng đồng độc lập giúp người chơi xem và so sánh dữ liệu làng Clash of Clans từ JSON do chính người chơi xuất. Ứng dụng không đăng nhập vào Supercell ID, không yêu cầu mật khẩu trò chơi và không tự truy cập tài khoản trò chơi của bạn.</p>\n\n    <h2>2. Tư cách độc lập</h2>\n    <p>COC-LIO không thuộc sở hữu, không liên kết, không được tài trợ và không được Supercell chứng thực. Clash of Clans, tên gọi, hình ảnh và tài sản liên quan thuộc về Supercell hoặc chủ sở hữu tương ứng. Việc sử dụng nội dung trò chơi phải tuân thủ <a href=\"https://supercell.com/en/fan-content-policy/\" target=\"_blank\" rel=\"noopener noreferrer\">Chính sách nội dung người hâm mộ của Supercell</a> và các quy định áp dụng.</p>\n\n    <h2>3. Trách nhiệm của người dùng</h2>\n    <ul>\n      <li>Chỉ nhập hoặc đồng bộ dữ liệu mà bạn có quyền sử dụng.</li>\n      <li>Không sử dụng ứng dụng để xâm phạm quyền riêng tư, quyền sở hữu trí tuệ hoặc quyền của người khác.</li>\n      <li>Bảo vệ tài khoản Google và thiết bị của bạn; không chia sẻ thông tin đăng nhập.</li>\n      <li>Chỉ cung cấp dữ liệu cần thiết cho tính năng tài khoản; không gửi dữ liệu cá nhân của người khác nếu không có quyền phù hợp.</li>\n    </ul>\n\n    <h2>4. Độ chính xác của dữ liệu</h2>\n    <p>COC-LIO phân tích dữ liệu từ bản JSON mà người dùng cung cấp. Dữ liệu có thể không đầy đủ, không còn mới hoặc thay đổi theo bản cập nhật của trò chơi và nguồn dữ liệu tham chiếu. Đồng hồ nâng cấp và trạng thái hiển thị là ước tính từ dữ liệu đã nhập; bạn cần nhập JSON mới để xác nhận thay đổi trong trò chơi.</p>\n\n    <h2>5. Tài khoản và dịch vụ trực tuyến</h2>\n    <p>Đăng nhập Google được xác thực thông qua Cloudflare Worker. Hồ sơ tài khoản, vai trò, trạng thái truy cập và phiên đăng nhập cần thiết được lưu trong Cloudflare D1. Khi sử dụng chức năng trực tuyến, COC-LIO xử lý hồ sơ tài khoản và thông tin thiết bị/phiên tối thiểu cần thiết để xác thực, duy trì tài khoản, kiểm soát quyền truy cập và bảo vệ dịch vụ. Hồ sơ kỹ thuật chỉ lưu hãng/model thiết bị và phiên bản Android/ứng dụng. JSON Clash of Clans, Player Tag, tên làng và tiến trình được xử lý, lưu trên điện thoại; ứng dụng không tải JSON làng lên máy chủ. COC-LIO dùng Cloudflare Worker và D1 để lưu thông báo tài khoản/cập nhật. WorkManager đồng bộ hộp thư dự phòng khi có mạng. Với Clan bạn chủ động theo dõi, máy chủ lưu Clan Tag và snapshot hồ sơ công khai, gồm danh sách thành viên công khai, rồi kiểm tra theo lịch khoảng mỗi phút. Khi phát hiện thay đổi, máy chủ gửi thông báo đẩy qua Firebase Cloud Messaging (FCM). FCM xử lý token thiết bị và nội dung thông báo; token gắn với tài khoản và được xóa khi đăng xuất hoặc thiết bị token hết hiệu lực. Android/OEM, FCM, mạng và API game có thể trì hoãn thông báo; không cam kết độ trễ bằng 0. COC-LIO chỉ dùng FCM cho thông báo đẩy, không dùng Firebase Auth, Firestore, Analytics, Crashlytics hoặc Performance Monitoring. Ứng dụng không bật Firebase Auth, Firestore, Analytics, Crashlytics, Performance Monitoring hoặc theo dõi thao tác chi tiết trên từng màn hình. Chi tiết được mô tả trong <a href=\"/privacy\">Chính sách quyền riêng tư</a>.</p>\n\n    <h2>6. Quyền sở hữu và giới hạn sử dụng</h2>\n    <p>Mã nguồn và thiết kế riêng của COC-LIO thuộc về chủ dự án hoặc các bên cấp phép tương ứng. Tài sản của trò chơi và thư viện bên thứ ba vẫn thuộc chủ sở hữu của chúng. Bạn không được giả mạo COC-LIO là ứng dụng chính thức của Supercell hoặc dùng ứng dụng để thực hiện hành vi trái pháp luật.</p>\n\n    <h2>7. Tính sẵn sàng và giới hạn trách nhiệm</h2>\n    <p>Ứng dụng được cung cấp theo hiện trạng và có thể thay đổi, gián đoạn hoặc không tương thích với một số thiết bị/bản cập nhật trò chơi. Trong phạm vi pháp luật cho phép, chủ dự án không bảo đảm ứng dụng luôn không có lỗi hoặc dữ liệu hiển thị luôn chính xác tuyệt đối. Bạn chịu trách nhiệm kiểm tra thông tin quan trọng trong trò chơi trước khi đưa ra quyết định.</p>\n\n    <h2>8. Nghiên cứu, phát triển và kiểm thử bảo mật</h2>\n    <p>AILIO có thể thực hiện kiểm thử nội bộ, nghiên cứu kỹ thuật, phân tích lỗi và kiểm tra bảo mật nhằm duy trì, phát triển, phát hiện lỗ hổng và sửa lỗi COC-LIO. Công việc ưu tiên môi trường thử nghiệm và dữ liệu giả lập; nếu cần kiểm tra trên hệ thống đang vận hành, chỉ sử dụng phạm vi dữ liệu tối thiểu cần thiết, giới hạn người được truy cập và che hoặc giả danh thông tin nhận dạng khi phù hợp. Mục đích này không bao gồm quảng cáo, bán dữ liệu hoặc theo dõi hành vi ngoài chức năng ứng dụng.</p>\n    <p>Không tự ý dò quét, khai thác, truy cập dữ liệu hoặc làm gián đoạn tài khoản/hệ thống của người khác. Báo cáo lỗ hổng nên gửi riêng qua <a href=\"https://github.com/HUY-HOA/COC-LIO/security/advisories/new\">GitHub Security Advisory</a>; không đăng chi tiết khai thác, token, mật khẩu, tệp JSON làng hoặc dữ liệu cá nhân lên Issue/Discussion công khai. Chỉ gửi phiên bản bị ảnh hưởng, bước tái hiện an toàn và tác động đã quan sát.</p>\n    <p>Nếu phát hiện sự cố có nguy cơ ảnh hưởng dữ liệu, AILIO sẽ đánh giá phạm vi, hạn chế truy cập/rủi ro, thu hồi phiên hoặc thông tin xác thực liên quan khi cần, khắc phục và thông báo theo pháp luật áp dụng. Các biện pháp bảo vệ làm giảm rủi ro nhưng không thể bảo đảm tuyệt đối rằng sự cố hoặc rò rỉ dữ liệu sẽ không bao giờ xảy ra.</p>\n<h2>9. Thay đổi điều khoản</h2>\n    <p>Điều khoản có thể được cập nhật khi ứng dụng thay đổi. Phiên bản mới được đăng trên trang này cùng ngày hiệu lực. Việc tiếp tục sử dụng sau khi thay đổi có hiệu lực đồng nghĩa với việc bạn chấp nhận điều khoản mới trong phạm vi pháp luật cho phép.</p>\n\n    <h2>10. Liên hệ</h2>\n    <p>Hỗ trợ và phản hồi: <a href=\"mailto:phunghuyhoahaikba@gmail.com\">phunghuyhoahaikba@gmail.com</a>.</p>\n    <p><a href=\"/\">Quay lại trang chủ AILIO · COC-LIO</a></p>\n  </main>\n  <footer><div class=\"wrap\">© 2026 AILIO · Dự án COC-LIO · <a href=\"/privacy\">Chính sách quyền riêng tư</a></div></footer>\n</body>\n</html>\n";
 const PRIVACY_HTML = "<!doctype html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <meta name=\"description\" content=\"Chính sách bảo vệ dữ liệu cá nhân và quyền riêng tư của AILIO đối với ứng dụng COC-LIO.\">\n  <meta name=\"theme-color\" content=\"#101827\">\n  <link rel=\"canonical\" href=\"https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev/privacy\">\n  <title>Chính sách quyền riêng tư — AILIO | COC-LIO</title>\n  <style>\n    :root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#263b55;--text:#eef5ff;--muted:#b4c3d7;--cyan:#48e8e8}\n    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,\"Segoe UI\",sans-serif}.wrap{width:min(860px,calc(100% - 32px));margin:auto}\n    header{padding:22px 0;border-bottom:1px solid var(--line)}header a,a{color:var(--cyan);text-decoration:none}header a:hover,a:hover{text-decoration:underline}.brand{font-weight:850;letter-spacing:.12em}\n    main{padding:34px 0 52px}h1{font-size:clamp(1.9rem,5vw,2.6rem);line-height:1.2;margin:12px 0 8px}h2{font-size:1.12rem;margin:26px 0 6px;color:#bdefff}p,li{color:var(--muted)}p{margin:8px 0}ul{padding-left:22px;margin:8px 0}.meta{color:#8fa8c5;font-size:.9rem}.callout{padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;background:var(--panel);margin:18px 0}\n    footer{border-top:1px solid var(--line);padding:20px 0 30px;color:var(--muted);font-size:.9rem}\n  </style>\n</head>\n<body>\n  <header><div class=\"wrap\"><a class=\"brand\" href=\"/\">AILIO</a> · <a href=\"/\">Trang chủ COC-LIO</a></div></header>\n  <main class=\"wrap\">\n    <p class=\"meta\">Có hiệu lực từ ngày 24 tháng 11 năm 2026 · Cập nhật lần cuối: 24 tháng 11 năm 2026</p>\n    <h1>Chính sách bảo vệ dữ liệu và quyền riêng tư</h1>\n    <p>Chính sách này giải thích cách dữ liệu được xử lý và bảo vệ khi bạn sử dụng ứng dụng Android COC-LIO do thương hiệu <strong>AILIO</strong> vận hành. AILIO là đầu mối tiếp nhận các yêu cầu và câu hỏi liên quan đến dữ liệu cá nhân.</p>\n    <div class=\"callout\">\n      AILIO · Liên hệ về dữ liệu cá nhân: <a href=\"mailto:phunghuyhoahaikba@gmail.com\">phunghuyhoahaikba@gmail.com</a>.\n    </div>\n\n    <h2>1. Dữ liệu được xử lý</h2>\n    <ul>\n      <li><strong>Hồ sơ tài khoản Google:</strong> UID, email, tên hiển thị, họ tên và ảnh hồ sơ theo thông tin Google, tên hiển thị bạn đặt, trạng thái xác minh email và nhà cung cấp đăng nhập.</li>\n      <li><strong>Thông tin duy trì tài khoản:</strong> số lần đăng nhập, số lần mở ứng dụng được ghi nhận khi đồng bộ hồ sơ, cùng các mốc tạo, cập nhật, mở ứng dụng và đăng nhập gần nhất.</li>\n      <li><strong>Thông tin kỹ thuật thiết bị:</strong> hãng, model, thương hiệu, mã sản phẩm và codename; kiến trúc CPU được hệ điều hành công bố; phiên bản Android/API và COC-LIO/build; ngôn ngữ hệ thống, múi giờ, kích thước màn hình và mật độ điểm ảnh. Các trường này được đọc từ thông tin hệ thống thông thường khi đăng nhập.</li>\n      <li><strong>Dữ liệu theo dõi bang hội:</strong> Clan Tag do bạn chủ động chọn, hồ sơ bang hội công khai và danh sách thành viên công khai gồm Player Tag, tên, vai trò và cấp Nhà chính; được lưu trên Cloudflare D1 để so sánh thay đổi.</li>
       <li><strong>Thông tin thông báo đẩy:</strong> mã đăng ký FCM của thiết bị gắn với tài khoản, tiêu đề/nội dung thông báo và trạng thái gửi/đọc cần thiết để định tuyến, gửi và đồng bộ thông báo.</li>
@@ -265,7 +266,7 @@ async function requireSession(request, env) {
   const now = Math.floor(Date.now() / 1000);
   const session = await env.DB.prepare(
     "SELECT s.id AS session_id, s.user_id, u.email, u.display_name, u.preferred_name, " +
-    "u.role, u.status, u.email_verified, u.required_consent_version " +
+    "u.role, u.status, u.email_verified, u.required_consent_version, u.monitoring_consent_version " +
     "FROM sessions s JOIN users u ON u.id = s.user_id " +
     "WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND s.last_seen_at > ?"
   ).bind(tokenHash, now, now - 30 * 24 * 60 * 60).first();
@@ -547,9 +548,12 @@ async function lookupCocApi(request, env, session) {
 
 let fcmAccessTokenCache = null;
 
-function requireCurrentServiceConsent(session) {
+function requireMonitoringConsent(session) {
   if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
-    throw new HttpError(403, "account_data_consent_required", "Vui lòng xác nhận Điều khoản và Quyền riêng tư mới nhất trước khi dùng tính năng trực tuyến.");
+    throw new HttpError(403, "account_data_consent_required", "Vui lòng hoàn tất xác nhận dữ liệu tài khoản trước.");
+  }
+  if (Number(session.monitoring_consent_version || 0) !== REQUIRED_MONITORING_CONSENT_VERSION) {
+    throw new HttpError(403, "clan_monitoring_consent_required", "Bạn cần xác nhận riêng việc lưu Clan Tag, dữ liệu bang hội công khai và mã thiết bị để bật theo dõi máy chủ.");
   }
 }
 
@@ -690,7 +694,7 @@ function clanSnapshotChanges(previous, current) {
 }
 
 async function registerPushToken(request, env, session) {
-  requireCurrentServiceConsent(session);
+  requireMonitoringConsent(session);
   const body = await readBody(request, 8000);
   const token = typeof body.token === "string" ? body.token.trim() : "";
   if (token.length < 40 || token.length > 4096 || /[\r\n]/.test(token)) {
@@ -1085,7 +1089,8 @@ function publicUser(user) {
     preferredName: user.preferred_name || "",
     role: user.role,
     emailVerified: user.email_verified === 1,
-    requiredAccountDataConsentVersion: Number(user.required_consent_version || 0)
+    requiredAccountDataConsentVersion: Number(user.required_consent_version || 0),
+    monitoringConsentVersion: Number(user.monitoring_consent_version || 0)
   };
 }
 
@@ -1228,6 +1233,22 @@ async function saveConsent(request, env, session) {
     "UPDATE users SET required_consent_version = ?, required_consent_at = ?, updated_at = ? WHERE id = ?"
   ).bind(version, now, now, session.user_id).run();
   return { saved: true, version, acceptedAt: now };
+}
+
+async function saveMonitoringConsent(request, env, session) {
+  if (session.required_consent_version !== REQUIRED_CONSENT_VERSION) {
+    throw new HttpError(403, "account_data_consent_required", "Vui lòng hoàn tất xác nhận dữ liệu tài khoản trước.");
+  }
+  const body = await readBody(request, 4000);
+  const version = Number(body.version);
+  if (version !== REQUIRED_MONITORING_CONSENT_VERSION) {
+    throw new HttpError(400, "invalid_monitoring_consent_version", "Phiên bản xác nhận theo dõi không hợp lệ.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    "UPDATE users SET monitoring_consent_version = ?, monitoring_consent_at = ?, updated_at = ? WHERE id = ?"
+  ).bind(version, now, now, session.user_id).run();
+  return { saved: true, monitoringConsentVersion: version, acceptedAt: now };
 }
 
 async function savePreferredName(request, env, session) {
@@ -1567,6 +1588,10 @@ export default {
       if (path === "/api/account/consent" && request.method === "POST") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await saveConsent(request, env, session), 200, env);
+      }
+      if (path === "/api/account/monitoring-consent" && request.method === "POST") {
+        const session = await requireSession(request, env);
+        return jsonResponse(request, await saveMonitoringConsent(request, env, session), 200, env);
       }
       if (path === "/api/account/profile" && (request.method === "POST" || request.method === "PATCH")) {
         const session = await requireSession(request, env);
