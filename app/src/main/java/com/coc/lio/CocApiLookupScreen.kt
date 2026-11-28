@@ -1040,6 +1040,7 @@ fun CocApiLookupScreen() {
                                 )
                                 reloadLocalLists()
                                 if (saved) {
+                                    monitoringConsentGranted = true
                                     CocPushManager.ensureRegistered(context)
                                     feedbackMessage = "Đã đồng ý và bật theo dõi máy chủ cho ${pending.second}."
                                 } else {
