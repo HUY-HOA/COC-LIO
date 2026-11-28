@@ -949,22 +949,6 @@ async function unregisterPushDevice(request, env, session) {
   return { removed: Number(result?.meta?.changes || 0) > 0 };
 }
 
-function base64UrlEncode(value) {
-  const bytes = typeof value === "string" ? encoder.encode(value) : new Uint8Array(value);
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
-  }
-  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-}
-
-function decodeBase64(value) {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-  return bytes;
-}
-
 async function getFcmAccessToken(serviceAccount) {
   const now = Math.floor(Date.now() / 1000);
   if (fcmTokenCache && fcmTokenCache.email === serviceAccount.client_email && fcmTokenCache.expiresAt > now + 60) {
@@ -972,25 +956,25 @@ async function getFcmAccessToken(serviceAccount) {
   }
   const tokenUri = serviceAccount.token_uri || "https://oauth2.googleapis.com/token";
   const issuedAt = now;
-  const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claims = base64UrlEncode(JSON.stringify({
+  const header = base64UrlEncode(encoder.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claims = base64UrlEncode(encoder.encode(JSON.stringify({
     iss: serviceAccount.client_email,
     scope: "https://www.googleapis.com/auth/firebase.messaging",
     aud: tokenUri,
     iat: issuedAt,
     exp: issuedAt + 3600
-  }));
+  })));
   const unsigned = header + "." + claims;
   const pem = String(serviceAccount.private_key || "");
   const privateKeyBase64 = pem.replace(/-----BEGIN PRIVATE KEY-----/g, "")
     .replace(/-----END PRIVATE KEY-----/g, "").replace(/\s/g, "");
   if (!serviceAccount.client_email || !privateKeyBase64) throw new Error("FCM service account is incomplete.");
   const privateKey = await crypto.subtle.importKey(
-    "pkcs8", decodeBase64(privateKeyBase64),
+    "pkcs8", base64UrlDecode(privateKeyBase64),
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
   );
   const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, encoder.encode(unsigned));
-  const assertion = unsigned + "." + base64UrlEncode(signature);
+  const assertion = unsigned + "." + base64UrlEncode(new Uint8Array(signature));
   const response = await fetch(tokenUri, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
