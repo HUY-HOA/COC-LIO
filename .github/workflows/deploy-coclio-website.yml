@@ -91,6 +91,22 @@ jobs:
             exit 0
           fi
           printf '%s' "$COC_LIO_COC_API_TOKEN" | npx --yes wrangler@4 secret put COC_API_TOKEN
+      - name: Configure COC-LIO Firebase Messaging service account
+        working-directory: backend
+        shell: bash
+        env:
+          COC_LIO_FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.COC_LIO_FCM_SERVICE_ACCOUNT_JSON }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" ]]; then
+            echo "::warning::Chưa cấu hình COC_LIO_FCM_SERVICE_ACCOUNT_JSON; server tracking vẫn ghi sự kiện vào D1 nhưng chưa gửi push."
+            exit 0
+          fi
+          printf '%s' "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x.get("project_id") and x.get("client_email") and x.get("private_key"), "FCM service account fields are incomplete"; print("FCM service account JSON is valid.")'
+          printf '%s' "$COC_LIO_FCM_SERVICE_ACCOUNT_JSON" | npx --yes wrangler@4 secret put FCM_SERVICE_ACCOUNT_JSON
+
       - name: Verify Worker, website and OAuth configuration
         shell: bash
         run: |
@@ -116,6 +132,10 @@ jobs:
               raise SystemExit("Worker chưa nhận GOOGLE_CLIENT_ID.")
           if health.get("databaseConfigured") is not True:
               raise SystemExit("Worker chưa kết nối D1.")
+          if health.get("trackingSchedulerConfigured") is not True:
+              raise SystemExit("Worker chưa bật Cron tracking.")
+          if health.get("pushConfigured") is not True:
+              print("::warning::FCM chưa cấu hình service account; push chưa hoạt động, D1 inbox vẫn dùng được.")
 
           checks = {
               "/": "COC-LIO",
