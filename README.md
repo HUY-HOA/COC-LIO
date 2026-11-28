@@ -8,9 +8,9 @@ Tiếng Việt là ngôn ngữ mặc định của toàn bộ giao diện, hộp
 
 ## Nguyên tắc hoạt động
 
-- Không đăng nhập Supercell ID, không yêu cầu API key.
+- Không đăng nhập Supercell ID. Phân tích JSON cục bộ không cần API key; tab tra cứu dữ liệu công khai (tùy chọn) dùng khóa API riêng ở máy chủ COC-LIO, không nhúng vào APK.
 - Phân tích JSON, lưu lịch sử nhập và theo dõi tiến trình cơ bản được thực hiện cục bộ trên điện thoại.
-- Đăng nhập Google và hồ sơ tài khoản cần Internet; JSON làng và lịch sử nhập được xử lý, lưu cục bộ trên điện thoại. Phiên bản hiện tại không đồng bộ JSON lên đám mây.
+- Đăng nhập Google, hồ sơ tài khoản và tab Tra cứu cần Internet; JSON làng và lịch sử nhập được xử lý, lưu cục bộ trên điện thoại. Phiên bản hiện tại không đồng bộ JSON lên đám mây.
 - Không cần kết nối mạng để phân tích JSON đã có và xem dữ liệu đã lưu cục bộ; những nội dung cần tải từ Internet có thể chưa hiển thị khi ngoại tuyến.
 - Mỗi lần nhập là một ảnh chụp dữ liệu tại thời điểm game xuất JSON.
 - Lần nhập đầu tạo mốc ban đầu; lần nhập kế tiếp cùng Player Tag được so sánh để tìm thay đổi.
@@ -46,7 +46,7 @@ GitHub Actions tạo APK Release có chữ ký khi quy trình build được kí
 - Quy tắc đọc JSON tham khảo hướng dẫn nhập/xuất làng của ClashClock và tài liệu theo dõi nâng cấp cộng đồng.
 - Tên theo ID hiện dùng bảng đối chiếu cộng đồng cho JSON export. ID chưa biết vẫn được giữ lại và hiển thị dưới dạng mã số.
 - Cấp độ, tên và dữ liệu có thể thay đổi khi Supercell cập nhật game; bảng đối chiếu cần được rà soát sau các bản cập nhật.
-- Dữ liệu game và hình ảnh được đóng gói/đọc từ các nguồn cộng đồng và nguồn đối chiếu được nêu tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Không sử dụng API tra cứu người chơi/bang hội theo ID hoặc tên. Dữ liệu JSON và lịch sử vẫn được lưu trên điện thoại.
+- Dữ liệu game và hình ảnh được đóng gói/đọc từ các nguồn cộng đồng và nguồn đối chiếu được nêu tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Tab Tra cứu có thể lấy hồ sơ Player/Clan và dữ liệu công khai qua API Clash of Clans khi người dùng chủ động nhập tag hoặc từ khóa.
 - Viền neon, ánh sáng nền và hiệu ứng chuyển ảnh chỉ áp dụng lên giao diện xung quanh; ảnh game gốc không bị chỉnh màu hay biến đổi.
 - Việc sử dụng hình ảnh Supercell phải tuân thủ Fan Content Policy: không thu phí cho nội dung hoặc tính năng nếu chưa được chấp thuận; chính sách có các ngoại lệ chung cho quảng cáo, quyên góp và huấn luyện theo điều kiện riêng. Không được quảng bá cheat, hack, exploit, automation, bot, mod hoặc công cụ trái phép; phải hiển thị tuyên bố rõ ràng rằng đây là nội dung không chính thức.
 
@@ -55,7 +55,7 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 ## Cài đặt, nhắc nâng cấp và tiện ích
 
 - Có tab **Cài đặt** để chọn hồ sơ Google, quyền thông báo và kiểu nhắc tin nhắn hoặc báo thức.
-- Đăng nhập Google được xác thực bằng Cloudflare Worker; hồ sơ tài khoản và phiên được lưu trên Cloudflare D1. Chủ sở hữu có thể xem, khóa/mở khóa hoặc xóa hồ sơ tài khoản. Người dùng phải chấp thuận thông báo dữ liệu trước khi sử dụng chức năng trực tuyến. JSON làng, Player Tag, tên làng và lịch sử nhập chỉ lưu trên thiết bị, không đồng bộ lên đám mây.
+- Đăng nhập Google được xác thực bằng Cloudflare Worker; hồ sơ tài khoản và phiên được lưu trên Cloudflare D1. Chủ sở hữu có thể xem, khóa/mở khóa hoặc xóa hồ sơ tài khoản. Người dùng phải chấp thuận thông báo dữ liệu trước khi sử dụng chức năng trực tuyến. JSON làng, tên làng và lịch sử JSON chỉ lưu trên thiết bị; tag/từ khóa dùng trong tab Tra cứu chỉ được gửi khi người dùng chủ động bấm tra cứu và không lưu thành lịch sử.
 - Nhắc nâng cấp được lập lịch từ timer trong JSON. Android có thể trì hoãn tác vụ do chế độ tiết kiệm pin hoặc chính sách hệ thống.
 - Có tiện ích màn hình chính theo từng hồ sơ và từng làng; bố cục dọc mặc định 2 × 4 ô, danh sách tất cả công trình đang nâng cấp có thể cuộn, mỗi mục có đồng hồ đếm ngược và thanh tiến trình riêng.
 - Trong app, các thẻ công trình có dải LED neon chuyển động quanh viền, có tùy chọn **Ánh sáng lan tỏa**; ảnh công trình giữ nguyên, không phủ hiệu ứng lên artwork. Các thẻ đang nâng có thanh tiến trình cập nhật theo đồng hồ.
@@ -80,7 +80,7 @@ Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái tru
 - Trước khi đăng nhập, người dùng xác nhận một lần rằng đã đọc và đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư.
 - Hồ sơ Cloudflare D1 gồm mã tài khoản Google, email xác minh, tên/ảnh hồ sơ, vai trò, trạng thái truy cập, thời điểm/số lần đăng nhập và thông tin phiên cần thiết.
 - Thông tin thiết bị được giới hạn ở hãng/model và phiên bản Android/ứng dụng. Không lưu IP, GPS, IMEI, số sê-ri, MAC, Android ID, kiến trúc CPU, múi giờ, độ phân giải, danh bạ, SMS hoặc lịch sử cuộc gọi.
-- JSON làng, Player Tag, tên làng và lịch sử được xử lý, lưu cục bộ; không tải JSON lên Cloudflare.
+- JSON làng, Player Tag trích từ JSON, tên làng và lịch sử được xử lý, lưu cục bộ; không tải JSON lên Cloudflare. Tag/từ khóa nhập riêng ở tab Tra cứu được chuyển tiếp tới API dữ liệu Clash of Clans chỉ để trả kết quả và không ghi vào hồ sơ tài khoản.
 - Người dùng xác nhận một lần trước khi đăng nhập; phiên bản đồng ý được ghi vào hồ sơ máy chủ.
 
 ## Yêu cầu chủ dự án
