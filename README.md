@@ -2,6 +2,10 @@
 
 AILIO là thương hiệu phát triển dự án Android COC-LIO, ứng dụng theo dõi tiến trình làng Clash of Clans từ JSON do chính game xuất ra.
 
+## Quy chuẩn tài sản dùng chung
+
+Mọi ứng dụng AILIO phải tuân thủ [Quy chuẩn nguồn tài sản hình ảnh và thương hiệu](https://github.com/HUY-HOA/COC-LIO/blob/main/docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md). Đối với COC-LIO, hình ảnh Clash of Clans chỉ được dùng từ nguồn Supercell chính thức và trong phạm vi Fan Content Policy cho phép. Không lấy artwork từ kho cộng đồng, wiki, fandom, Pinterest hoặc nguồn re-upload. Tài liệu này là nguồn quy chuẩn chuẩn dùng chung cho cả hệ sinh thái.
+
 ## Ngôn ngữ giao diện
 
 Tiếng Việt là ngôn ngữ mặc định của toàn bộ giao diện, hộp thoại, cửa sổ nổi, tiện ích và thông báo do COC-LIO tạo ra. Xem [quy tắc ngôn ngữ](docs/NGON_NGU_MAC_DINH_VI.md).
@@ -56,12 +60,12 @@ GitHub Actions tạo APK Release có chữ ký khi quy trình build được kí
 
 ## Nguồn dữ liệu và giới hạn
 
-- Quy tắc đọc JSON tham khảo hướng dẫn nhập/xuất làng của ClashClock và tài liệu theo dõi nâng cấp cộng đồng.
-- Tên theo ID hiện dùng bảng đối chiếu cộng đồng cho JSON export. ID chưa biết vẫn được giữ lại và hiển thị dưới dạng mã số.
+- Quy tắc đọc JSON tham khảo hướng dẫn nhập/xuất làng và tài liệu dữ liệu cộng đồng; các tham chiếu cộng đồng về ID/tên chỉ là dữ liệu đối chiếu, không phải nguồn được phép cho artwork.
+- Tên theo ID hiện dùng bảng đối chiếu; ID chưa biết vẫn được giữ lại và hiển thị dưới dạng mã số.
 - Cấp độ, tên và dữ liệu có thể thay đổi khi Supercell cập nhật game; bảng đối chiếu cần được rà soát sau các bản cập nhật.
-- Dữ liệu game và hình ảnh được đóng gói/đọc từ các nguồn cộng đồng và nguồn đối chiếu được nêu tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Tab Tra cứu có thể lấy hồ sơ Player/Clan và dữ liệu công khai qua API Clash of Clans khi người dùng chủ động nhập tag hoặc từ khóa.
-- Viền neon, ánh sáng nền và hiệu ứng chuyển ảnh chỉ áp dụng lên giao diện xung quanh; ảnh game gốc không bị chỉnh màu hay biến đổi.
-- Việc sử dụng hình ảnh Supercell phải tuân thủ Fan Content Policy: không thu phí cho nội dung hoặc tính năng nếu chưa được chấp thuận; chính sách có các ngoại lệ chung cho quảng cáo, quyên góp và huấn luyện theo điều kiện riêng. Không được quảng bá cheat, hack, exploit, automation, bot, mod hoặc công cụ trái phép; phải hiển thị tuyên bố rõ ràng rằng đây là nội dung không chính thức.
+- **Tình trạng tài sản cũ:** repository hiện có ghi nhận một số hình ảnh được tải từ kho dữ liệu cộng đồng trong [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Các ảnh này chưa được xác nhận là tài sản Supercell chính thức và chưa đáp ứng quy chuẩn mới. Phải kiểm kê, gỡ hoặc thay bằng ảnh từ nguồn Supercell chính thức có quyền sử dụng phù hợp trước khi coi bản phát hành là đạt chuẩn; không được mô tả chúng là ảnh chính thức.
+- Hình ảnh Supercell phải tuân thủ [Fan Content Policy](https://supercell.com/en/fan-content-policy/). Không sử dụng tài sản ngoài phạm vi chính sách hoặc khi chưa xác định được quyền sử dụng. Ảnh gốc không bị chỉnh sửa nếu chưa được cho phép.
+- Việc sử dụng hình ảnh Supercell phải tuân thủ giới hạn thương mại hóa, nội dung bị cấm và yêu cầu tuyên bố không chính thức của chính sách hiện hành. Kiểm tra lại chính sách trước mỗi đợt phát hành.
 
 COC-LIO là ứng dụng không chính thức, không liên kết hoặc được Supercell chứng thực. Clash of Clans và tài sản trong game thuộc về chủ sở hữu tương ứng.
 
@@ -75,14 +79,6 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 - Thông báo nâng cấp được đặt thời hạn tự đóng 25 giây; thời gian banner nổi và âm thanh thực tế vẫn do Android, kênh thông báo và thiết bị quyết định.
 
 Đăng nhập Google dùng Web Client ID công khai được cấu hình trực tiếp trong Android resource `default_web_client_id` và Cloudflare Worker `vars.GOOGLE_CLIENT_ID`; xem [hướng dẫn cấu hình Google Sign-In](docs/GOOGLE_SIGN_IN_SETUP.md). GitHub Secrets chỉ giữ thông tin triển khai Cloudflare và khóa ký APK.
-
-## Cập nhật giao diện và nhập JSON
-
-- Biểu tượng ứng dụng dùng ảnh minh họa do người dùng cung cấp.
-- Tổng quan chia riêng Làng chính và Làng đêm (Căn cứ thợ xây).
-- Khi nhấn Mở game, COC-LIO khởi chạy Clash of Clans và cửa sổ nhập JSON nổi. Người chơi có thể dán JSON ngay trên game, đặt tên riêng cho từng tài khoản game, di chuyển/thu phóng/thu nhỏ cửa sổ; dữ liệu được phân biệt bằng Player Tag.
-- Thời gian được chuẩn hóa về giây khi JSON dùng timestamp mili-giây hoặc timer mili-giây rõ ràng.
-- Thẻ nâng cấp và tiện ích màn hình chính được thu gọn; đồng hồ trong tiện ích không có nền nhãn riêng.
 
 ## Google và giấy phép
 
