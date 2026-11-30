@@ -4,12 +4,7 @@
 
 Do not report credentials, exploit details, personal data, or unpublished vulnerability details in public Issues or Discussions.
 
-Use GitHub's private vulnerability reporting for this repository:
-1. Open the repository's Security tab.
-2. Select Report a vulnerability.
-3. Include the affected version, reproduction steps, impact, and a safe proof of concept.
-
-If private vulnerability reporting is unavailable, contact the maintainer through the support address on the official COC-LIO website. Never attach passwords, signing keys, Google OAuth Client Secrets, Google service-account files, Cloudflare API tokens, Worker secrets, or user data.
+When this repository is public and GitHub Private Vulnerability Reporting is enabled, use **Security → Report a vulnerability** and include the affected version, safe reproduction steps, and impact. GitHub's private vulnerability reporting is for public repositories; it is not a reporting channel after this repository is made private. If the repository is private, do not publish details in Issues or Discussions. Contact the maintainer through the support address on the official COC-LIO website or another established private channel. Never attach passwords, signing keys, Google OAuth Client Secrets, Google service-account files, Cloudflare API tokens, Worker secrets, or user data.
 
 ## Runtime security boundary
 
@@ -29,5 +24,5 @@ COC-LIO uses Cloudflare Worker and D1 as its application backend. It does not us
 - Google OAuth challenge/login endpoints are protected by per-IP Cloudflare rate limits. The limits are approximate and are not a substitute for token validation.
 - Authenticated sessions expire after 90 days absolutely or 30 days without activity; the Worker enforces both limits. Users can sign in again with Google after expiry.
 - Public APK update endpoints expose only release metadata and the intended APK download. Temporary diagnostic endpoints that probe GitHub credentials or buffer entire APKs are not part of the public API.
-- Public source code and Git history can be copied. Do not store confidential source, production data, user exports or operational secrets in this public repository.
+- This repository has been public. Switching it to private will restrict future access but cannot revoke clones already downloaded or public copies outside the repository. Treat any previously exposed credential as compromised; do not store production data, user exports, or operational secrets in Git.
 - A security fix is not deployed until the relevant Worker version and any associated D1 migration have been deployed and verified.

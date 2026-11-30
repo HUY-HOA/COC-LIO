@@ -72,9 +72,38 @@ function parseJson(value) {
   }
 }
 
-async function readBody(request, maxChars = 24000) {
-  const text = await request.text();
-  if (text.length > maxChars) throw new HttpError(413, "body_too_large", "Dữ liệu gửi lên quá lớn.");
+async function readBody(request, maxBytes = 24000) {
+  const declaredLength = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new HttpError(413, "body_too_large", "Dữ liệu gửi lên quá lớn.");
+  }
+  if (!request.body) return {};
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        throw new HttpError(413, "body_too_large", "Dữ liệu gửi lên quá lớn.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const text = new TextDecoder().decode(bytes);
   return text ? parseJson(text) : {};
 }
 

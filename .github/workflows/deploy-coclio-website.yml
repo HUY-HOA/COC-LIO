@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
@@ -68,14 +68,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4 d1 migrations apply coc_lio_auth --remote
+        run: npx --yes wrangler@4.166.0 d1 migrations apply coc_lio_auth --remote
 
       - name: Deploy Worker and website assets
         working-directory: backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4 deploy
+        run: npx --yes wrangler@4.166.0 deploy
 
       - name: Configure COC-LIO's independent Clash API key
         working-directory: backend
@@ -90,7 +90,7 @@ jobs:
             echo "::warning::Chưa cấu hình GitHub Secret COC_LIO_COC_API_TOKEN; API tra cứu trong COC-LIO sẽ ở trạng thái chưa cấu hình."
             exit 0
           fi
-          printf '%s' "$COC_LIO_COC_API_TOKEN" | npx --yes wrangler@4 secret put COC_API_TOKEN
+          printf '%s' "$COC_LIO_COC_API_TOKEN" | npx --yes wrangler@4.166.0 secret put COC_API_TOKEN
       - name: Verify Worker, website and OAuth configuration
         shell: bash
         run: |
