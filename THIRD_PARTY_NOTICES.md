@@ -50,3 +50,20 @@ COC-LIO's optional in-app lookup requests public game data through the RoyaleAPI
 - Search history (up to 25 items) and the clan watchlist (up to 10 clans) remain local to the device and are not synchronized to D1. The app does not upload village-export JSON, locally saved JSON history, Google profile data, or game credentials to this API.
 - The COC-LIO Worker holds its own API credential as a server-side secret. It is not included in Android builds and is not shared automatically with BOT-COC-LIO.
 - API response availability and fields are controlled by the upstream public API and may change independently of COC-LIO.
+
+
+## Kiểm tra theo quy chuẩn nguồn tài sản chính thức (2026-12-01)
+
+Quy chuẩn chung mới của AILIO được lưu tại [docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md](docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md).
+
+**Lưu ý về tình trạng hiện tại:** phần ghi chú ở trên xác nhận ứng dụng từng tải PNG artwork từ thư mục ảnh công khai của repository `chiefpansancolt/clash-of-clans-data`. Đây là nguồn dữ liệu cộng đồng, không phải nguồn artwork chính thức của Supercell. Giấy phép MIT của repository đó không thay thế quyền đối với nhãn hiệu hoặc artwork Clash of Clans. Vì vậy, các hình ảnh này được xem là tài sản cũ chưa đạt quy chuẩn chính thức mới.
+
+Yêu cầu xử lý:
+- Không thêm mới hoặc tiếp tục coi các ảnh community repository này là ảnh chính thức.
+- Kiểm kê mọi URL/asset đang sử dụng từ nguồn đó.
+- Chỉ thay bằng tài sản được Supercell công bố chính thức và được phép dùng cho mục đích cụ thể theo Fan Content Policy.
+- Nếu không có ảnh chính thức phù hợp hoặc quyền chưa rõ, hiển thị tên/ID và placeholder trung tính.
+- Giữ lại attribution/license của nguồn cộng đồng đối với phần dữ liệu tên/ID nếu tiếp tục dùng các mapping đó; không dùng giấy phép dữ liệu để suy ra quyền sử dụng artwork.
+- Chỉ đánh dấu hoàn tất sau khi asset manifest và bản phát hành đã được rà soát.
+
+Tại thời điểm cập nhật tài liệu này, việc thay thế toàn bộ artwork cũ **chưa được xác nhận hoàn thành**.
