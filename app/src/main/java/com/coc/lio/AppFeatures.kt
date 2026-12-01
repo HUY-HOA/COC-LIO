@@ -806,13 +806,13 @@ object UpgradeReminderScheduler {
     private fun profileTag(profile: String) =
         "coc_lio_upgrade_" + profile.hashCode().toUInt().toString(16)
 
+    @Suppress("UNUSED_PARAMETER")
     fun scheduleAll(context: Context, snapshots: List<VillageSnapshot>, profile: String, enabled: Boolean) {
         val manager = WorkManager.getInstance(context)
         val tag = profileTag(profile)
         manager.cancelAllWorkByTag(tag)
 
         val nowSeconds = System.currentTimeMillis() / 1000L
-        val remindersEnabled = enabled || AppPreferences.bubbleNotificationsEnabled(context, profile)
         snapshots.distinctBy { it.tag }.forEach { snapshot ->
             (snapshot.upgrades + snapshot.gearUps).forEachIndexed { itemIndex, item ->
                 val delay = item.remainingSecondsAt(snapshot.timestamp, nowSeconds)
@@ -826,30 +826,6 @@ object UpgradeReminderScheduler {
                     .addTag(tag)
                     .build()
                 manager.enqueueUniqueWork(refreshName, ExistingWorkPolicy.REPLACE, refreshRequest)
-
-                if (!remindersEnabled) return@forEachIndexed
-
-                val uniqueName = "coc_lio_" + profile.hashCode() + "_" + snapshot.tag +
-                    "_" + item.identity.hashCode() + "_" + endAt + "_" + itemIndex
-                val data = Data.Builder()
-                    .putString("profile", profile)
-                    .putString("tag", snapshot.tag)
-                    .putString("village_name", snapshot.villageName ?: snapshot.tag)
-                    .putString("item", item.name)
-                    .putString("section", item.sectionLabel)
-                    .putString("base", item.base)
-                    .putInt("data_id", item.dataId)
-                    .putInt("level", item.level ?: -1)
-                    .putBoolean("gear_up", item.gearUp)
-                    .putString("icon_url", CocAssets.imageUrl(item))
-                    .putLong("end_at", endAt)
-                    .build()
-                val request = OneTimeWorkRequestBuilder<UpgradeReminderWorker>()
-                    .setInitialDelay(delay, TimeUnit.SECONDS)
-                    .setInputData(data)
-                    .addTag(tag)
-                    .build()
-                manager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
             }
         }
     }
@@ -1672,8 +1648,6 @@ fun SettingsScreen(
     textScale: Float,
     displaySizeLevel: Int,
     onDisplaySizeLevelChanged: (Int) -> Unit,
-    notificationsEnabled: Boolean,
-    bubbleNotificationsEnabled: Boolean,
     ledEnabled: Boolean,
     ledPreset: String,
     ledSpeed: Int,
@@ -1684,14 +1658,9 @@ fun SettingsScreen(
     onLedSpeedChanged: (Int) -> Unit,
     onLedBrightnessChanged: (Float) -> Unit,
     onLedGlowEnabledChanged: (Boolean) -> Unit,
-    notificationStyle: String,
     onGoogleSignIn: () -> Unit,
     onGoogleSwitchAccount: () -> Unit,
     onGoogleSignOut: () -> Unit,
-    onNotificationsChanged: (Boolean) -> Unit,
-    onBubbleNotificationsChanged: (Boolean) -> Unit,
-    onNotificationStyleChanged: (String) -> Unit,
-    onTestNotification: () -> Unit,
     onTextScaleChanged: (Float) -> Unit
 ) {
     val context = LocalContext.current
@@ -2080,68 +2049,6 @@ fun SettingsScreen(
                 Spacer(Modifier.weight(1f))
                 Text("Sáng", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
             }
-        }
-
-        FeaturePanel {
-            FeaturePanelTitle(Icons.Filled.Notifications, "THEO DÕI TIẾN TRÌNH NÂNG CẤP VÀ THÔNG BÁO")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("THÔNG BÁO NÂNG CẤP", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Nhắc khi bộ đếm trong JSON đã đếm hết.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                }
-                Switch(checked = notificationsEnabled, onCheckedChange = onNotificationsChanged)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("BONG BÓNG THÔNG BÁO", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Hiện lời nhắc nâng cấp thành cửa sổ nổi, kể cả khi tắt thông báo thường.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 14.sp)
-                }
-                Switch(
-                    checked = bubbleNotificationsEnabled,
-                    onCheckedChange = onBubbleNotificationsChanged
-                )
-            }
-            Text(
-                "Khi bật, COC-LIO cần quyền Hiển thị trên ứng dụng khác. Android 13 trở lên cần thêm quyền thông báo.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp,
-                lineHeight = 14.sp
-            )
-            Text("Kiểu nhắc nâng cấp", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                FilterChip(
-                    selected = notificationStyle == "message",
-                    onClick = { onNotificationStyleChanged("message") },
-                    label = { Text("Tin nhắn") }
-                )
-                FilterChip(
-                    selected = notificationStyle == "alarm",
-                    onClick = { onNotificationStyleChanged("alarm") },
-                    label = { Text("Báo thức") }
-                )
-            }
-            Button(
-                onClick = onTestNotification,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FeatureCyan,
-                    contentColor = Color(0xFF04101D)
-                )
-            ) {
-                Text("THỬ NHẮC NÂNG CẤP", fontWeight = FontWeight.Black)
-            }
-            Text(
-                "Gửi một thông báo thử cho chức năng nhắc nâng cấp. Không tự bật lịch nhắc.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp,
-                lineHeight = 14.sp
-            )
-            Text(
-                "Thông báo nhắc tự ẩn sau 25 giây. Thời gian banner nổi và âm thanh thực tế còn phụ thuộc Android, kênh thông báo và thiết bị.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                lineHeight = 16.sp
-            )
         }
 
         FeaturePanel {
