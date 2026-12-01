@@ -873,48 +873,6 @@ private fun CocLioApp(
         progress = ledProgress
     )
 
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            AppPreferences.setNotificationsEnabled(context, activeProfile, true)
-            notificationsEnabled = true
-            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, true)
-        } else {
-            AppPreferences.setNotificationsEnabled(context, activeProfile, false)
-            notificationsEnabled = false
-            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
-            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo.") }
-        }
-    }
-
-    val firstLaunchNotificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        AppPreferences.setNotificationsEnabled(context, activeProfile, granted)
-        notificationsEnabled = granted
-        UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, granted)
-        if (!granted) {
-            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo.") }
-        }
-    }
-
-    val testNotificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            val sent = UpgradeNotificationTester.show(context, activeProfile, notificationStyle)
-            scope.launch {
-                snackbar.showAppSnackbar(context, 
-                    if (sent) "Đã gửi thông báo thử. Hãy kéo thanh thông báo xuống để xem."
-                    else "Không thể gửi thông báo thử. Hãy kiểm tra quyền thông báo của ứng dụng."
-                )
-            }
-        } else {
-            scope.launch { snackbar.showAppSnackbar(context, "Bạn chưa cấp quyền thông báo.") }
-        }
-    }
-
     fun enableBubbleNotifications(profile: String) {
         AppPreferences.setBubbleNotificationsEnabled(context, profile, true)
         if (profile == activeProfile) bubbleNotificationsEnabled = true
@@ -1003,36 +961,18 @@ private fun CocLioApp(
         }
     }
 
-    LaunchedEffect(Unit) {
-        val permissionPrefs = context.getSharedPreferences("coc_lio_permission_state", android.content.Context.MODE_PRIVATE)
-        if (!permissionPrefs.getBoolean("notification_permission_requested_v1", false)) {
-            permissionPrefs.edit().putBoolean("notification_permission_requested_v1", true).apply()
-            if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                delay(800)
-                firstLaunchNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                AppPreferences.setNotificationsEnabled(context, activeProfile, true)
-                notificationsEnabled = true
-                UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, true)
-            }
-        }
-    }
-
     LaunchedEffect(activeProfile) {
-        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        AppPreferences.ensureNotificationPreferences(context, activeProfile, notificationPermissionGranted)
-        notificationsEnabled = AppPreferences.notificationsEnabled(context, activeProfile)
+        AppPreferences.setNotificationsEnabled(context, activeProfile, false)
+        AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
+        notificationsEnabled = false
+        bubbleNotificationsEnabled = false
+        context.stopService(Intent(context, NotificationBubbleService::class.java))
         history = VillageStore.loadAll(context, activeProfile)
         current = history.firstOrNull()
         deletedVillages = VillageStore.loadDeleted(context, activeProfile)
         pinnedTags = VillageStore.pinnedTags(context, activeProfile)
-        notificationsEnabled = AppPreferences.notificationsEnabled(context, activeProfile)
         notificationStyle = AppPreferences.notificationStyle(context, activeProfile)
-        bubbleNotificationsEnabled = AppPreferences.bubbleNotificationsEnabled(context, activeProfile)
-        if (bubbleNotificationsEnabled) {
+        if (false) {
             val overlayAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                 android.provider.Settings.canDrawOverlays(context)
             if (overlayAllowed) {
@@ -1485,37 +1425,16 @@ private fun CocLioApp(
                         onGoogleSignOut = {
                             leaveGoogleAccount("Đã đăng xuất Google. Dữ liệu cục bộ vẫn được giữ trên thiết bị.")
                         },
-                        onNotificationsChanged = { enabled ->
-                            if (enabled && Build.VERSION.SDK_INT >= 33 &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                AppPreferences.setNotificationsEnabled(context, activeProfile, enabled)
-                                notificationsEnabled = enabled
-                                UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, enabled)
-                            }
+                        onNotificationsChanged = { _ ->
+                            AppPreferences.setNotificationsEnabled(context, activeProfile, false)
+                            notificationsEnabled = false
+                            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
                         },
-                        onBubbleNotificationsChanged = { enabled ->
-                            if (!enabled) {
-                                disableBubbleNotifications(activeProfile)
-                            } else {
-                                val notificationAllowed = Build.VERSION.SDK_INT < 33 ||
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    ) == PackageManager.PERMISSION_GRANTED
-                                if (!notificationAllowed) {
-                                    bubbleNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else if (
-                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                                    !android.provider.Settings.canDrawOverlays(context)
-                                ) {
-                                    bubbleOverlayPermissionLauncher.launch(bubbleOverlayPermissionIntent())
-                                } else {
-                                    enableBubbleNotifications(activeProfile)
-                                }
-                            }
+                        onBubbleNotificationsChanged = { _ ->
+                            AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
+                            bubbleNotificationsEnabled = false
+                            context.stopService(Intent(context, NotificationBubbleService::class.java))
+                            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
                         },
                         onNotificationStyleChanged = { style ->
                             AppPreferences.setNotificationStyle(context, activeProfile, style)
@@ -1523,19 +1442,7 @@ private fun CocLioApp(
                             UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, notificationsEnabled)
                         },
                         onTestNotification = {
-                            if (Build.VERSION.SDK_INT >= 33 &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                testNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                val sent = UpgradeNotificationTester.show(context, activeProfile, notificationStyle)
-                                scope.launch {
-                                    snackbar.showAppSnackbar(context, 
-                                        if (sent) "Đã gửi thông báo thử. Hãy kéo thanh thông báo xuống để xem."
-                                        else "Không thể gửi thông báo thử. Hãy kiểm tra quyền thông báo của ứng dụng."
-                                    )
-                                }
-                            }
+                            scope.launch { snackbar.showAppSnackbar(context, "Thông báo đẩy đã được tắt trong COC-LIO.") }
                         },
                         onTextScaleChanged = { value ->
                             val selectedScale = AppPreferences.textScaleForLevel(AppPreferences.textScaleLevel(value))
