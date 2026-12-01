@@ -760,17 +760,6 @@ private fun CocLioApp(
     var lastUsedAt by remember(activeProfile) {
         mutableLongStateOf(AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L)
     }
-    var notificationsEnabled by remember(activeProfile) {
-        mutableStateOf(AppPreferences.notificationsEnabled(context, activeProfile))
-    }
-
-
-    var bubbleNotificationsEnabled by remember(activeProfile) {
-        mutableStateOf(AppPreferences.bubbleNotificationsEnabled(context, activeProfile))
-    }
-    var notificationStyle by remember(activeProfile) {
-        mutableStateOf(AppPreferences.notificationStyle(context, activeProfile))
-    }
     var deletedVillages by remember(activeProfile) {
         mutableStateOf(VillageStore.loadDeleted(context, activeProfile))
     }
@@ -873,87 +862,17 @@ private fun CocLioApp(
         progress = ledProgress
     )
 
-    fun enableBubbleNotifications(profile: String) {
-        AppPreferences.setBubbleNotificationsEnabled(context, profile, true)
-        if (profile == activeProfile) bubbleNotificationsEnabled = true
-        UpgradeReminderScheduler.scheduleAll(
-            context,
-            history,
-            profile,
-            AppPreferences.notificationsEnabled(context, profile)
-        )
-        val serviceIntent = Intent(context, NotificationBubbleService::class.java)
-            .setAction(NotificationBubbleService.ACTION_ENABLE)
-            .putExtra(NotificationBubbleService.EXTRA_PROFILE, profile)
-        runCatching {
-            ContextCompat.startForegroundService(context, serviceIntent)
-        }.onFailure { error ->
-            AppPreferences.setBubbleNotificationsEnabled(context, profile, false)
-            if (profile == activeProfile) bubbleNotificationsEnabled = false
-            UpgradeReminderScheduler.scheduleAll(
-                context,
-                history,
-                profile,
-                AppPreferences.notificationsEnabled(context, profile)
-            )
-            scope.launch {
-                snackbar.showAppSnackbar(
-                    context,
-                    appErrorMessage(error.message, "Không thể khởi động bong bóng thông báo.")
-                )
-            }
-        }
-    }
-
-    fun disableBubbleNotifications(profile: String) {
-        AppPreferences.setBubbleNotificationsEnabled(context, profile, false)
-        if (profile == activeProfile) bubbleNotificationsEnabled = false
-        UpgradeReminderScheduler.scheduleAll(
-            context,
-            history,
-            profile,
-            AppPreferences.notificationsEnabled(context, profile)
-        )
-        context.stopService(Intent(context, NotificationBubbleService::class.java))
-    }
-
-    fun bubbleOverlayPermissionIntent(): Intent =
-        Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-            .setData(android.net.Uri.parse("package:${context.packageName}"))
-
-    val bubbleOverlayPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-            android.provider.Settings.canDrawOverlays(context)
-        ) {
-            enableBubbleNotifications(activeProfile)
-        } else {
-            disableBubbleNotifications(activeProfile)
-            scope.launch {
-                snackbar.showAppSnackbar(
-                    context,
-                    "Bạn chưa cấp quyền Hiển thị trên ứng dụng khác. Bong bóng chưa được bật."
-                )
-            }
-        }
-    }
-
-
     LaunchedEffect(activeProfile) {
         AppPreferences.setNotificationsEnabled(context, activeProfile, false)
         AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
-        notificationsEnabled = false
-        bubbleNotificationsEnabled = false
         context.stopService(Intent(context, NotificationBubbleService::class.java))
         history = VillageStore.loadAll(context, activeProfile)
         current = history.firstOrNull()
         deletedVillages = VillageStore.loadDeleted(context, activeProfile)
         pinnedTags = VillageStore.pinnedTags(context, activeProfile)
-        notificationStyle = AppPreferences.notificationStyle(context, activeProfile)
         AccountProfileStore.markLastUsed(context, activeProfile)
         lastUsedAt = AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L
-        UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, notificationsEnabled)
+        UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
     }
 
     LaunchedEffect(activeProfile, assetUrls) {
