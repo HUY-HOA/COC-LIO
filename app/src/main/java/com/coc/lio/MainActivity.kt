@@ -865,7 +865,6 @@ private fun CocLioApp(
     LaunchedEffect(activeProfile) {
         AppPreferences.setNotificationsEnabled(context, activeProfile, false)
         AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
-        context.stopService(Intent(context, NotificationBubbleService::class.java))
         history = VillageStore.loadAll(context, activeProfile)
         current = history.firstOrNull()
         deletedVillages = VillageStore.loadDeleted(context, activeProfile)
