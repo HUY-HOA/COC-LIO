@@ -87,7 +87,7 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 - Legacy API routes remain available: GET /api/notifications, POST /api/notifications/:id/read and OWNER-only POST /api/admin/notifications.
 - OWNER release publication may still write legacy notification records to D1 as part of the existing backend workflow.
 - Current COC-LIO Android builds do not poll the notification API, do not display local event/update notifications, and do not request POST_NOTIFICATIONS.
-- Upgrade reminder notifications and the floating notification-bubble service have been removed from the Android app. Update downloads use DownloadManager with VISIBILITY_HIDDEN.
+- Upgrade reminder notifications and the floating notification-bubble service have been removed from the Android app. DownloadManager hiện thông báo hệ thống trong lúc tải do Android không cho APK thông thường ẩn hoàn toàn kiểu này; sau khi tải xong không hiện thông báo hoàn tất.
 - Previously stored D1 notification records are not fetched or displayed by the Android app. This does not disable unrelated foreground-service status notifications required while the user explicitly runs the JSON overlay.
 
 ## Tra cứu Clash of Clans độc lập trong COC-LIO
