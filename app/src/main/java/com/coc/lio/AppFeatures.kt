@@ -34,10 +34,6 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Build
 import android.os.SystemClock
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.media.AudioAttributes
-import android.provider.Settings
 import android.app.AlertDialog
 import android.widget.RemoteViews
 import androidx.compose.foundation.Canvas
@@ -86,7 +82,6 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.TextFields
@@ -117,8 +112,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -725,80 +718,6 @@ fun openClashOfClans(context: Context) {
             Uri.parse("https://play.google.com/store/apps/details?id=com.supercell.clashofclans")
         )
         context.startActivity(store)
-    }
-}
-
-private const val UPGRADE_NOTIFICATION_TIMEOUT_MS = 25_000L
-
-private fun alarmVibrationPattern(): LongArray =
-    longArrayOf(0L, 2_000L, 500L, 2_000L, 500L, 2_000L, 500L, 2_000L, 500L)
-
-private fun ensureUpgradeNotificationChannel(
-    context: Context,
-    channelId: String,
-    alarmStyle: Boolean
-) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    val manager = context.getSystemService(NotificationManager::class.java)
-    val channelName = AppText.translate(
-        context,
-        if (alarmStyle) "Nhắc nâng cấp kiểu báo thức" else "Tin nhắn nâng cấp"
-    )
-    val channel = NotificationChannel(
-        channelId,
-        channelName,
-        if (alarmStyle) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
-    )
-    channel.description = AppText.translate(
-        context,
-        if (alarmStyle) {
-            "Thông báo nhắc nâng cấp bằng âm thanh và rung theo cài đặt Android"
-        } else {
-            "Nhắc khi bộ đếm nâng cấp trong JSON đã hết thời gian"
-        }
-    )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) channel.setAllowBubbles(true)
-    channel.enableVibration(true)
-    if (alarmStyle) {
-        channel.vibrationPattern = alarmVibrationPattern()
-    }
-    channel.setSound(
-        if (alarmStyle) Settings.System.DEFAULT_ALARM_ALERT_URI
-        else Settings.System.DEFAULT_NOTIFICATION_URI,
-        AudioAttributes.Builder()
-            .setUsage(if (alarmStyle) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-    )
-    manager.createNotificationChannel(channel)
-}
-
-private fun applyLegacyNotificationSettings(
-    builder: NotificationCompat.Builder,
-    alarmStyle: Boolean
-) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) return
-    builder
-        .setSound(
-            if (alarmStyle) Settings.System.DEFAULT_ALARM_ALERT_URI
-            else Settings.System.DEFAULT_NOTIFICATION_URI
-        )
-        .setVibrate(
-            if (alarmStyle) alarmVibrationPattern()
-            else longArrayOf(0, 250)
-        )
-}
-
-internal fun notificationDisplayItemName(itemName: String): String {
-    val cleanName = itemName.replace(Regex("""\s*#\s*\d+\b"""), "").trim()
-    return if (
-        cleanName.isBlank() ||
-        cleanName.equals("Mục", ignoreCase = true) ||
-        cleanName.equals("Item", ignoreCase = true)
-    ) {
-        "Mục chưa được nhận diện"
-    } else {
-        cleanName
     }
 }
 
