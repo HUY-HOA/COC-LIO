@@ -959,7 +959,7 @@ private fun CocLioApp(
             }
             history = VillageStore.loadAll(context, activeProfile)
             pinnedTags = VillageStore.pinnedTags(context, activeProfile)
-            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, notificationsEnabled)
+            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
             AppWidgetUpdater.updateAll(context)
             current = history.firstOrNull { it.tag == parsed.tag } ?: parsed
             importError = null
@@ -1227,7 +1227,7 @@ private fun CocLioApp(
                                 deletedVillages = VillageStore.loadDeleted(context, activeProfile)
                                 pinnedTags = VillageStore.pinnedTags(context, activeProfile)
                                 if (current?.tag == tag) current = history.firstOrNull()
-                                UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, notificationsEnabled)
+                                UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
                                 AppWidgetUpdater.updateAll(context)
                                 scope.launch { snackbar.showAppSnackbar(context, "Đã chuyển $tag vào mục ĐÃ XÓA.") }
                             }
@@ -1239,7 +1239,7 @@ private fun CocLioApp(
                                 deletedVillages = VillageStore.loadDeleted(context, activeProfile)
                                 pinnedTags = VillageStore.pinnedTags(context, activeProfile)
                                 current = history.firstOrNull { it.tag == restoredTag } ?: history.firstOrNull()
-                                UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, notificationsEnabled)
+                                UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
                                 AppWidgetUpdater.updateAll(context)
                                 scope.launch { snackbar.showAppSnackbar(context, "Đã khôi phục dữ liệu làng.") }
                             }
