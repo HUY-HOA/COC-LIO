@@ -128,17 +128,16 @@
 
 **Quy tắc cập nhật sổ:** Khi chủ dự án đưa ra yêu cầu mới hoặc thay đổi quyết định, cập nhật tài liệu này cùng tài liệu kỹ thuật liên quan trong cùng đợt công việc. Không đánh dấu yêu cầu là hoàn thành chỉ vì đã thêm giao diện hoặc đã ghi chú.
 
-## 9. Quyết định kiến trúc thông báo — dùng chung chuẩn không Firebase/FCM
+## 9. Quyết định hiện hành — tắt thông báo hệ thống trong COC-LIO
 
-Quyết định ngày 26/11/2026: COC-LIO dùng Cloudflare + WorkManager + Android Local Notification làm phương án thông báo mặc định. Không yêu cầu Firebase hoặc Firebase Cloud Messaging (FCM).
+Quyết định ngày 02/12/2026: COC-LIO không gửi thông báo sự kiện, cộng đồng, cập nhật, nhắc nâng cấp hoặc bong bóng thông báo ra Android.
 
-- Cloudflare Workers xử lý API thông báo trực tuyến; Cloudflare D1 lưu thông báo và trạng thái nhận/đã đọc khi cần. Không tải JSON làng, Player Tag hoặc lịch sử JSON cục bộ lên backend chỉ để gửi thông báo.
-- Android WorkManager kiểm tra API khi có mạng; ứng dụng tự hiển thị thông báo bằng Android NotificationManager/NotificationCompat. Dùng notification channel phù hợp, kiểm tra quyền POST_NOTIFICATIONS và chống thông báo trùng bằng ID sự kiện/thông báo.
-- Công việc định kỳ WorkManager không được đặt dưới 15 phút; Android, Doze, tiết kiệm pin và chính sách OEM có thể trì hoãn thêm. Đây không phải kênh push tức thời và không bảo đảm thời điểm hiển thị chính xác.
-- Thông báo cộng đồng, cập nhật và trạng thái tài khoản được đồng bộ khi worker chạy hoặc khi người dùng mở ứng dụng/kết nối mạng. UI phải thể hiện trạng thái khi ngoại tuyến.
-- Không thêm Firebase/FCM, OneSignal, Pushy, ntfy hoặc dịch vụ push bên ngoài cho kiến trúc mặc định. Chỉ xem xét nhà cung cấp push khác nếu chủ dự án yêu cầu riêng.
-- Không gỡ một SDK Firebase đang có trước khi kiểm tra toàn bộ nơi sử dụng; quyết định này chỉ xác định rằng thông báo không phụ thuộc Firebase/FCM.
-- Không thay đổi nguyên tắc dữ liệu: JSON làng và dữ liệu phân tích vẫn xử lý/lưu cục bộ.
+- Android không khai báo/yêu cầu quyền POST_NOTIFICATIONS; không có FCM.
+- Worker đồng bộ hộp thư thông báo không còn gọi API; worker nhắc nâng cấp là no-op. WorkManager chỉ còn các tác vụ làm mới widget và tác vụ nền không phải thông báo.
+- Mục cài đặt nhắc nâng cấp/bong bóng và NotificationBubbleService đã được gỡ khỏi ứng dụng.
+- DownloadManager ẩn thông báo hoàn tất tải APK.
+- Các endpoint/inbox thông báo cũ trên Cloudflare được giữ lại để tránh thay đổi backend ngoài phạm vi; Android không đọc hoặc hiển thị các bản ghi này.
+- Thông báo foreground-service bắt buộc của cửa sổ nhập JSON nổi chỉ tồn tại khi người dùng chủ động mở dịch vụ; đây là trạng thái vận hành Android, không phải thông báo đẩy sự kiện.
 
 ## 10. Baseline bảo mật cho repository Public
 
