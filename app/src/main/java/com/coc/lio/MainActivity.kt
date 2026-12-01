@@ -939,27 +939,6 @@ private fun CocLioApp(
         }
     }
 
-    val bubbleNotificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                android.provider.Settings.canDrawOverlays(context)
-            ) {
-                enableBubbleNotifications(activeProfile)
-            } else {
-                bubbleOverlayPermissionLauncher.launch(bubbleOverlayPermissionIntent())
-            }
-        } else {
-            disableBubbleNotifications(activeProfile)
-            scope.launch {
-                snackbar.showAppSnackbar(
-                    context,
-                    "Bạn chưa cấp quyền thông báo. Bong bóng thông báo chưa được bật."
-                )
-            }
-        }
-    }
 
     LaunchedEffect(activeProfile) {
         AppPreferences.setNotificationsEnabled(context, activeProfile, false)
@@ -972,26 +951,6 @@ private fun CocLioApp(
         deletedVillages = VillageStore.loadDeleted(context, activeProfile)
         pinnedTags = VillageStore.pinnedTags(context, activeProfile)
         notificationStyle = AppPreferences.notificationStyle(context, activeProfile)
-        if (false) {
-            val overlayAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                android.provider.Settings.canDrawOverlays(context)
-            if (overlayAllowed) {
-                runCatching {
-                    ContextCompat.startForegroundService(
-                        context,
-                        Intent(context, NotificationBubbleService::class.java)
-                            .setAction(NotificationBubbleService.ACTION_ENABLE)
-                            .putExtra(NotificationBubbleService.EXTRA_PROFILE, activeProfile)
-                    )
-                }
-            } else {
-                AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
-                bubbleNotificationsEnabled = false
-                context.stopService(Intent(context, NotificationBubbleService::class.java))
-            }
-        } else {
-            context.stopService(Intent(context, NotificationBubbleService::class.java))
-        }
         AccountProfileStore.markLastUsed(context, activeProfile)
         lastUsedAt = AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L
         UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, notificationsEnabled)
