@@ -1349,8 +1349,6 @@ private fun CocLioApp(
                             AppPreferences.setDisplaySizeLevel(context, displaySizeLevel)
                             AppWidgetUpdater.updateAll(context)
                         },
-                        notificationsEnabled = notificationsEnabled,
-                        bubbleNotificationsEnabled = bubbleNotificationsEnabled,
                         ledEnabled = ledEnabled,
                         ledPreset = ledPreset,
                         ledSpeed = ledSpeed,
@@ -1376,32 +1374,12 @@ private fun CocLioApp(
                             ledGlowEnabled = value
                             ledPrefs.edit().putBoolean("glow_enabled", value).apply()
                         },
-                        notificationStyle = notificationStyle,
                         onGoogleSignIn = { signInWithGoogle() },
                         onGoogleSwitchAccount = {
                             leaveGoogleAccount("Đã đăng xuất tài khoản hiện tại. Hãy chọn tài khoản Google khác trên màn hình đăng nhập.")
                         },
                         onGoogleSignOut = {
                             leaveGoogleAccount("Đã đăng xuất Google. Dữ liệu cục bộ vẫn được giữ trên thiết bị.")
-                        },
-                        onNotificationsChanged = { _ ->
-                            AppPreferences.setNotificationsEnabled(context, activeProfile, false)
-                            notificationsEnabled = false
-                            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
-                        },
-                        onBubbleNotificationsChanged = { _ ->
-                            AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
-                            bubbleNotificationsEnabled = false
-                            context.stopService(Intent(context, NotificationBubbleService::class.java))
-                            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
-                        },
-                        onNotificationStyleChanged = { style ->
-                            AppPreferences.setNotificationStyle(context, activeProfile, style)
-                            notificationStyle = style
-                            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, notificationsEnabled)
-                        },
-                        onTestNotification = {
-                            scope.launch { snackbar.showAppSnackbar(context, "Thông báo đẩy đã được tắt trong COC-LIO.") }
                         },
                         onTextScaleChanged = { value ->
                             val selectedScale = AppPreferences.textScaleForLevel(AppPreferences.textScaleLevel(value))
