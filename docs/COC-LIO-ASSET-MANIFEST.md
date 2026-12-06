@@ -21,6 +21,8 @@ Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương 
 
 - **Supercell Fan Kit:** https://fankit.supercell.com/  
   Cổng Fan Kit chính thức có bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng. Cần lấy tệp gốc trực tiếp từ cổng này, lưu đường dẫn/tên tệp và ghi nhận điều khoản cụ thể trước khi thêm vào repository.
+- **Supercell Media Center:** https://supercell.com/en/media-center/  
+  Trang chính thức giới thiệu Asset Library và dẫn tới portal thương hiệu tại https://brand.supercell.com/media. Chỉ nhận tài sản khi xác minh được nguồn gốc trực tiếp và phạm vi sử dụng.
 - **Supercell Fan Content Policy:** https://supercell.com/en/fan-content-policy/  
   Chính sách quy định phạm vi sử dụng tài sản, giới hạn thương mại hóa, cấm sử dụng tài sản trong nội dung quảng bá cheat/hack/exploit, phần mềm tự động hóa, bot hoặc mod trái phép, không được làm người dùng hiểu nhầm Supercell bảo trợ, và yêu cầu thông báo không chính thức dễ đọc khi dùng Supercell Assets.
 - **Clash of Clans Developer API:** https://developer.clashofclans.com/  
