@@ -11,16 +11,30 @@
 | Artwork công trình, quân đội, anh hùng từng tải từ kho mirror cộng đồng | `CocAssets.kt`, `CocAssetCache.kt` và các nhánh tải ảnh trong widget | Kho cộng đồng, không phải kênh phân phối chính thức của Supercell | Đã xóa ánh xạ URL, bộ tải, cache và worker khỏi ứng dụng |
 | Ảnh đại diện tài khoản Google trong giao diện quản lý/đăng nhập | `AppFeatures.kt` | Đã thay ảnh URL từ Google bằng biểu tượng tài khoản vector nội bộ | Không tải ảnh hồ sơ bên ngoài |
 | Huy hiệu Clan/League/Nhãn trong kết quả Tra cứu API | `CocApiLookupScreen.kt` | URL do payload Clash of Clans API trả về trên miền Supercell `api-assets.clashofclans.com` | Chỉ tải HTTPS, đúng miền và các path `/badges/`, `/leagues/`, `/labels/`; URL khác bị từ chối |
+| Đền Hộ vệ, Tháp Gai nhọn, Tháp Pháo hoa, Thần chú Anh hùng | `OfficialCocArtwork.kt` + `CategoryImage` | Tệp đính kèm gốc trên cổng Hỗ trợ Clash of Clans do Supercell vận hành: `sc-clashofclans.zendesk.com/hc/article_attachments/` | Đã ánh xạ chính xác theo dataId 1000105, 1000107, 1000108, 26000153; tải HTTPS, giữ nguyên ảnh, vừa khung bằng ContentScale.Fit; lỗi/mất mạng thì dùng vector dự phòng |
 
 Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
 
-Hiện chưa có tệp artwork Fan Kit riêng lẻ nào được xác minh và đóng gói trong repository. Cổng Fan Kit chính thức đã được xác nhận nhưng phần danh mục tải dùng nội dung động và công cụ truy cập không cung cấp danh sách tệp/URL gốc để tải, nên không thể tự nhận các vector hiện tại là ảnh Supercell. Ứng dụng vẫn dùng vector trung tính do AILIO tự tạo cho các nhóm dữ liệu; các biểu tượng này không phải artwork game gốc. Các ảnh huy hiệu do API trả về chỉ được hiển thị sau khi vượt qua allowlist tên miền và đường dẫn nói trên. Không dùng ảnh từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm.
+Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Tuy nhiên, đã xác minh được một số tệp artwork gốc riêng lẻ được nhúng trực tiếp trong bài viết của cổng Hỗ trợ Clash of Clans chính thức và đang dùng chúng theo mapping dataId trong `OfficialCocArtwork.kt`. Các ảnh này được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các nhóm chưa có ảnh đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ; không được gọi đó là ảnh Supercell.
 
 Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng, mở cho cả người ngoài chương trình Creators. Tuy nhiên, hiện chưa xác minh được trong cổng Fan Kit một gói tài sản đầy đủ ánh xạ cho từng ID/cấp của toàn bộ 246 mục trong danh mục COC-LIO. Không tự suy đoán URL ảnh hoặc gắn ảnh gần giống.
 
 | Hiệu ứng động cho tài nguyên và biểu tượng làng | `CocResourceAnimation.kt`, `AnimatedCocVillageIcon.kt` | Kotlin + Jetpack Compose Canvas/Animation, tự lập trình; vẽ độc lập phía sau vector nội bộ | Không dùng GIF/ảnh bên ngoài; vector gốc không bị sửa |
 
-## Nguồn chính thức để bổ sung sau
+## Tệp artwork chính thức đã xác minh và đang sử dụng
+
+Các URL sau là tệp ảnh gốc riêng lẻ được liên kết trực tiếp trong bài viết của cổng Hỗ trợ Clash of Clans chính thức. Ảnh được đối chiếu với đúng đối tượng trên bài viết trước khi ánh xạ:
+
+| Data ID | Đối tượng | URL tệp gốc | Trang nguồn |
+|---:|---|---|---|
+| 1000105 | Guardian Shrine / Đền Hộ vệ | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
+| 1000107 | Spiky Tower / Tháp Gai nhọn | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
+| 1000108 | Firecracker Tower / Tháp Pháo hoa | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
+| 26000153 | Heroic Spell / Thần chú Anh hùng | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
+
+Các tệp hiện được tải trực tiếp khi cần bằng Coil. Chúng chưa được đóng gói cục bộ; thiết bị cần mạng để tải lần đầu. Nếu không tải được, vector dự phòng vẫn hiển thị. Không ánh xạ ảnh banner, ảnh chụp màn hình hoặc ảnh ghép vào các item riêng lẻ.
+
+## Nguồn chính thức để tiếp tục tìm kiếm
 
 - **Giới thiệu Fan Kit của Supercell Creators:** https://creators.supercell.com/en/features/fankit — Supercell xác nhận đây là kho asset chính thức gồm nhân vật, branding, illustrations và icons; điều kiện sử dụng vẫn theo Fan Content Policy.
 
