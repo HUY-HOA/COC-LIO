@@ -144,3 +144,17 @@ Pipeline tạo thêm `normalized/data-confidence/official-balance-crosscheck.csv
 Đối chiếu được cấu hình theo các thay đổi chính thức ngày 28/01/2026 và 22/05/2026. Với Revenge Tower, tốc độ 350 ms chỉ được đối chiếu ở ability giai đoạn 4; các ngưỡng kích hoạt giai đoạn 3/4 được kiểm tra riêng. Với Air Bombs, tốc độ nằm trong `AirBombsEffectAbility`, được nối qua `AirBombsEffectModule`; không lấy nhầm `BB Air Bombs` của Builder Base. Roaster cũng được tách khỏi `BB Roaster`.
 
 Kết quả khớp với giá trị mới công bố chỉ xác nhận sự tương ứng giữa snapshot CSV và bài cân bằng đã dẫn. Nó không tự chứng minh phiên bản client hiện tại còn dùng đúng cấu hình đó trong trận.
+## Đối chiếu bản cập nhật Clash of Titans / Town Hall 19 (16/11/2026)
+
+Pipeline tạo normalized/data-confidence/official-clash-of-titans-crosscheck.csv và đối chiếu cấu hình với bài phát hành Supercell ngày 16/11/2026:
+https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/
+
+Nhóm kiểm tra gồm Spiky Tower, Firecracker Tower, Heroic Spell, 12 cấp Squad Barracks, thành phần 12 Squads, các giá trị cấu hình Squad abilities và 10 hàng tiến trình Smasher.
+
+Firecracker Tower có AttackSpeed=1792 ở cả hai cấp; đây xấp xỉ 1,8 giây nếu áp dụng quy ước mili giây. DPS × AttackSpeed / 1000, lấy phần nguyên, cho 483 và 501 sát thương mỗi rocket; Hit Spell mà projectile tham chiếu có Damage 365 và 385 tương ứng với spark spray. Phép tính này là kiểm tra nhất quán, không phải trường Damage gốc.
+
+Spiky Tower lưu 60/90 ở SpikeDamagePermilHp, tương ứng 6%/9% max HP theo hậu tố per-mille. Heroic Spell giữ nguyên các trường thô; không tự quy đổi bán kính hoặc suy ra thời lượng nếu chưa có công thức xác nhận.
+
+**Lưu ý Smasher:** trong CSV, VisualLevel dừng ở 5 nhưng block thực thể có 10 dòng, HP tăng 1.000 và DPS tăng 50 mỗi dòng. Pipeline lưu entity_row_ordinal riêng, không ghi đè VisualLevel hoặc tự tuyên bố ordinal là cấp độ. Ghi chú Supercell xác nhận Smasher có thể nâng tới cấp 10 tại TH19.
+
+Đối chiếu snapshot với bài phát hành không chứng minh fingerprint này vẫn là bản client mới nhất đang cài trên thiết bị.

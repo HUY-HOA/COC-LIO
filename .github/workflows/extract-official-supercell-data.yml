@@ -87,6 +87,14 @@ jobs:
             --provenance artifacts/official-supercell-data/provenance.json \
             --output-dir artifacts/official-supercell-data/normalized/data-confidence
 
+      - name: Cross-check Town Hall 19 configuration against official Clash of Titans notes
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_update_crosscheck.py \
+            --records artifacts/official-supercell-data/normalized/full-catalog/all-config-records.jsonl \
+            --provenance artifacts/official-supercell-data/provenance.json \
+            --output-dir artifacts/official-supercell-data/normalized/data-confidence
+
       - name: Upload extraction report and source snapshots
         if: always()
         uses: actions/upload-artifact@v4
