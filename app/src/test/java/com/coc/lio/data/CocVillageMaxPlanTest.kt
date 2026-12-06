@@ -219,6 +219,41 @@ class CocVillageMaxPlanTest {
         assertEquals(null, summary.builderTimeEstimateSeconds)
     }
 
+    @Test
+    fun gearUpTimerDoesNotAddAHomeBuilderJobToTheCalendarEstimate() {
+        val entry = testEntry(
+            id = 1010,
+            category = "defense",
+            levels = listOf(
+                testLevel(1),
+                testLevel(2, 100L, "Gold", 86_400L),
+                testLevel(3, 200L, "Gold", 172_800L)
+            )
+        )
+        val fiveBuilders = testItem(
+            dataId = 1000015,
+            tab = "buildings",
+            level = 1,
+            count = 5
+        )
+        val gearUp = testItem(
+            dataId = 1010,
+            tab = "buildings",
+            level = 1,
+            count = 1,
+            timerSeconds = 7_200L
+        ).copy(gearUp = true)
+        val summary = calculate(
+            item = gearUp,
+            entry = entry,
+            additionalItems = listOf(fiveBuilders)
+        )
+
+        assertEquals(0, summary.homeBuildersBusy)
+        assertEquals(0L, summary.builderTimeEstimateSeconds ?: -1L)
+        assertEquals(1, summary.gearUpItems)
+    }
+
     private fun calculate(
         item: VillageItem? = null,
         items: List<VillageItem> = listOfNotNull(item),
