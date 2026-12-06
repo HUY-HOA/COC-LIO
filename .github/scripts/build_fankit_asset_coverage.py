@@ -100,65 +100,90 @@ def get_assets() -> tuple[list[dict], int]:
 
 
 ALIASES = {
-    "buildershut": ["buildershut", "builderhut"],
-    "bobshut": ["bobshut", "bobshut"],
-    "ottosoutpost": ["ottosoutpost", "ottooutpost"],
-    "battlecopternal": ["battlecopternal", "altar_battle_copter"],
-    "battlemachinealtar": ["battlemachinealtar", "altar_battle_machine"],
-    "battlecopternal": ["battlecopternal", "altar_battle_copter"],
-    "electrofirewizard": ["electrofirewizard", "electrofirewizard"],
-    "pekka": ["pekka", "powerpekka"],
-    "lassi": ["lassi", "l.a.s.s.i"],
-    "heroicequipment": ["heroicequipment"],
+    "buildershut": ["builderhut"],
+    "bobshut": ["bobhut"],
+    "botosshack": ["botohut"],
+    "ottosoutpost": ["ottooutpost"],
+    "battlecopternal": ["altarbattlecopter"],
+    "battlemachinealtar": ["altarbattlemachine"],
+    "pekka": ["powerpekka"],
+    "lassi": ["lassi"],
+    "healing spell": ["heal"],
+    "freeze spell": ["freeze"],
+    "lightning spell": ["lightning"],
+    "giant gauntlet": ["giantgauntlet"],
+    "rocket spear": ["rocketspear"],
+    "electro fangs": ["electrofangs"],
+    "dark crown": ["darkcrown"],
+    "stick horse": ["stickfirehorse"],
+    "meteor staff": ["meteoritesceptre"],
+    "fire heart": ["fireheart"],
+    "rocket backpack": ["rocketbackpack"],
+    "flame blower": ["flameblower"],
+    "portal pendant": ["portalpendant"],
+    "angry jelly": ["angryjelly"],
+    "greedy raven": ["greedyraven"],
+    "dragon duke": ["dragond​​uke"],
+    "minion prince": ["minionprince"],
 }
 
 
 def name_variants(name: str) -> set[str]:
     normalized = norm(name)
     values = {normalized}
-    values.update(norm(value) for value in ALIASES.get(normalized, []))
+    values.update(norm(value) for value in ALIASES.get(name.casefold(), []))
     if normalized.endswith("spell"):
         values.add(normalized[:-5])
-    if normalized.startswith("super"):
-        values.add(normalized[5:])
     return {value for value in values if value}
-
-
-def parse_building_level(title: str) -> set[int]:
-    match = re.search(r"_level[_ ]*(\d+)(?:\s*&\s*(\d+))?", title, re.I)
-    if not match:
-        return set()
-    first = int(match.group(1))
-    second = int(match.group(2)) if match.group(2) else None
-    return {first, second} if second is not None else {first}
-
-
-def strip_level(title: str) -> str:
-    return re.split(r"_level[_ ]*", title, maxsplit=1, flags=re.I)[0]
 
 
 def is_clean_asset(title: str) -> bool:
     low = title.casefold()
     excluded = (
-        "shadow", "withoutground", "groundshadow", "sleeping", "portrait_bg",
-        "background", "splash", "render_sheet", "sprite_sheet", "old_", "_old",
-        "marketing", "animation", "victory", "friendly_interaction", "combat_motion",
+        "withshadow", "groundshadow", "withmotionblur", "motionblur",
+        "portrait_bg", "background", "splash", "render_sheet",
+        "sprite_sheet", "marketing", "animation", "victory",
+        "friendly_interaction", "combat_motion", "_grass", "grasspng",
     )
     return not any(token in low for token in excluded)
+
+
+SPECIAL_BUILDINGS = {
+    1000047: ("B.O.T.O_hut",),
+    1000064: ("Building_HV_B.O.B_Hut",),
+    1000071: ("hero_hall_lvl_",),
+    1000086: ("Building_HV_RevengeTower_lvl",),
+    1000089: ("firespitter_lvl", "FireSpitter_lvl"),
+    1000105: ("guardian_shrine_lvl",),
+    1000106: ("squad_barracks_lvl",),
+    1000107: ("Spiky_Tower_lvl",),
+    1000108: ("Firecracker_Tower_lvl",),
+    1000039: ("Building_BB_Clock_Tower_",),
+    1000053: ("Building_BB_Altar_Battle_Machine",),
+    1000080: ("Building_BB_Altar_Battle_Copter",),
+}
 
 
 def building_candidates(item: dict, assets: list[dict]) -> list[dict]:
     base = "BB" if item["base"] == "builder" else "HV"
     wanted = name_variants(item["name"])
     matches = []
+    prefix = f"Building_{base}_"
     for asset in assets:
         title = asset.get("title") or ""
-        prefix = f"Building_{base}_"
         if not title.casefold().startswith(prefix.casefold()) or not is_clean_asset(title):
             continue
         stem = strip_level(title)[len(prefix):]
+        stem = re.sub(r"[_ ]+(?:air|ground)$", "", stem, flags=re.I)
         if norm(stem) in wanted:
             matches.append(asset)
+
+    if not matches:
+        special_prefixes = SPECIAL_BUILDINGS.get(int(item["dataId"]), ())
+        for asset in assets:
+            title = asset.get("title") or ""
+            if is_clean_asset(title) and any(title.casefold().startswith(p.casefold()) for p in special_prefixes):
+                matches.append(asset)
     return matches
 
 
@@ -167,12 +192,30 @@ def exact_suffix_candidates(item: dict, assets: list[dict], prefixes: tuple[str,
     matches = []
     for asset in assets:
         title = asset.get("title") or ""
+        if not is_clean_asset(title):
+            continue
         for prefix in prefixes:
             if title.casefold().startswith(prefix.casefold()):
-                suffix = title[len(prefix):]
-                if norm(suffix) in wanted and is_clean_asset(title):
+                suffix = title[len(prefix):].strip(" _")
+                suffix = re.sub(r"^(?:AQ|BK|GW|RC|MP|DD|BQ)_", "", suffix, flags=re.I)
+                suffix = re.sub(r"_(?:new|old|hd|4k)$", "", suffix, flags=re.I)
+                suffix = re.sub(r"_\d+$", "", suffix)
+                if norm(suffix) in wanted:
                     matches.append(asset)
                     break
+    return matches
+
+
+def contains_name_candidates(item: dict, assets: list[dict], prefixes: tuple[str, ...]) -> list[dict]:
+    wanted = name_variants(item["name"])
+    matches = []
+    for asset in assets:
+        title = asset.get("title") or ""
+        if not is_clean_asset(title) or not title.casefold().startswith(tuple(p.casefold() for p in prefixes)):
+            continue
+        title_norm = norm(title)
+        if any(len(value) >= 5 and value in title_norm for value in wanted):
+            matches.append(asset)
     return matches
 
 
@@ -187,111 +230,100 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
     if category in building_categories:
         matches = building_candidates(item, assets)
         if matches:
-            return matches, "official_building_by_base_and_exact_name"
+            return matches, "official_fankit_building_exact_name_or_verified_alias"
 
     if category == "hero-equipment":
-        matches = exact_suffix_candidates(item, assets, ("Hero_Equipment_AQ_", "Hero_Equipment_BK_", "Hero_Equipment_GW_", "Hero_Equipment_RC_", "Hero_Equipment_MP_", "Hero_Equipment_"))
+        matches = contains_name_candidates(
+            item, assets, ("Hero_Equipment_", "Hero_Equipement_", "HeroGear_", "HG_")
+        )
         if matches:
-            return matches, "official_hero_equipment_exact_name"
+            return matches, "official_fankit_hero_equipment_name"
 
     if category == "hero":
-        matches = exact_suffix_candidates(item, assets, (f"Icon_{base}_Hero_", "Icon_HV_Hero_", "Icon_BB_Hero_"))
+        matches = exact_suffix_candidates(
+            item, assets, (f"Icon_{base}_Hero_", "Icon_HV_Hero_", "Icon_BB_Hero_")
+        )
+        if not matches:
+            matches = contains_name_candidates(
+                item, assets, ("Hero_", "DragonDuke", "Icon_HV_Hero_", "Icon_BB_Hero_")
+            )
         if matches:
-            return matches, "official_hero_icon_exact_name"
+            return matches, "official_fankit_hero_name"
 
     if category == "pet":
-        matches = exact_suffix_candidates(item, assets, ("Icon_HV_Hero_Pets_", "Icon_HV_Pet_"))
+        matches = exact_suffix_candidates(
+            item, assets, ("Icon_HV_Hero_Pets_", "Icon_HV_Pet_")
+        )
+        if not matches:
+            matches = contains_name_candidates(
+                item, assets, ("Hero_Pet_HV_", "pet_", "Icon_HV_Hero_Pets_")
+            )
         if matches:
-            return matches, "official_pet_icon_exact_name"
+            return matches, "official_fankit_pet_name"
 
     if category == "spell":
-        matches = exact_suffix_candidates(item, assets, ("Icon_HV_Spell_", "Icon_HV_Dark_Spell_"))
+        matches = exact_suffix_candidates(
+            item, assets, ("Icon_HV_Spell_", "Icon_HV_Dark_Spell_")
+        )
+        if not matches:
+            matches = contains_name_candidates(
+                item, assets, ("Icon_HV_Spell_", "Icon_HV_Dark_Spell_", "icon_", "Heroic_Spell")
+            )
         if matches:
-            return matches, "official_spell_icon_exact_name"
+            return matches, "official_fankit_spell_name"
 
     if category == "guardian":
-        matches = exact_suffix_candidates(item, assets, ("Guardian_", "guardian_"))
+        matches = contains_name_candidates(item, assets, ("Guardian_", "guardian_"))
         if matches:
-            return matches, "official_guardian_exact_name"
+            return matches, "official_fankit_guardian_name"
 
     if category == "troop":
-        prefixes = (f"Icon_{base}_", "Icon_HV_", "Icon_BB_")
-        matches = exact_suffix_candidates(item, assets, prefixes)
+        matches = exact_suffix_candidates(
+            item, assets, (f"Icon_{base}_", "Icon_HV_", "Icon_BB_")
+        )
+        if not matches:
+            matches = contains_name_candidates(
+                item, assets,
+                ("Icon_HV_", "Icon_BB_", "Troop_", "Druid_HV_", "RuinWitch", "MeteorGolem", "Thrower")
+            )
         if matches:
-            # Reject broad unrelated suffixes such as Hero/Pet/Trophy icons.
-            matches = [asset for asset in matches if not re.search(
-                r"(?i)^(Hero_|Hero_Pets_|Spell_|Dark_Spell_|Resource_|CWL_|League_)",
-                (asset.get("title") or "").split("_", 2)[-1]
-            )]
-            if matches:
-                return matches, "official_troop_icon_exact_name"
+            return matches, "official_fankit_troop_name"
 
     if category == "siege-machine":
-        matches = exact_suffix_candidates(item, assets, (
-            "Icon_HV_Siege_Machine_", "Icon_HV_Siege_", "Siege_Machine_"
-        ))
+        matches = contains_name_candidates(
+            item, assets, ("Icon_HV_Siege_", "Siege_Machine_", "icon_troop_launcher", "Troop_Launcher_")
+        )
         if matches:
-            return matches, "official_siege_machine_exact_name"
+            return matches, "official_fankit_siege_machine_name"
 
-    # Exact name match at the end of an official FanKit title is a last resort.
+    if category == "squad":
+        matches = contains_name_candidates(item, assets, ("icon_", "Squad_"))
+        if matches:
+            return matches, "official_fankit_squad_name"
+
+    if category == "other":
+        matches = contains_name_candidates(
+            item, assets, ("Builder_", "builder_", "Lab_Assistant_", "Prospector_", "prospector_")
+        )
+        if matches:
+            return matches, "official_fankit_support_character_name"
+
+    # A strict final suffix match catches items whose FanKit naming omits category prefixes.
     wanted = name_variants(item["name"])
-    matches = [
-        asset for asset in assets
-        if is_clean_asset(asset.get("title") or "")
-        and norm((asset.get("title") or "").split("_")[-1]) in wanted
-        and (asset.get("title") or "").casefold().startswith(("icon_", "hero_", "troop_", "siege_", "guardian_"))
-    ]
+    allowed = (
+        "icon_", "hero_", "troop_", "siege_", "guardian_", "pet_",
+        "hero_equipment_", "hero_equipement_", "herogear_", "hg_",
+    )
+    matches = []
+    for asset in assets:
+        title = asset.get("title") or ""
+        if not is_clean_asset(title) or not title.casefold().startswith(allowed):
+            continue
+        if any(len(value) >= 5 and value in norm(title) for value in wanted):
+            matches.append(asset)
     if matches:
-        return matches, "official_asset_exact_name_suffix"
+        return matches, "official_fankit_strict_name_fallback"
     return [], "unmatched"
-
-
-def choose_best_per_level(candidates: list[dict]) -> list[dict]:
-    levels: dict[int, list[dict]] = {}
-    no_level = []
-    for asset in candidates:
-        title = asset.get("title") or ""
-        parsed = parse_building_level(title)
-        if parsed:
-            for level in parsed:
-                levels.setdefault(level, []).append(asset)
-        else:
-            no_level.append(asset)
-
-    def score(asset: dict) -> tuple:
-        width = int(asset.get("width") or 0)
-        height = int(asset.get("height") or 0)
-        title = asset.get("title") or ""
-        # Prefer a square single-item export with the largest source dimensions.
-        square_penalty = -abs(width - height)
-        suffix_penalty = -1 if re.search(r"_\d+$", strip_level(title)) else 0
-        return (min(width, height), square_penalty, suffix_penalty, width * height)
-
-    selected = []
-    for level in sorted(levels):
-        selected.append((level, max(levels[level], key=score)))
-    if not selected and no_level:
-        selected = [(None, max(no_level, key=score))]
-    return selected
-
-
-def resource_icon_matches(assets: list[dict]) -> dict[str, dict]:
-    specs = {
-        "gold": ("Icon_HV_Resource_Gold_large",),
-        "elixir": ("Icon_HV_Resource_Elixir_1", "Icon_HV_Resource_Elixir_2"),
-        "dark_elixir": ("Icon_HV_Resource_Dark_Elixir_1", "Icon_HV_Resource_Dark_Elixir_2"),
-        "capital_gold": ("Icon_CC_Resource_Capital_Gold_small", "Icon_CC_Resource_Capital_Gold_big"),
-        "builder_gold": ("Icon_BB_Resource_Builder_Gold",),
-        "builder_elixir": ("Icon_BB_Resource_Builder_Elixir",),
-    }
-    by_title = {(asset.get("title") or "").casefold(): asset for asset in assets}
-    result = {}
-    for key, names in specs.items():
-        match = next((by_title[name.casefold()] for name in names if name.casefold() in by_title), None)
-        if match:
-            result[key] = match
-    return result
-
 
 def main() -> None:
     assets, total = get_assets()
