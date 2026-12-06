@@ -389,7 +389,7 @@ else:
         if forbidden in artwork_source:
             fail(f"Ảnh game không được dùng ảnh nhúng hoặc vector thay thế: {forbidden}")
 
-runtime_artwork_manifest = ASSETS / "coc_official_artwork.json"
+runtime_artwork_manifest = ROOT / "app/src/main/assets/coc_official_artwork.json"
 if not runtime_artwork_manifest.is_file():
     fail("Thiếu runtime manifest URL ảnh chính thức coc_official_artwork.json")
 else:
