@@ -121,9 +121,9 @@ jobs:
               }, file, ensure_ascii=False, indent=2)
 
           print(f"Official COC FanKit inventory: {total} assets; {len(rows)} images.")
-          prefixes = ("building_", "defence_", "defense_", "trap_", "icon_hv_", "icon_bb_",
-                      "icon_cc_", "troop_", "spell_", "hero_", "pet_", "equipment_",
-                      "resource_", "guardian_", "squad_", "siege_")
+          prefixes = ("building_", "building", "defence_", "defense_", "trap_", "icon_hv_", "icon_bb_",
+                      "icon_cc_", "icon_", "troop_", "spell_", "hero_", "pet_", "equipment_",
+                      "resource_", "guardian_", "squad_", "siege_", "wall_", "obstacle_")
           candidates = [row for row in rows if row["title"].casefold().startswith(prefixes)]
           print(f"Likely catalogue art assets: {len(candidates)}")
           for row in candidates:
