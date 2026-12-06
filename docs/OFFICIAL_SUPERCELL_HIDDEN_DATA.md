@@ -1,84 +1,106 @@
 # Trích xuất thông số kỹ thuật từ nguồn Supercell — COC-LIO
 
-## Nguồn được phép
+## Nguồn dữ liệu
 
-Quy trình tải dữ liệu trực tiếp từ máy chủ tài nguyên game của Supercell:
+Pipeline tải trực tiếp tài nguyên công khai từ CDN game của Supercell:
 
 - https://game-assets.clashofclans.com/{fingerprint}/fingerprint.json
 - https://game-assets.clashofclans.com/{fingerprint}/logic/*.csv
 - https://game-assets.clashofclans.com/{fingerprint}/csv/*.csv
 
-GitHub Actions chỉ dùng để chạy mã và lưu Artifact. Không dùng JSON đã chuyển đổi từ Wiki, GoblinsFarm, ClashKing, Null's Clash hoặc máy chủ riêng làm nguồn đầu vào.
+GitHub Actions chỉ là môi trường chạy công cụ và đóng gói Artifact. Dữ liệu đầu vào không lấy từ Wiki, GoblinsFarm, ClashKing, Null's Clash hoặc private server.
 
-## Snapshot mặc định
+Mỗi CSV được đối chiếu SHA-1 với manifest cùng fingerprint do CDN Supercell trả về. File sai hash, lỗi giải nén hoặc lỗi đọc sẽ bị báo lỗi, không được coi là dữ liệu đã xác minh.
+
+## Snapshot đã kiểm chứng — 06/12/2026
 
 - Fingerprint: 0f8af5ebc59dc7b88f884643c1fb8b57928113d6
-- Đây là fingerprint mẫu dùng làm bộ chọn phiên bản; manifest tải về từ CDN Supercell mới là bằng chứng xác định bộ tài nguyên.
-- Fingerprint chỉ là mã định danh bộ tài nguyên, không phải nguồn dữ liệu. Khi chạy, script tải manifest và CSV trực tiếp từ Supercell; mỗi tệp phải khớp SHA-1 trong manifest chính thức.
-- Khi game có phiên bản mới, nhập fingerprint mới vào workflow. Fingerprint mới cần lấy từ gói Clash of Clans chính thức đang cài hoặc nguồn phân phối chính thức; không lấy từ private server.
+- Tải và giải nén: 121/121 CSV.
+- Xác minh SHA-1: 121/121.
+- Tệp lỗi: 0.
+- Bảng được chuẩn hóa: 23 bảng chiến đấu và thành phần liên quan.
+- Bản ghi theo thực thể/cấp: 7.931.
+- Tổ hợp bảng/trường kỹ thuật có giá trị: 444.
+- Giá trị trường ở dạng phẳng: 46.129.
+- Tham chiếu kỹ năng, đạn, quân triệu hồi, vũ khí, phép, module và archetype còn thiếu sau khi nối: 0 trong snapshot đã kiểm tra.
 
-## Kết quả snapshot đã chạy thử — 06/12/2026
+## Những loại dữ liệu được trích xuất
 
-Workflow đã tải và giải nén 121/121 CSV từ CDN Supercell; cả 121 tệp đều khớp SHA-1 trong fingerprint manifest. Không có tệp lỗi. Báo cáo tạo được 452 tổ hợp trường/bảng kỹ thuật có giá trị và 7.831 bản ghi hiệu lực sau khi khôi phục các ô trống kế thừa theo cấp trong CSV.
+- Chu kỳ tấn công: AttackSpeed, AltAttackSpeed, CoolDownOverride, AltCoolDownOverride, NewTargetAttackDelay, AlternatePickNewTargetDelay.
+- Bắn loạt và nhiều mục tiêu: BurstCount, BurstDelay, AltBurstCount, AltBurstDelay, AttackCount, NumMultiTargets, ChainAttackDepth, ChainAttackDelay, ProjectileBounces.
+- Đạn: Projectile, AltProjectile, Speed, FixedTravelTime, MaxTravelTime, DamageDelay, StopToTargetTime, RetargetRadius, RetargetTimer, MaxBounceDistance.
+- Di chuyển/đẩy lùi: Speed, MovementOffsetSpeed, Pushback, PushbackTime, PushbackSpeed, ShockwavePushStrength.
+- Sát thương ít được trình bày: Damage mỗi lần đánh, Damage2, Damage2Radius, Damage2Delay, Damage2Min, Damage2FalloffStart/End, DamageMultiplierPercent, DamagePermilHp.
+- Triệu hồi: SummonTroop, SummonTroopCount, SummonTime, SummonCooldown, SummonDelay, SummonLimit, SpawnWhenDamaged, SpawnOnAttack.
+- Kỹ năng và điều kiện: SpecialAbilities, SpecialAbilitiesLevel, ActivationCooldown, PreActivationDelayTime, PreDeactivationDelayTime, ActiveAfterNumBuildingsDestroyed, DeactivateAfterNumBuildingsDestroyed, MaxActivations.
+- Hiệu ứng: StunOnHitTime, StunTargetOnActivateTime, FreezeTimeMS, StunTimeMS, FrostOnHitTime, FrostOnHitPercent, ReflectCooldownMS.
+- Thành phần đội hình: Characters, Counts, Distances, SpawnPatterns, SpawnDelays, Guardian CharacterDatas, CharacterLevels, SpawnAmounts.
+- Quan hệ liên bảng: công trình/quân → kỹ năng → đạn; công trình → vũ khí; kỹ năng/đạn → phép; Guardian/Squad → quân thành phần; seasonal defense → archetype → module → kỹ năng.
 
-Nhóm trường tìm thấy gồm:
+## Đối chiếu AttackSpeed với tài liệu Supercell
 
-- Tấn công: AttackSpeed, AltAttackSpeed, CoolDownOverride, AltCoolDownOverride, PrepareSpeed, NewTargetAttackDelay, AlternatePickNewTargetDelay.
-- Bắn loạt và chuyển mục tiêu: BurstCount, BurstDelay, AltBurstCount, AltBurstDelay, ChainAttackDistance, ChainAttackDepth, ChainAttackDelay, ChainAttackDamageReductionPercent, ProjectileBounces.
-- Đạn: Speed trong projectiles.csv, FixedTravelTime, MaxTravelTime, DamageDelay, StopToTargetTime, RetargetRadius, RetargetTimer, MaxBounceDistance, PenetratingHitBoxWidth.
-- Di chuyển và đẩy lùi: Speed trong characters/heroes/pets, Pushback, PushbackTime, PushbackSpeed, ShockwavePushStrength, MovementOffsetSpeed.
-- Kỹ năng và điều kiện kích hoạt: SpecialAbilities, SpecialAbilitiesLevel, ActivationCooldown, PreActivationDelayTime, PreDeactivationDelayTime, ActiveAfterNumBuildingsDestroyed, DeactivateAfterNumBuildingsDestroyed, MaxActivations.
-- Sát thương và hiệu ứng: Damage, Damage2, Damage2Radius, Damage2Delay, Damage2Min, Damage2FalloffStart/End, DamageMultiplierPercent, StunOnHitTime, StunTargetOnActivateTime, FreezeTimeMS, StunTimeMS.
-- Phép và bẫy: DeployTimeMS, HitTimeMS, TimeBetweenHitsMS, HitDelayMS, SpawnInitialDelayMs, TimeBetweenSpawnsMs, DurationMS.
+Bài viết chính thức [State of Gameplay – Part 2, ngày 22/05/2026](https://supercell.com/en/games/clashofclans/blog/news/state-of-gameplay-part-2/) có bảng cân bằng ghi Attack Speed của Air Bombs và Roaster. Ví dụ Air Bombs cấp 1 đổi 3.800 → 3.400; cấp 10 đổi 2.000 → 1.600; Roaster đổi 1.800 → 1.500.
 
-### Ví dụ kiểm chứng AttackSpeed
+Các giá trị sau cập nhật khớp với dữ liệu gốc Supercell ở các kỹ năng tương ứng:
+- Air Bombs: AirBombsEffectAbility có AttackSpeed 3.400 ở cấp 1 và giảm dần đến 1.600 ở cấp 10.
+- Roaster: RoasterAttackAbility có AttackSpeed 1.500; RoasterEffectAbility chứa BurstCount và BurstDelay.
 
-Giá trị gốc trong CSV của Supercell:
+Bảng cân bằng Supercell không ghi đơn vị ngay cạnh cột Attack Speed. Việc quy đổi các giá trị AttackSpeed sang mili giây/giây được ghi nhận là cách diễn giải theo trường dữ liệu và đối chiếu số liệu game, không phải đơn vị được nêu rõ trong bài viết.
 
-| Đối tượng | Bảng | AttackSpeed thô |
-|---|---|---:|
-| Archer Tower | logic/buildings.csv | 500 |
-| Cannon | logic/buildings.csv | 800 |
-| Mortar | logic/buildings.csv | 5000 |
-| Air Defense | logic/buildings.csv | 1000 |
-| Wizard Tower | logic/buildings.csv | 1300 |
-| Hidden Tesla | logic/buildings.csv | 600 |
-| Multi Archer Tower | logic/buildings.csv | 600 |
-| Archer | logic/characters.csv | 1000 |
-| Giant | logic/characters.csv | 2000 |
+### Ví dụ AttackSpeed thô từ CSV Supercell
 
-Supercell ghi rõ Multi Archer Tower đổi từ 500 ms lên 600 ms và Revenge Tower từ 300 ms lên 350 ms trong [ghi chú cân bằng chính thức ngày 28/01/2026](https://supercell.com/en/games/clashofclans/blog/news/balance-changes-4/). Các giá trị 600 và 350 cũng xuất hiện trong dữ liệu tài nguyên: Multi Archer Tower có AttackSpeed 600; Revenge Tower giai đoạn 4 (DebrisTowerTier4 trong special_abilities.csv) có AttackSpeed 350. Đây là đối chiếu giúp xác nhận trường AttackSpeed đang dùng mili giây trong những trường hợp này.
+| Đối tượng | Bảng | AttackSpeed thô | Diễn giải khi giả định ms |
+|---|---|---:|---:|
+| Cannon cấp 1 | logic/buildings.csv | 800 | 0,8 giây |
+| Archer Tower cấp 1 | logic/buildings.csv | 500 | 0,5 giây |
+| Mortar cấp 1 | logic/buildings.csv | 5.000 | 5 giây |
+| Air Defense cấp 1 | logic/buildings.csv | 1.000 | 1 giây |
+| Wizard Tower cấp 1 | logic/buildings.csv | 1.300 | 1,3 giây |
+| Hidden Tesla cấp 1 | logic/buildings.csv | 600 | 0,6 giây |
+| Multi Archer Tower cấp 1 | logic/buildings.csv | 600 | 0,6 giây |
+| Archer cấp 1 | logic/characters.csv | 1.000 | 1 giây |
+| Giant cấp 1 | logic/characters.csv | 2.000 | 2 giây |
 
-Ví dụ Revenge Tower cho thấy cần nối nhiều bảng: buildings.csv chứa danh sách SpecialAbilities của tháp; special_abilities.csv mới chứa AttackSpeed, Damage, ProjectileBounces và điều kiện mở/tắt theo số công trình bị phá hủy cho từng giai đoạn. Đọc riêng dòng công trình sẽ bỏ sót một phần cơ chế.
+AttackSpeed và AltAttackSpeed được lưu riêng. Không gộp chế độ thường, Gear Up hoặc chế độ phụ thành một con số duy nhất.
 
-### Giới hạn diễn giải
+### Ví dụ nối Revenge Tower qua nhiều bảng
 
-Các số nguyên trong CSV được giữ nguyên. Chỉ chuyển AttackSpeed sang giây sau khi xác nhận quy ước của trường; không tự áp đơn vị mili giây cho mọi trường có hậu tố Time hoặc Speed. Speed trong bảng quân và bảng projectile là giá trị nội bộ, chưa tự động quy đổi thành ô/giây hay đơn vị vật lý.
+Dòng Revenge Tower trong buildings.csv chứa danh sách bốn SpecialAbilities. Khi nối với special_abilities.csv, kỹ năng giai đoạn 3 và 4 cho thấy:
+- DebrisTowerTier3: AttackSpeed 600, Damage 225, ProjectileBounces 1; kích hoạt sau 25 công trình bị phá hủy và ngừng ở mốc 50.
+- DebrisTowerTier4: AttackSpeed 350, Damage 225, ProjectileBounces 2; kích hoạt sau 50 và ngừng ở mốc 100.
+- Các projectile tương ứng có Speed thô 1.800 và 2.200 trong projectiles.csv.
 
-Tệp game còn có hàng cho sự kiện, thử nghiệm và mục không sử dụng. Việc tìm thấy một trường không chứng minh đối tượng đang hoạt động trong mọi phiên bản hoặc trường đó không xuất hiện ở bất kỳ màn hình nào. Trước khi đưa vào UI COC-LIO, cần lọc đối tượng đang hoạt động và kiểm tra từng trường/đơn vị. CSV cũng không đảm bảo chứa toàn bộ logic nằm trong mã thực thi hoặc phía máy chủ.
+Đây là dữ liệu cấu hình trong tài nguyên game; không nhầm lẫn nó với một bảng thông số đã được Supercell công bố đầy đủ trên website.
+
+## Công thức và quy tắc diễn giải
+
+- Chu kỳ đánh (giây) = AttackSpeed thô / 1.000, với giả định trường AttackSpeed dùng mili giây.
+- Số lần đánh trung bình mỗi giây = 1.000 / AttackSpeed thô.
+- Ước lượng sát thương mỗi lần đánh đơn giản = DPS × AttackSpeed / 1.000. Atlas chỉ tính gợi ý này khi không có Damage trực tiếp, không có Burst, CoolDownOverride hoặc AttackCount nhiều hit.
+- Các giá trị Damage, projectile Speed, CoolDownOverride, ChainAttackDelay, SummonTime và nhiều trường khác được giữ nguyên dạng thô nếu đơn vị chưa được xác nhận.
+- Speed của quân và Speed của projectile là trường nội bộ khác ngữ cảnh; không tự chuyển thành ô/giây hoặc mét/giây.
 
 ## Cách chạy
 
-1. Mở tab Actions trong repository HUY-HOA/COC-LIO.
+1. Mở Actions trong repository HUY-HOA/COC-LIO.
 2. Chọn workflow Extract official Supercell hidden game data.
-3. Chọn Run workflow; mặc định là snapshot 19.32.5.
-4. Mở lần chạy và tải Artifact coc-lio-official-supercell-data.
-5. Xem REPORT.md, hidden-field-inventory.json, combat-values.json và provenance.json.
+3. Chọn Run workflow; nhập fingerprint từ gói game Clash of Clans chính thức nếu cần phiên bản mới hơn.
+4. Tải Artifact coc-lio-official-supercell-data.
+5. Mở thư mục normalized để xem atlas đã nối bảng và dữ liệu CSV phẳng.
 
 ## Nội dung Artifact
 
-- fingerprint.json: manifest được tải trực tiếp từ Supercell.
-- raw/: byte gốc nhận từ CDN.
+- fingerprint.json: manifest gốc từ CDN Supercell.
+- raw/: byte CSV tải trực tiếp.
 - decoded/: CSV sau giải nén.
-- hidden-field-inventory.json: tên trường kỹ thuật, kiểu dữ liệu, số dòng có giá trị và ví dụ.
-- combat-values.json: các giá trị kỹ thuật theo thực thể/cấp độ nếu bảng có thể nhận diện.
-- provenance.json: URL nguồn, fingerprint, SHA-1/SHA-256 và trạng thái xác minh.
-- REPORT.md: báo cáo tổng hợp.
+- hidden-field-inventory.json, combat-values.json, provenance.json: kiểm kê trường, bản ghi thô và nguồn/hash.
+- normalized/mechanics-atlas.json: bản ghi theo thực thể/cấp, có liên kết kỹ năng, đạn, quân, vũ khí và phép.
+- normalized/mechanics-fields.csv: bảng phẳng để lọc/tìm kiếm bằng Excel hoặc Google Sheets.
+- normalized/mechanics-fields.json: cùng dữ liệu phẳng ở dạng JSON.
+- normalized/REPORT_MECHANICS.md: báo cáo số lượng bảng, trường và tham chiếu.
 
-## Giới hạn phải giữ
+## Giới hạn và an toàn dữ liệu
 
-Script tìm các tên trường kỹ thuật liên quan đến tốc độ đánh, độ trễ tấn công, bắn loạt, hồi chiêu, đạn, tốc độ di chuyển, sát thương mỗi phát, triệu hồi, kích hoạt, đẩy lùi, chuỗi nảy, sát thương theo nhịp và cơ chế tương tự.
+Tệp tài nguyên có thể chứa đơn vị đang hoạt động, nội dung sự kiện, thử nghiệm, placeholder hoặc nội dung không còn dùng. Có trường tồn tại không đồng nghĩa trường đó được áp dụng trong mọi trận hoặc không xuất hiện trên mọi màn hình.
 
-Việc một trường có trong CSV chưa tự chứng minh đơn vị, cách áp dụng trong trận hoặc việc trường đó không được hiển thị ở mọi màn hình. Cần đọc type row, đối chiếu ghi chú cân bằng chính thức và thử nghiệm trước khi diễn giải hoặc đưa lên UI COC-LIO.
-
-Không tự động ghi đè app/src/main/assets/coc_upgrade bằng các giá trị suy luận. Nếu CSV sai SHA-1, không giải nén được hoặc schema không hợp lệ, workflow báo lỗi; bản trích xuất một phần không được coi là hoàn chỉnh.
+Atlas không tự động ghi đè app/src/main/assets/coc_upgrade và không đưa số ước lượng thành dữ liệu chính thức. Dữ liệu RAW, dữ liệu DERIVED và dữ liệu chưa xác minh cần được phân biệt rõ khi tích hợp vào UI COC-LIO. Một số logic có thể nằm trong mã thực thi hoặc phía máy chủ và không có trong CSV.
