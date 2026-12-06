@@ -50,6 +50,37 @@ RESOURCE_NAMES = (
     "starry_ore",
 )
 
+# Official Supercell Support/News images used only where the official FanKit has no
+# individual catalogue image. All are normalized and bundled locally by this sync.
+OFFICIAL_SUPERCELL_IMAGES = {
+    1000097: {
+        "name": "Crafting Station",
+        "source_type": "official_supercell_support",
+        "source_url": "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530591171739",
+    },
+    73000017: {
+        "name": "Greedy Raven",
+        "source_type": "official_supercell_support",
+        "source_url": "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530767663131",
+    },
+    90000019: {
+        "name": "Heroic Torch",
+        "source_type": "official_supercell_blog",
+        "source_url": "https://clashofclans.inbox.supercell.com/lqe2co20rkhw/1NfP8meqq8lxgpehl12GpG/7a5d56e175f4d29447afa0014b4e5b7d/HeroGear_GW_Olympic_Torch_hh0000.png",
+    },
+    90000051: {
+        "name": "Stick Horse",
+        "source_type": "official_supercell_blog",
+        "source_url": "https://clashofclans.inbox.supercell.com/lqe2co20rkhw/6qkZl2nXBbH7URdbhwjSOW/3f9b65cb541528c19bd16e7d2f03206d/HeroGear_BK_StickFireHorse.png",
+    },
+}
+
+OFFICIAL_SUPERCELL_HOSTS = {
+    "sc-clashofclans.zendesk.com",
+    "support.supercell.com",
+    "clashofclans.inbox.supercell.com",
+}
+
 
 def load_coverage_module():
     spec = importlib.util.spec_from_file_location("fankit_coverage", COVERAGE_SCRIPT)
@@ -61,12 +92,20 @@ def load_coverage_module():
     return module
 
 
-def image_url(template: str) -> str:
+def image_url(template: str, source_type: str) -> str:
     url = template.replace("{width}", str(IMAGE_WIDTH))
     url = url.replace("%7Bwidth%7D", str(IMAGE_WIDTH)).replace("%7bwidth%7d", str(IMAGE_WIDTH))
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname != CDN_HOST or not parsed.path.startswith(CDN_PATH_PREFIX):
-        raise ValueError(f"Refusing non-Supercell FanKit CDN URL: {url}")
+    if parsed.scheme != "https":
+        raise ValueError(f"Refusing non-HTTPS official artwork URL: {url}")
+    if source_type == "official_fankit":
+        if parsed.hostname != CDN_HOST or not parsed.path.startswith(CDN_PATH_PREFIX):
+            raise ValueError(f"Refusing non-FanKit CDN URL: {url}")
+    elif source_type in {"official_supercell_support", "official_supercell_blog"}:
+        if parsed.hostname not in OFFICIAL_SUPERCELL_HOSTS:
+            raise ValueError(f"Refusing non-Supercell official image URL: {url}")
+    else:
+        raise ValueError(f"Unknown official artwork source type: {source_type}")
     return url
 
 
@@ -82,8 +121,9 @@ def image_extension(data: bytes, content_type: str | None) -> str:
 
 def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
     asset = spec["asset"]
-    source_template = asset["generic_url"]
-    url = image_url(source_template)
+    source_type = spec.get("source_type", "official_fankit")
+    source_template = asset.get("generic_url") or asset["source_url"]
+    url = image_url(source_template, source_type)
     request = urllib.request.Request(
         url,
         headers={
@@ -96,12 +136,14 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
         try:
             with urllib.request.urlopen(request, timeout=45) as response:
                 final_url = urllib.parse.urlparse(response.geturl())
-                if (
-                    final_url.scheme != "https"
-                    or final_url.hostname != CDN_HOST
-                    or not final_url.path.startswith(CDN_PATH_PREFIX)
-                ):
-                    raise ValueError(f"Unexpected redirect outside official Supercell CDN: {response.geturl()}")
+                if final_url.scheme != "https":
+                    raise ValueError(f"Unexpected non-HTTPS redirect: {response.geturl()}")
+                if source_type == "official_fankit":
+                    valid_final_url = final_url.hostname == CDN_HOST and final_url.path.startswith(CDN_PATH_PREFIX)
+                else:
+                    valid_final_url = final_url.hostname in OFFICIAL_SUPERCELL_HOSTS
+                if not valid_final_url:
+                    raise ValueError(f"Unexpected redirect outside approved Supercell artwork hosts: {response.geturl()}")
                 content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
                 if content_type and not content_type.startswith("image/") and content_type != "application/octet-stream":
                     raise ValueError(f"Unexpected content type {content_type} for asset {asset.get('id')}")
@@ -148,8 +190,9 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
                     "file": filename,
                     "source_url": source_template,
                     "download_url": url,
-                    "asset_id": int(asset["id"]),
-                    "title": asset.get("title") or "",
+                    "asset_id": int(asset["id"]) if asset.get("id") is not None else None,
+                    "source_type": source_type,
+                    "title": asset.get("title") or spec.get("item_name") or "",
                     "width": asset.get("width"),
                     "height": asset.get("height"),
                     "normalized_width": CANVAS_SIZE,
@@ -165,7 +208,7 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
             last_error = error
             if attempt < 4:
                 time.sleep(min(2 ** attempt, 12))
-    raise RuntimeError(f"Could not download FanKit asset {asset.get('id')} ({asset.get('title')}): {last_error}")
+    raise RuntimeError(f"Could not download official image for {spec.get('item_name') or asset.get('title') or asset.get('id')}: {last_error}")
 
 
 def main() -> None:
@@ -218,6 +261,28 @@ def main() -> None:
         specs.append(spec)
         resource_specs[key] = spec
 
+    fallback_specs = {}
+    for data_id, fallback in OFFICIAL_SUPERCELL_IMAGES.items():
+        record = next((row for row in item_specs if int(row["dataId"]) == data_id), None)
+        if record is None or record["image_specs"]:
+            continue
+        spec = {
+            "kind": "official_supercell_fallback",
+            "data_id": data_id,
+            "item_name": record["name"],
+            "level": None,
+            "stem": f"coc_official_{data_id}",
+            "source_type": fallback["source_type"],
+            "asset": {
+                "source_url": fallback["source_url"],
+                "title": fallback["name"],
+            },
+        }
+        specs.append(spec)
+        record["image_specs"].append(spec)
+        record["match_type"] = fallback["source_type"]
+        fallback_specs[data_id] = spec
+
     names = [spec["stem"] for spec in specs]
     if len(names) != len(set(names)):
         raise RuntimeError("Duplicate Android drawable names would overwrite FanKit images.")
@@ -242,6 +307,7 @@ def main() -> None:
                 image["level"] = spec.get("level")
                 image["data_id"] = spec.get("data_id")
                 image["resource_key"] = spec.get("resource_key")
+                image["source_type"] = spec.get("source_type", "official_fankit")
                 downloaded[spec["stem"]] = image
             except Exception as error:
                 failures.append(str(error))
@@ -265,7 +331,7 @@ def main() -> None:
         image["file"] = f"{canonical}.webp"
 
     DRAWABLE_DIR.mkdir(parents=True, exist_ok=True)
-    for old in DRAWABLE_DIR.glob("coc_official_fankit_*"):
+    for old in DRAWABLE_DIR.glob("coc_official_*"):
         if old.is_file():
             old.unlink()
     for stem in canonical_by_sha.values():
@@ -314,6 +380,7 @@ def main() -> None:
                 "alias_to": image.get("alias_to"),
                 "asset_id": image["asset_id"],
                 "title": image["title"],
+                "source_type": image["source_type"],
                 "source_url": image["source_url"],
                 "download_url": image["download_url"],
                 "sha256": image["sha256"],
@@ -346,6 +413,7 @@ def main() -> None:
             "alias_to": image.get("alias_to"),
             "asset_id": image["asset_id"],
             "title": image["title"],
+            "source_type": image["source_type"],
             "source_url": image["source_url"],
             "download_url": image["download_url"],
             "sha256": image["sha256"],
@@ -360,9 +428,33 @@ def main() -> None:
             "source_size_bytes": image["source_size_bytes"],
         }
 
+    fingerprint_path = ROOT / "fingerprint.json"
+    fingerprint = json.loads(fingerprint_path.read_text(encoding="utf-8"))
+    fingerprint_rows = fingerprint.get("files", [])
+    if not fingerprint_rows or not isinstance(fingerprint_rows, list):
+        raise RuntimeError("fingerprint.json is missing its game asset inventory.")
+    fingerprint_meta = {
+        "version": fingerprint.get("version"),
+        "sha1": fingerprint.get("sha"),
+        "file_count": len(fingerprint_rows),
+        "image_directory_file_count": sum(
+            1 for entry in fingerprint_rows if str(entry.get("file", "")).startswith("image/")
+        ),
+        "image_sctx_file_count": sum(
+            1 for entry in fingerprint_rows
+            if str(entry.get("file", "")).startswith("image/") and str(entry.get("file", "")).lower().endswith(".sctx")
+        ),
+        "image_png_file_count": sum(
+            1 for entry in fingerprint_rows
+            if str(entry.get("file", "")).startswith("image/") and str(entry.get("file", "")).lower().endswith(".png")
+        ),
+    }
+
     manifest = {
-        "source": "Supercell official Clash of Clans FanKit",
+        "source": "Supercell official Clash of Clans FanKit and verified official Supercell Support/News images",
         "source_url": "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets",
+        "game_fingerprint": fingerprint_meta,
+        "official_supercell_fallback_images": len(fallback_specs),
         "document_id": matcher.DOCUMENT_ID,
         "project_id": 160,
         "total_reported_assets": reported_total,
@@ -416,6 +508,8 @@ def main() -> None:
     print(
         f"Resources: {manifest['downloaded_resource_images']}; "
         f"all downloaded: {manifest['total_downloaded_images']}; "
+        f"unique files: {manifest['unique_drawable_files']}; "
+        f"official fallbacks: {manifest['official_supercell_fallback_images']}; "
         f"total size: {manifest['total_bytes'] / (1024 * 1024):.1f} MiB"
     )
     print(f"Unmatched catalogue IDs: {', '.join(str(row['dataId']) for row in manifest['unmatched'])}")
