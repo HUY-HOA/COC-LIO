@@ -40,7 +40,6 @@ jobs:
     timeout-minutes: 30
     env:
       VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: 1.${{ github.run_number }}.0
       COC_API_BASE_URL: https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev
     steps:
       - name: Verify GitHub runner
@@ -71,6 +70,31 @@ jobs:
         uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
         with:
           gradle-version: "8.11.1"
+
+      - name: Determine next app version
+        id: app-version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' |
+            python3 -c '
+          import re
+          import sys
+
+          patches = [
+              int(match.group(1))
+              for line in sys.stdin
+              if (match := re.fullmatch(r"v1\\.0\\.(\\d+)", line.strip()))
+          ]
+          print(f"1.0.{max(patches) + 1}" if patches else "1.0.0")
+          '
+          )"
+          echo "VERSION_NAME=${VERSION_NAME}" >> "${GITHUB_ENV}"
+          echo "version_name=${VERSION_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "::notice::COC-LIO release version: ${VERSION_NAME}; Android versionCode remains ${VERSION_CODE}."
 
       - name: Prepare Android signing key
         id: signing
