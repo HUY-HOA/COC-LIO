@@ -1,13 +1,28 @@
 package com.coc.lio
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.coc.lio.data.VillageItem
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Verified original Clash of Clans artwork published by Supercell Support.
@@ -76,6 +91,7 @@ internal fun CocCatalogArtwork(
         )
     } else {
         Box(modifier = modifier) {
+            OfficialCocArtworkEffects(item, Modifier.fillMaxSize())
             AsyncImage(
                 model = imageUrl,
                 contentDescription = item.name,
@@ -83,6 +99,72 @@ internal fun CocCatalogArtwork(
                 placeholder = painterResource(fallbackIconRes),
                 error = painterResource(fallbackIconRes),
                 modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfficialCocArtworkEffects(
+    item: VillageItem,
+    modifier: Modifier = Modifier
+) {
+    val accent = when {
+        item.sectionKey.startsWith("buildings") -> Color(0xFFFFD166)
+        item.sectionKey.startsWith("traps") -> Color(0xFFFF8A65)
+        item.sectionKey == "heroes" || item.sectionKey == "heroes2" ||
+            item.sectionKey == "hero" -> Color(0xFFFFC857)
+        item.sectionKey == "spells" -> Color(0xFFB77AFF)
+        item.sectionKey == "pets" -> Color(0xFF62E6C2)
+        item.sectionKey == "equipment" -> Color(0xFF9EC7FF)
+        item.sectionKey == "troops" || item.sectionKey == "units" ||
+            item.sectionKey == "units2" || item.sectionKey == "troop" -> Color(0xFF55D6FF)
+        else -> Color(0xFFFFD166)
+    }
+    val transition = rememberInfiniteTransition(label = "official-coc-artwork")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = LinearEasing)
+        ),
+        label = "official-artwork-particles"
+    )
+
+    Canvas(modifier) {
+        val side = size.minDimension
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val wave = (0.5f + 0.5f * sin(phase * 2f * PI.toFloat())).coerceIn(0f, 1f)
+        val orbit = side * 0.46f
+        drawCircle(
+            color = accent.copy(alpha = 0.035f + wave * 0.04f),
+            radius = side * (0.39f + wave * 0.025f),
+            center = center
+        )
+        drawCircle(
+            color = accent.copy(alpha = 0.10f + wave * 0.08f),
+            radius = side * (0.455f + wave * 0.008f),
+            center = center,
+            style = Stroke(width = (0.55f + wave * 0.35f).dp.toPx())
+        )
+        repeat(4) { index ->
+            val angle = phase * 2f * PI.toFloat() + index * (PI.toFloat() / 2f)
+            val point = Offset(
+                center.x + cos(angle) * orbit,
+                center.y + sin(angle) * orbit
+            )
+            val alpha = (0.22f + 0.62f * abs(
+                sin((phase + index / 4f) * 2f * PI.toFloat())
+            )).coerceIn(0f, 1f)
+            drawCircle(
+                color = accent.copy(alpha = alpha * 0.22f),
+                radius = side * 0.065f,
+                center = point
+            )
+            drawCircle(
+                color = accent.copy(alpha = alpha),
+                radius = side * 0.018f,
+                center = point
             )
         }
     }
