@@ -1617,26 +1617,17 @@ fun SettingsScreen(
                     onDismissRequest = { showSettingsMenu = false }
                 ) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Kiểm tra cập nhật") },
+                        text = { Text("Tải APK cập nhật thủ công") },
                         onClick = {
                             showSettingsMenu = false
-                            (context as? android.app.Activity)?.let { AppUpdateManager.check(it) }
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/HUY-HOA/COC-LIO/releases/latest")
+                                )
+                            )
                         }
                     )
-                    if (isAdmin) {
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Phát hành cập nhật") },
-                            onClick = {
-                                showSettingsMenu = false
-                                (context as? android.app.Activity)?.let {
-                                    AppUpdateManager.announceUpdate(
-                                        it,
-                                        CocCloudSessionStore.accessToken(context)
-                                    )
-                                }
-                            }
-                        )
-                    }
                     if (isAdmin) {
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text("Danh sách người dùng") },
