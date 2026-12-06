@@ -10,7 +10,7 @@
   "selected_catalog_images": 914,
   "downloaded_resource_images": 9,
   "total_downloaded_images": 923,
-  "total_bytes": 7619916,
+  "total_bytes": 7615646,
   "image_width_parameter": 256,
   "items": [
     {
@@ -14338,14 +14338,14 @@
     "gold": {
       "resource_name": "coc_official_fankit_resource_gold",
       "file": "coc_official_fankit_resource_gold.webp",
-      "asset_id": 66333,
-      "title": "Icon_HV_Resource_Gold_large",
-      "source_url": "https://media.ffycdn.net/eu/supercell/QbXgzWF9y8dibzL8cGAQ.png?width={width}",
-      "download_url": "https://media.ffycdn.net/eu/supercell/QbXgzWF9y8dibzL8cGAQ.png?width=256",
-      "sha256": "2da074b596b47820473d34018a1bfd3781bde9e11569b80a0875e379769ac294",
-      "size_bytes": 8632,
-      "width": 800,
-      "height": 800
+      "asset_id": 66335,
+      "title": "Icon_HV_Resource_Gold_1",
+      "source_url": "https://media.ffycdn.net/eu/supercell/9YH5NnM3Ycxvi2wThWCt.png?width={width}",
+      "download_url": "https://media.ffycdn.net/eu/supercell/9YH5NnM3Ycxvi2wThWCt.png?width=256",
+      "sha256": "fd3507a1b9ca531760b6a285ff7894f85b754ac552f92768e46591b421144e89",
+      "size_bytes": 1702,
+      "width": 500,
+      "height": 500
     },
     "elixir": {
       "resource_name": "coc_official_fankit_resource_elixir",
@@ -14374,14 +14374,14 @@
     "capital_gold": {
       "resource_name": "coc_official_fankit_resource_capital_gold",
       "file": "coc_official_fankit_resource_capital_gold.webp",
-      "asset_id": 66279,
-      "title": "Icon_CC_Resource_Capital_Gold_small",
-      "source_url": "https://media.ffycdn.net/eu/supercell/aRjnWAdQWV87o4DVYybi.png?width={width}",
-      "download_url": "https://media.ffycdn.net/eu/supercell/aRjnWAdQWV87o4DVYybi.png?width=256",
-      "sha256": "71cc0b6a7ac16feda171251448da4b3e6f2c0fd16106715eea70503cc229747e",
-      "size_bytes": 1634,
-      "width": 500,
-      "height": 500
+      "asset_id": 66278,
+      "title": "Icon_CC_Resource_Capital_Gold_big",
+      "source_url": "https://media.ffycdn.net/eu/supercell/cjEavMAgEXNxbvSyvKAL.png?width={width}",
+      "download_url": "https://media.ffycdn.net/eu/supercell/cjEavMAgEXNxbvSyvKAL.png?width=256",
+      "sha256": "8ae882d2c12a072f3a31d748c266b779bd5f52b820324d9f0666ccb411122424",
+      "size_bytes": 4294,
+      "width": 2800,
+      "height": 2800
     },
     "builder_gold": {
       "resource_name": "coc_official_fankit_resource_builder_gold",
