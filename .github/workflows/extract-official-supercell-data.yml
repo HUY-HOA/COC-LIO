@@ -1,10 +1,13 @@
 name: Extract official Supercell hidden game data
 
 on:
+  push:
+    branches:
+      - feat/official-supercell-hidden-data-extraction
   workflow_dispatch:
     inputs:
       fingerprint:
-        description: "Supercell CDN fingerprint; default snapshot 19.32.5 (12 Nov 2026)"
+        description: "Sample Supercell CDN fingerprint; manifest is fetched and verified from Supercell"
         required: true
         type: string
         default: "0f8af5ebc59dc7b88f884643c1fb8b57928113d6"
