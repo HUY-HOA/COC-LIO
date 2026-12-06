@@ -156,7 +156,7 @@ def main() -> int:
     parser.add_argument("--fingerprint", required=True)
     parser.add_argument("--retrieved-at", default="")
     args = parser.parse_args()
-    root, output = Path(args.decoded_dir), Path(args.output_dir)
+    root, out = Path(args.decoded_dir), Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
     tables, types_by_table, table_counts = {}, {}, {}
