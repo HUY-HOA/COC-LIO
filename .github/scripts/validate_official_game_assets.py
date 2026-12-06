@@ -29,6 +29,60 @@ def validate_normalized_image(path: Path, label: str) -> None:
         fail(f"Cannot decode normalized artwork {path.name}: {error}")
 
 
+OFFICIAL_SUPERCELL_HOSTS = {
+    "sc-clashofclans.zendesk.com",
+    "support.supercell.com",
+    "clashofclans.inbox.supercell.com",
+}
+
+
+def validate_official_image_source(source_url: str, source_type: str, label: str) -> None:
+    parsed = urlparse(source_url)
+    if parsed.scheme != "https":
+        fail(f"{label} source must use HTTPS: {source_url}")
+    elif source_type == "official_fankit":
+        if parsed.hostname != "media.ffycdn.net" or not parsed.path.startswith("/eu/supercell/"):
+            fail(f"{label} does not use the official FanKit CDN: {source_url}")
+    elif source_type in {"official_supercell_support", "official_supercell_blog"}:
+        if parsed.hostname not in OFFICIAL_SUPERCELL_HOSTS:
+            fail(f"{label} does not use an approved official Supercell host: {source_url}")
+    else:
+        fail(f"{label} has an unknown official source type: {source_type}")
+
+
+def validate_game_fingerprint(manifest: dict) -> None:
+    fingerprint_path = ROOT / "fingerprint.json"
+    packaged_fingerprint = ROOT / "app/src/main/assets/fingerprint.json"
+    if packaged_fingerprint.exists():
+        fail("fingerprint.json is an audit input and must not be packaged into the APK.")
+    try:
+        fingerprint = json.loads(fingerprint_path.read_text(encoding="utf-8"))
+        rows = fingerprint.get("files", [])
+        expected = manifest.get("game_fingerprint", {})
+        actual = {
+            "version": fingerprint.get("version"),
+            "sha1": fingerprint.get("sha"),
+            "file_count": len(rows),
+            "image_directory_file_count": sum(
+                1 for row in rows if str(row.get("file", "")).startswith("image/")
+            ),
+            "image_sctx_file_count": sum(
+                1 for row in rows
+                if str(row.get("file", "")).startswith("image/")
+                and str(row.get("file", "")).lower().endswith(".sctx")
+            ),
+            "image_png_file_count": sum(
+                1 for row in rows
+                if str(row.get("file", "")).startswith("image/")
+                and str(row.get("file", "")).lower().endswith(".png")
+            ),
+        }
+        if not rows or actual != expected:
+            fail("The official artwork manifest does not match the supplied fingerprint.json inventory.")
+    except (OSError, json.JSONDecodeError, TypeError) as error:
+        fail(f"Could not verify supplied fingerprint.json: {error}")
+
+
 # Third-party catalogue artwork loaders and placeholder renderers must remain absent.
 for obsolete in (
     APP / "data/CocAssets.kt",
@@ -93,7 +147,7 @@ for obsolete in drawable_dir.glob("coc_resource_*.webp"):
     fail(f"Legacy resource artwork is unused and must be removed: {obsolete.name}")
 
 keep_file = ROOT / "app/src/main/res/raw/keep.xml"
-if not keep_file.is_file() or "@drawable/coc_official_fankit_*" not in keep_file.read_text(encoding="utf-8"):
+if not keep_file.is_file() or "@drawable/coc_official_*" not in keep_file.read_text(encoding="utf-8"):
     fail("Release resource shrinker must keep all packaged official artwork drawables.")
 
 # Validate the full FanKit package when the asset-sync workflow has completed.
@@ -111,15 +165,23 @@ if manifest_file.is_file():
             fail("FanKit artwork must use the shared 384px square canvas and 336px content bounds.")
         if manifest.get("normalized_format") != "lossy-webp-q88" or manifest.get("webp_quality") != 88:
             fail("FanKit artwork must use optimized quality-88 WebP with alpha preserved.")
+        validate_game_fingerprint(manifest)
         items = manifest.get("items", [])
         if manifest.get("catalog_item_count", 0) < 1 or manifest.get("catalog_items_matched", 0) < 1:
-            fail("FanKit manifest has no verified catalogue matches.")
+            fail("Official artwork manifest has no verified catalogue matches.")
+        if manifest.get("unique_drawable_files", 0) > manifest.get("total_downloaded_images", 0):
+            fail("Unique drawable file count exceeds the number of logical images.")
+        fallback_count = sum(
+            1 for item in manifest.get("items", [])
+            for image in item.get("images", [])
+            if image.get("source_type") in {"official_supercell_support", "official_supercell_blog"}
+        )
+        if fallback_count != manifest.get("official_supercell_fallback_images", 0):
+            fail("Official Support/News fallback count does not match the manifest.")
         for item in items:
             for image in item.get("images", []):
                 source_url = image.get("source_url", "")
-                parsed = urlparse(source_url)
-                if parsed.scheme != "https" or parsed.hostname != "media.ffycdn.net" or not parsed.path.startswith("/eu/supercell/"):
-                    fail(f"FanKit item image has a non-Supercell CDN source: {source_url}")
+                validate_official_image_source(source_url, image.get("source_type", ""), "Catalogue image")
                 file_path = drawable_dir / image.get("file", "")
                 if not file_path.is_file():
                     fail(f"Missing stored FanKit image: {file_path.name}")
@@ -157,7 +219,7 @@ if manifest_file.is_file():
     except (OSError, json.JSONDecodeError) as error:
         fail(f"Could not read official FanKit image manifest: {error}")
 else:
-    print("FanKit image package not synced yet; only existing individually verified Support art is checked.")
+    print("Official artwork package not synced yet; waiting for the Supercell FanKit and Support sync.")
 
 # Every deduplicated drawable name must still resolve to the exact canonical image.
 manifest_aliases = {}
