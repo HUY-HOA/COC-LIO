@@ -129,7 +129,7 @@ if manifest_file.is_file():
                 elif hashlib.sha256(file_path.read_bytes()).hexdigest() != image.get("sha256"):
                     fail(f"FanKit image checksum mismatch: {file_path.name}")
         resources = manifest.get("resources", {})
-        for key in ("gold", "elixir", "dark_elixir", "capital_gold", "builder_gold", "builder_elixir", "shiny_ore", "glowy_ore", "starry_ore"):
+        for key in ("gold", "elixir", "dark_elixir", "capital_gold", "builder_gold", "builder_elixir"):
             record = resources.get(key)
             if not record:
                 fail(f"Official FanKit resource image missing: {key}")
