@@ -16,34 +16,30 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
-      - name: Resolve the official Clash of Clans FanKit folder
+      - name: Inspect the public FanKit page bootstrap for its share resolver
         shell: bash
         run: |
           python3 - <<'PY'
           import re
           import urllib.request
 
-          url = "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets"
-          request = urllib.request.Request(
-              url,
-              headers={"User-Agent": "Mozilla/5.0 COC-LIO official asset audit",
-                       "Accept": "text/html,application/xhtml+xml"}
-          )
-          with urllib.request.urlopen(request, timeout=20) as response:
-              html = response.read().decode("utf-8", "replace")
-              print("PAGE_STATUS", response.status)
-              print("FINAL_URL", response.geturl())
-          print("HTML_BYTES", len(html))
-          print("TITLE", re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S).group(1) if re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S) else "(no title)")
-          for pattern in (
-              r"(?i).{0,100}(document_id|documentId|document-id).{0,160}",
-              r"(?i).{0,100}(project_id|projectId|project-id).{0,160}",
-              r"(?i).{0,100}(share_id|shareId|share-id).{0,160}",
-              r"(?i).{0,100}(folder_id|folderId|folder-id).{0,160}",
-              r"(?i).{0,100}(vkEdmkUCngKw).{0,160}",
-              r"<script[^>]+src=[\"']([^\"']+)[\"']"
-          ):
-              matches = re.findall(pattern, html)
-              print("MATCH", pattern, matches[:30])
-          print("HTML_START", html[:12000])
+          urls = [
+              "https://cdn.frontify.com/js/frontify-runtime.8220b2d6401a3827.js",
+              "https://cdn.frontify.com/js/frontify-vendors.0ed8f88ce25afc39.js",
+              "https://cdn.frontify.com/js/frontify-bootstrap.966be03673485c0b.js",
+          ]
+          for url in urls:
+              request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  source = response.read().decode("utf-8", "replace")
+              print("\\nBUNDLE", url, "BYTES", len(source))
+              patterns = [
+                  r"[^\\\"']{0,120}/api/[^\\\"']{0,220}",
+                  r"[^\\\"']{0,100}(share|document|folder|viewer)[^\\\"']{0,140}",
+                  r"[^\\\"']{0,100}(publicLink|shareToken|shareId|documentId|document_id)[^\\\"']{0,140}",
+              ]
+              for pattern in patterns:
+                  matches = re.findall(pattern, source, flags=re.I)
+                  unique = list(dict.fromkeys(matches))
+                  print("PATTERN", pattern, "MATCHES", unique[:60])
           PY
