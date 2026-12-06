@@ -238,6 +238,19 @@ class VillageParserTest {
     }
 
     @Test
+    fun recognizesUnlockedBobAsOneHomeBuilderEvenIfHutRowsAreMissing() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#BOB_ONLY","timestamp":1794320000,"buildings":[
+                {"data":1000064,"lvl":1}
+            ]}"""
+        )
+
+        assertEquals(0, snapshot.homeBuilderHutCount)
+        assertEquals(true, snapshot.hasBobBuilder)
+        assertEquals(1, snapshot.homeBuilderTotal)
+    }
+
+    @Test
     fun gearUpTimerDoesNotOccupyAHomeVillageBuilderSlot() {
         val snapshot = VillageParser.parse(
             """{"tag":"#GEAR_UP_BUILDER","timestamp":1794320000,"buildings":[
