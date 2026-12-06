@@ -20,6 +20,13 @@ data class CocVillageMaxPlanLine(
     val upgradeTimerExpired: Boolean
 )
 
+data class CocVillageMaxPlanCategory(
+    val key: String,
+    val label: String,
+    val trackedCopies: Int,
+    val maxedCopies: Int
+)
+
 data class CocVillageMaxPlanSummary(
     val resources: Map<String, Long>,
     /** Cumulative builder/laboratory time, not a calendar-time schedule. */
@@ -30,8 +37,12 @@ data class CocVillageMaxPlanSummary(
     val unconfirmedItems: Int,
     val itemsWithoutCatalogData: Int,
     val incompleteItems: Int,
-    val gearUpItems: Int
-)
+    val gearUpItems: Int,
+    val categories: List<CocVillageMaxPlanCategory>
+) {
+    /** Confirmed owned copies that are not yet fully MAX according to this plan. */
+    val remainingCopies: Int get() = (ownedCopies - maxedCopies).coerceAtLeast(0)
+}
 
 /**
  * Calculates a village-wide "current level -> game MAX" plan from a ClashKing
@@ -42,6 +53,31 @@ data class CocVillageMaxPlanSummary(
  * upgrades, so army items are counted once.
  */
 object CocVillageMaxPlanCalculator {
+    private data class MutableCategory(
+        val key: String,
+        val label: String,
+        var trackedCopies: Int = 0,
+        var maxedCopies: Int = 0
+    )
+
+    private val categoryOrder = listOf(
+        "buildings", "traps", "army", "heroes", "spells", "pets", "guardians", "equipment", "squads", "helpers"
+    )
+
+    private fun category(item: VillageItem): Pair<String, String> = when (item.sectionKey) {
+        "buildings", "buildings2" -> "buildings" to "Công trình"
+        "traps", "traps2" -> "traps" to "Bẫy"
+        "units", "units2", "siege_machines" -> "army" to "Quân đội và máy công thành"
+        "heroes", "heroes2" -> "heroes" to "Anh hùng"
+        "spells" -> "spells" to "Thần chú"
+        "pets" -> "pets" to "Linh thú"
+        "guardians" -> "guardians" to "Hộ vệ"
+        "equipment" -> "equipment" to "Trang bị anh hùng"
+        "squads" -> "squads" to "Đội hình Squad"
+        "helpers" -> "helpers" to "Trợ thủ"
+        else -> "other" to "Khác"
+    }
+
     fun calculate(
         snapshot: VillageSnapshot,
         base: String,
@@ -50,6 +86,7 @@ object CocVillageMaxPlanCalculator {
     ): CocVillageMaxPlanSummary {
         val totals = linkedMapOf<String, Long>()
         val lines = mutableListOf<CocVillageMaxPlanLine>()
+        val categories = linkedMapOf<String, MutableCategory>()
         var ownedCopies = 0
         var maxedCopies = 0
         var unconfirmedItems = 0
@@ -100,6 +137,12 @@ object CocVillageMaxPlanCalculator {
                 val currentLevel = (item.level ?: firstLevel).coerceIn(firstLevel, targetLevel)
                 ownedCopies += quantity
 
+                val (categoryKey, categoryLabel) = category(item)
+                val categoryProgress = categories.getOrPut(categoryKey) {
+                    MutableCategory(categoryKey, categoryLabel)
+                }
+                categoryProgress.trackedCopies += quantity
+
                 val missing = CocUpgradeCatalog.missingLevels(entry, currentLevel, targetLevel)
                 var itemIncomplete = missing.isNotEmpty()
                 val requirements = entry.levels
@@ -143,6 +186,7 @@ object CocVillageMaxPlanCalculator {
 
                 if (currentLevel >= targetLevel && lineDuration == 0L && lineResources.isEmpty()) {
                     maxedCopies += quantity
+                    categoryProgress.maxedCopies += quantity
                     return@forEach
                 }
 
@@ -181,7 +225,19 @@ object CocVillageMaxPlanCalculator {
             unconfirmedItems = unconfirmedItems,
             itemsWithoutCatalogData = itemsWithoutCatalogData,
             incompleteItems = incompleteItems,
-            gearUpItems = gearUpItems
+            gearUpItems = gearUpItems,
+            categories = categories.values
+                .sortedWith(compareBy<MutableCategory> {
+                    categoryOrder.indexOf(it.key).let { index -> if (index < 0) Int.MAX_VALUE else index }
+                }.thenBy { it.label })
+                .map {
+                    CocVillageMaxPlanCategory(
+                        key = it.key,
+                        label = it.label,
+                        trackedCopies = it.trackedCopies,
+                        maxedCopies = it.maxedCopies
+                    )
+                }
         )
     }
 
