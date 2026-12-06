@@ -38,7 +38,7 @@ jobs:
 
       - name: Download from Supercell CDN and verify SHA-1
         env:
-          FINGERPRINT: ${{ inputs.fingerprint }}
+          FINGERPRINT: ${{ inputs.fingerprint || '0f8af5ebc59dc7b88f884643c1fb8b57928113d6' }}
         run: |
           set -euo pipefail
           python .github/scripts/extract_official_supercell_data.py \
