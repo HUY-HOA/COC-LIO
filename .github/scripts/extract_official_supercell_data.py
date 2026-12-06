@@ -32,7 +32,12 @@ FIELD_RE = re.compile(
     r"targetgroups|minweight|attackmultiplebuildings|randomhitposition|"
     r"randomizetarget|preferredmovementtarget|targetalwaysvalid|"
     r"customtargethit|areadamageignoreswalls|damage.?multiplier|damage.?reduction|"
-    r"reflects.?damage|damagepermil|healthrecovery|heal.?on.?activation",
+    r"reflects.?damage|damagepermil|healthrecovery|heal.?on.?activation|"
+    r"weapon|weaponlevel|hitspell|aoespell|characters|counts|distances|"
+    r"spawnpatterns|spawndelays|frontdirection|squad.?special.?abilities|"
+    r"member.?special.?abilities|specialability|modules|archetypes|"
+    r"characterdatas|characterlevels|spawnamounts|activationradius|"
+    r"leaptimems|leapdistance|patrolradius|stat.?type|upgradedata|spawnedtroop",
     re.I,
 )
 LEVEL_FIELDS = ("BuildingLevel", "VisualLevel", "TroopLevel", "Level", "WeaponLevel")
