@@ -12,6 +12,7 @@ class CocLioApplication : Application() {
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
                 if (activity !is MainActivity) return
+                // Only notification synchronization runs here; APK updates are manual via GitHub Releases.
                 if (!CocCloudSessionStore.accessToken(activity).isNullOrBlank()) {
                     CocNotificationSyncScheduler.schedule(activity)
                 }
