@@ -57,15 +57,7 @@ internal fun CocResourceIcon(
                 "drawable",
                 context.packageName
             )
-            if (fanKit != 0) fanKit else if (resourceKey == "capital_gold") {
-                context.resources.getIdentifier(
-                    "coc_official_resource_capital_gold",
-                    "drawable",
-                    context.packageName
-                )
-            } else {
-                0
-            }
+            fanKit
         }
     }
 
