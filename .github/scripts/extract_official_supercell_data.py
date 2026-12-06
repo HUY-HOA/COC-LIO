@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract technical CSV fields from Supercell's official Clash of Clans asset CDN."""
+"""Extract technical combat fields from Supercell's official Clash of Clans asset CDN."""
 from __future__ import annotations
 import argparse, csv, hashlib, json, lzma, re, sys, time, urllib.error, urllib.request
 from collections import Counter
@@ -7,17 +7,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CDN = "https://game-assets.clashofclans.com"
-UA = "COC-LIO-Official-Game-Data-Audit/1.0"
-CANDIDATE = re.compile(
+UA = "COC-LIO-Official-Game-Data-Audit/1.1"
+FIELD_RE = re.compile(
     r"attack.?speed|alt.?attack|attack.?delay|new.?target|retarget|damage.?per.?shot|"
-    r"damage.?2|damage.?delay|burst|cool.?down|cooldown|reload|projectile|"
-    r"movement.?speed|combat.?activation|activation.?delay|fire.?rate|heal.?rate|"
-    r"spawn.?delay|spawn.?time|hit.?count|push.?strength|push.?back|knock.?back|"
-    r"life.?time|tick.?rate|attack.?interval|minimum.?range|beam|chain|bounce|"
-    r"stun|slow.?down|freeze.?time|poison.?damage|splash.?radius|target.?delay|"
-    r"target.?switch|charge.?time|impact.?delay|shots.?per.?burst|velocity",
+    r"damage.?2|^damage$|burst|cool.?down|cooldown|reload|projectile|"
+    r"movement.?speed|movementoffset|combat.?activation|activation.?delay|fire.?rate|"
+    r"heal.?rate|spawn.?delay|spawn.?time|hit.?count|push.?strength|push.?back|"
+    r"knock.?back|life.?time|tick.?rate|attack.?interval|minimum.?range|"
+    r"beam|chain|bounce|stun|slow.?down|freeze.?time|poison.?damage|splash.?radius|"
+    r"target.?delay|target.?switch|charge.?time|impact.?delay|shots.?per.?burst|"
+    r"velocity|damage.?delay|fixed.?travel|max.?travel|travel.?time|stop.?to.?target|"
+    r"retarget.?radius|retarget.?timer|summon|attack.?count|multi.?hits|num.?multi|"
+    r"speed.?mod|turn.?speed|hit.?time|deploy.?time|charging.?time|time.?between.?hits|"
+    r"duration.?ms|hit.?delay|spawn.?initial|time.?between.?spawns|fade.?time|"
+    r"activation.?cooldown|prepare.?speed|evolve.?time|freeze.?percent|"
+    r"health.?reduction|frost.?on.?hit|target.?groups|target.?killed|"
+    r"projectile.?bounces|penetrating|damage.?radius|attack.?range|trigger.?radius|"
+    r"num.?spawns|spawn.?on.?attack|spawn.?when.?damaged|spawn.?delays|"
+    r"attack.?percentage|cooldown.?s|time.?limit|lifetime|respawn|regeneration",
     re.I,
 )
+LEVEL_FIELDS = ("BuildingLevel", "VisualLevel", "TroopLevel", "Level", "WeaponLevel")
 
 def fetch(url: str, attempts: int = 4) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -63,6 +73,41 @@ def decode(payload: bytes) -> bytes:
             return lzma.decompress(data, format=lzma.FORMAT_ALONE)
     raise ValueError(f"Unknown wrapper: {data[:12]!r}")
 
+def candidate_fields(path: str, headers: list[str]) -> list[str]:
+    filename = Path(path).name.lower()
+    result = []
+    for field in headers:
+        if not field:
+            continue
+        if FIELD_RE.search(field):
+            result.append(field)
+        elif field == "Speed" and filename in {
+            "characters.csv", "heroes.csv", "pets.csv", "guardians.csv",
+            "capital_characters.csv", "projectiles.csv", "capital_projectiles.csv"
+        }:
+            result.append(field)
+    return result
+
+def hint_for(path: str, field: str) -> str:
+    filename = Path(path).name.lower()
+    if field == "Speed" and filename in {"projectiles.csv", "capital_projectiles.csv"}:
+        return "projectile_speed_raw; unit not assumed"
+    if field == "Speed" and filename in {
+        "characters.csv", "heroes.csv", "pets.csv", "guardians.csv", "capital_characters.csv"
+    }:
+        return "movement_speed_raw; unit not assumed"
+    if field in {"AttackSpeed", "AltAttackSpeed"}:
+        return "attack_interval_or_rate_raw; unit must be validated"
+    if field in {"CoolDownOverride", "AltCoolDownOverride", "ActivationCooldown", "SummonCooldown"}:
+        return "cooldown_raw; unit/trigger must be validated"
+    if "Delay" in field or "Time" in field or field.endswith("MS"):
+        return "timing_raw; preserve original unit suffix/type"
+    if "Damage" in field:
+        return "damage_mechanic_raw; distinguish direct/secondary/area damage"
+    if "Projectile" in field:
+        return "projectile reference or projectile behaviour"
+    return "combat/mechanics field; inspect table context"
+
 def parse_csv(path: str, text: str) -> dict:
     rows = list(csv.reader(text.splitlines()))
     if not rows:
@@ -71,35 +116,75 @@ def parse_csv(path: str, text: str) -> dict:
     type_row = rows[1] if len(rows) > 1 else []
     types = {h: (type_row[i].strip() if i < len(type_row) else "")
              for i, h in enumerate(headers) if h}
-    candidates = [h for h in headers if h and CANDIDATE.search(h)]
-    counts, samples, records = Counter(), {h: [] for h in candidates}, []
+    candidates = candidate_fields(path, headers)
+    counts = Counter()
+    samples = {h: [] for h in candidates}
+    effective_counts = Counter()
+    records = []
     name_col = next((h for h in headers if h.lower() in {"name", "buildingname", "charactername"}), None)
-    level_col = next((h for h in headers if h.lower() in {"level", "visuallevel"}), None)
+    level_col = next((h for h in LEVEL_FIELDS if h in headers), None)
     id_cols = [h for h in headers if h.lower() in {"tid", "id", "globalid", "dataid"}]
-    name, level, ids = "", "", {}
+    current_name, current_level = "", ""
+    current_ids, current_state = {}, {}
+
     for row_no, row in enumerate(rows[2:], 3):
         values = {headers[i]: row[i].strip() for i in range(min(len(headers), len(row))) if headers[i]}
-        if name_col and values.get(name_col): name = values[name_col]
-        if level_col and values.get(level_col): level = values[level_col]
-        for col in id_cols:
-            if values.get(col): ids[col] = values[col]
-        found = {k: v for k, v in values.items()
-                 if k in candidates and v not in {"", "-", "NULL", "null"}}
-        for key, value in found.items():
-            counts[key] += 1
-            if len(samples[key]) < 8 and value not in samples[key]: samples[key].append(value)
-        if found:
-            records.append({"source_row": row_no, "entity_name": name or None,
-                            "entity_ids": dict(ids), "level": level or None, "values": found})
-    return {
-        "file": path,
-        "row_count": max(0, len(rows) - 2),
-        "candidate_fields": [
-            {"name": h, "declared_type": types.get(h, ""), "non_empty_rows": counts[h],
-             "sample_values": samples[h]} for h in candidates
-        ],
-        "records": records,
-    }
+        incoming_name = values.get(name_col, "") if name_col else ""
+        incoming_ids = {k: values[k] for k in id_cols if values.get(k)}
+        new_identity = bool(incoming_name and incoming_name != current_name)
+        if not new_identity and incoming_ids:
+            for key, value in incoming_ids.items():
+                if key in current_ids and current_ids[key] != value:
+                    new_identity = True
+                    break
+        if new_identity:
+            current_name = incoming_name or current_name
+            current_ids = {}
+            current_state = {}
+            current_level = ""
+        elif incoming_name:
+            current_name = incoming_name
+
+        current_ids.update(incoming_ids)
+        if level_col and values.get(level_col):
+            current_level = values[level_col]
+
+        explicit = {}
+        for field in candidates:
+            value = values.get(field, "")
+            if value not in {"", "-", "NULL", "null"}:
+                current_state[field] = value
+                counts[field] += 1
+                explicit[field] = value
+                if len(samples[field]) < 8 and value not in samples[field]:
+                    samples[field].append(value)
+
+        # Supercell CSV continuation rows inherit blank cells from the prior
+        # row within the same entity. Export effective values at each level.
+        effective = {field: current_state[field] for field in candidates if field in current_state}
+        for field in effective:
+            effective_counts[field] += 1
+        if effective:
+            records.append({
+                "source_row": row_no,
+                "entity_name": current_name or None,
+                "entity_ids": dict(current_ids),
+                "level_field": level_col,
+                "level": current_level or None,
+                "explicit_fields": explicit,
+                "values": effective,
+            })
+
+    fields = [
+        {"name": h, "declared_type": types.get(h, ""),
+         "classification_hint": hint_for(path, h),
+         "explicit_non_empty_rows": counts[h],
+         "effective_rows_after_csv_inheritance": effective_counts[h],
+         "sample_values": samples[h]}
+        for h in candidates if counts[h] > 0
+    ]
+    return {"file": path, "row_count": max(0, len(rows) - 2),
+            "candidate_fields": fields, "records": records}
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
@@ -123,13 +208,16 @@ def main() -> int:
 
     files = []
     for item in manifest["files"]:
-        if not isinstance(item, dict): continue
+        if not isinstance(item, dict):
+            continue
         path, sha = item.get("file"), item.get("sha")
         if isinstance(path, str) and isinstance(sha, str) and path.endswith(".csv") and path.startswith(("logic/", "csv/")):
             rel = Path(path)
-            if rel.is_absolute() or ".." in rel.parts: raise ValueError(f"Unsafe manifest path: {path}")
+            if rel.is_absolute() or ".." in rel.parts:
+                raise ValueError(f"Unsafe manifest path: {path}")
             files.append((path, sha.lower()))
-    if not files: raise RuntimeError("No logic/*.csv or csv/*.csv files in Supercell manifest")
+    if not files:
+        raise RuntimeError("No logic/*.csv or csv/*.csv files in Supercell manifest")
 
     inventories, provenance, failures = [], [], []
     for index, (path, expected_sha1) in enumerate(sorted(files), 1):
@@ -173,8 +261,9 @@ def main() -> int:
         "csv_resources_selected": len(files),
         "csv_resources_verified_and_decoded": len(provenance),
         "csv_resources_failed": len(failures),
-        "note": "Field names and values are raw game data. Unit, semantics and whether a field is hidden from every game screen require review before app integration.",
+        "note": "Raw technical values preserve their original CSV field names. Empty continuation cells are inherited within their entity. Units and gameplay meaning still require validation.",
         "candidate_fields": fields, "failures": failures,
+        "field_count": len(fields), "effective_combat_records": len(records),
     }
     (out / "hidden-field-inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "combat-values.json").write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -184,20 +273,24 @@ def main() -> int:
         "files": provenance, "failures": failures,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    lines = ["# COC-LIO — Official Supercell data extraction", "",
+    lines = ["# COC-LIO — Official Supercell technical data extraction", "",
              f"- Fingerprint: {fingerprint}", f"- Manifest: {manifest_url}",
              f"- Retrieved: {report['retrieved_at_utc']}",
              f"- CSV selected: {len(files)}; verified and decoded: {len(provenance)}; failed: {len(failures)}",
-             "", "> Candidate fields are a technical inventory. Verify units, meaning and UI visibility before treating them as hidden stats.", "",
-             "| CSV | Field | Type | Non-empty rows | Sample values |", "|---|---|---|---:|---|"]
+             f"- Non-empty candidate fields: {len(fields)}",
+             f"- Effective records after CSV inheritance: {len(records)}",
+             "", "> This is a raw technical field inventory. It does not assume units or claim every field is hidden from every screen.", "",
+             "| CSV | Field | Type | Explicit rows | Effective rows | Meaning hint | Samples |",
+             "|---|---|---|---:|---:|---|---|"]
     for field in fields:
         sample = ", ".join(map(str, field["sample_values"])).replace("|", "\\|")
-        lines.append(f"| {field['file']} | {field['name']} | {field['declared_type']} | {field['non_empty_rows']} | {sample} |")
+        hint = field["classification_hint"].replace("|", "\\|")
+        lines.append(f"| {field['file']} | {field['name']} | {field['declared_type']} | {field['explicit_non_empty_rows']} | {field['effective_rows_after_csv_inheritance']} | {hint} | {sample} |")
     if failures:
         lines.extend(["", "## Failed files", ""])
         lines.extend(f"- {x}" for x in failures)
     (out / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"Done: {len(provenance)}/{len(files)} verified; {len(fields)} candidate fields; {len(records)} records.", flush=True)
+    print(f"Done: {len(provenance)}/{len(files)} verified; {len(fields)} candidate fields; {len(records)} effective records.", flush=True)
     return 1 if failures else 0
 
 if __name__ == "__main__":
