@@ -83,6 +83,9 @@ class VillageProgressAnalyticsTest {
         assertEquals(25, progress.percent)
         assertEquals(1, progress.activeUpgrades)
         assertEquals(4, progress.categories.single().trackedCopies)
+        assertEquals(1, progress.categories.single().maxedCopies)
+        assertEquals(progress.trackedCopies, progress.categories.sumOf { it.trackedCopies })
+        assertEquals(progress.maxedCopies, progress.categories.sumOf { it.maxedCopies })
     }
 
     @Test
@@ -108,6 +111,8 @@ class VillageProgressAnalyticsTest {
         assertEquals(0, progress.maxedCopies)
         assertEquals(1, progress.remainingCopies)
         assertEquals("Quân đội và máy công thành", progress.categories.single().label)
+        assertEquals(progress.trackedCopies, progress.categories.sumOf { it.trackedCopies })
+        assertEquals(progress.maxedCopies, progress.categories.sumOf { it.maxedCopies })
     }
 
     @Test
