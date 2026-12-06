@@ -4996,9 +4996,9 @@ private fun CategoryImage(item: VillageItem, size: Int) {
         else -> R.drawable.ic_coc_resource
     }
     Box(modifier = Modifier.size(size.dp)) {
-        AnimatedCocVillageIcon(
+        CocCatalogArtwork(
             item = item,
-            iconRes = fallbackIcon,
+            fallbackIconRes = fallbackIcon,
             modifier = Modifier.fillMaxSize()
         )
         CocLevelBadge(
