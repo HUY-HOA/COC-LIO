@@ -23,6 +23,9 @@ Mỗi CSV được đối chiếu SHA-1 với manifest cùng fingerprint do CDN 
 - Tổ hợp bảng/trường kỹ thuật có giá trị: 444.
 - Giá trị trường ở dạng phẳng: 46.129.
 - Tham chiếu kỹ năng, đạn, quân triệu hồi, vũ khí, phép, module và archetype còn thiếu sau khi nối: 0 trong snapshot đã kiểm tra.
+- Chỉ mục AttackSpeed/AltAttackSpeed: 3.559 dòng theo chế độ và cấp độ.
+- Chỉ mục tốc độ đạn: 609 dòng; giữ nguyên đơn vị nội bộ, không tự quy đổi.
+- Chỉ mục Damage/Damage2/DamagePermil/DieDamage: 2.239 dòng.
 
 ## Những loại dữ liệu được trích xuất
 
@@ -96,6 +99,9 @@ Dòng Revenge Tower trong buildings.csv chứa danh sách bốn SpecialAbilities
 - hidden-field-inventory.json, combat-values.json, provenance.json: kiểm kê trường, bản ghi thô và nguồn/hash.
 - normalized/mechanics-atlas.json: bản ghi theo thực thể/cấp, có liên kết kỹ năng, đạn, quân, vũ khí và phép.
 - normalized/mechanics-fields.csv: bảng phẳng để lọc/tìm kiếm bằng Excel hoặc Google Sheets.
+- normalized/attack-speed-index.csv: tốc độ đánh thường/phụ theo thực thể và cấp, kèm quy đổi giây với giả định ms được ghi rõ.
+- normalized/projectile-speed-index.csv: tốc độ đạn và thông số hành trình ở dạng thô.
+- normalized/damage-mechanics-index.csv: sát thương trực tiếp/phụ theo cấp, kèm ngữ cảnh tốc độ đánh và DPS.
 - normalized/mechanics-fields.json: cùng dữ liệu phẳng ở dạng JSON.
 - normalized/REPORT_MECHANICS.md: báo cáo số lượng bảng, trường và tham chiếu.
 
