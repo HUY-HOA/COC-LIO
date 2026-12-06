@@ -372,46 +372,29 @@ elif heroic_spells[0].get("maxLevel") != 4 or {
     fail("Heroic Spell phải có đủ dữ liệu cấp 1–4")
 
 name_ids = kotlin_ids(NAMES_FILE)
-try:
-    image_source = IMAGES_FILE.read_text(encoding="utf-8")
-except OSError as error:
-    fail(f"Không đọc được {IMAGES_FILE.relative_to(ROOT)}: {error}")
-    image_source = ""
-
-placeholder_section_match = re.search(
-    r"private\s+val\s+placeholderIconBySection\s*=\s*mapOf\((.*?)\n\s*\)",
-    image_source,
-    re.DOTALL,
-)
-placeholder_sections = {}
-if not placeholder_section_match:
-    fail("CocAssets thiếu placeholderIconBySection map")
-else:
-    placeholder_sections = dict(
-        re.findall(r"\"([^\"]+)\"\s+to\s+\"([^\"]+)\"", placeholder_section_match.group(1))
-    )
-
-required_placeholder_sections = {
-    "buildings", "buildings2", "traps", "traps2", "units", "units2",
-    "siege_machines", "squads", "heroes", "heroes2", "spells", "pets",
-    "guardians", "equipment", "helpers",
-}
-allowed_placeholder_icons = {
-    "ic_coc_buildings", "ic_coc_wall", "ic_coc_trap", "ic_coc_swords",
-    "ic_coc_hero", "ic_coc_spell", "ic_coc_pet", "ic_coc_equipment",
-    "ic_coc_guardian", "ic_coc_resource",
-}
 missing_names = sorted(set(catalog) - name_ids)
-missing_placeholder_sections = sorted(required_placeholder_sections - set(placeholder_sections))
 for data_id in missing_names:
     fail(f"ID {data_id} chưa có tên trong CocNames")
-for section in missing_placeholder_sections:
-    fail(f"CocAssets thiếu placeholder cho section {section}")
-for section, icon in sorted(placeholder_sections.items()):
-    if section in required_placeholder_sections and icon not in allowed_placeholder_icons:
-        fail(f"Section {section} có placeholder drawable không hợp lệ: {icon}")
-if "fun placeholderIconName(item: VillageItem)" not in image_source:
-    fail("CocAssets thiếu hàm ánh xạ JSON item sang placeholder drawable")
+
+# Catalogue artwork no longer depends on local vector placeholders.
+official_artwork_file = ROOT / "app/src/main/java/com/coc/lio/OfficialCocArtwork.kt"
+if not official_artwork_file.is_file():
+    fail("Thiếu bộ phân giải ảnh Supercell OfficialCocArtwork.kt")
+else:
+    artwork_source = official_artwork_file.read_text(encoding="utf-8")
+    for required in ("coc_official_fankit_", "getIdentifier(", "ContentScale.Fit"):
+        if required not in artwork_source:
+            fail(f"OfficialCocArtwork.kt thiếu cơ chế ảnh chính thức: {required}")
+    for forbidden in ("AnimatedCocVillageIcon(", "fallbackIconRes", "AsyncImage("):
+        if forbidden in artwork_source:
+            fail(f"Ảnh game không được dùng vector hoặc tải ảnh runtime không xác minh: {forbidden}")
+
+for obsolete in (
+    ROOT / "app/src/main/java/com/coc/lio/data/CocAssets.kt",
+    ROOT / "app/src/main/java/com/coc/lio/AnimatedCocVillageIcon.kt",
+):
+    if obsolete.exists():
+        fail(f"Không được khôi phục bộ ảnh vector thay thế: {obsolete.relative_to(ROOT)}")
 
 if (ASSETS / "supplemental_catalog.json").exists():
     fail("Danh mục bổ sung cũ không được đóng gói trong APK")
@@ -430,8 +413,8 @@ if integrity.get("superchargeItemCount") != supercharge_item_count:
     fail(f"source.json superchargeItemCount không khớp: {integrity.get('superchargeItemCount')} != {supercharge_item_count}")
 
 print(f"Danh mục nội bộ: {len(catalog)} ID; {normal_level_count} cấp thường; {supercharge_count} bậc Siêu cường hóa ở {supercharge_item_count} công trình.")
-print(f"Ánh xạ tên: {len(set(catalog) & name_ids)}/{len(catalog)}; nhóm placeholder: {len(placeholder_sections)}/{len(required_placeholder_sections)}.")
-print("Artwork Supercell chính thức: chưa đóng gói; chỉ bật khi từng tệp Fan Kit/API được xác minh.")
+print(f"Ánh xạ tên: {len(set(catalog) & name_ids)}/{len(catalog)}; vector ảnh game thay thế: đã loại bỏ.")
+print("Artwork Supercell: dùng ảnh FanKit/Support đã xác minh; mục không có ảnh chính thức không hiển thị ảnh giả.")
 for warning in warnings:
     print(f"WARNING: {warning}")
 for error in errors:
