@@ -358,6 +358,57 @@ def main() -> int:
         writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()
         writer.writerows(flat)
+
+    attack_rows, projectile_rows, damage_rows = [], [], []
+    for entity in entities:
+        mechanics = entity["mechanics"]
+        for field, mode in (("AttackSpeed", "normal"), ("AltAttackSpeed", "alternate")):
+            value = mechanics.get(field)
+            if value in (None, ""):
+                continue
+            raw_number = number(value)
+            attack_rows.append({
+                "table": entity["table"], "name": entity["name"],
+                "global_id": entity["ids"].get("GlobalID", ""), "tid": entity["ids"].get("TID", ""),
+                "level_field": entity["level_field"] or "", "level": entity["level"] or "",
+                "mode": mode, "field": field, "raw_value": value,
+                "interval_seconds_assuming_ms": round(raw_number / 1000.0, 4) if raw_number and raw_number > 0 else "",
+                "attacks_per_second_assuming_ms": round(1000.0 / raw_number, 4) if raw_number and raw_number > 0 else "",
+                "unit_status": "assumed_ms; confirm field semantics per mechanic",
+                "source_row": entity["source_row"],
+            })
+        if entity["table"].endswith("projectiles.csv") and "Speed" in mechanics:
+            projectile_rows.append({
+                "table": entity["table"], "name": entity["name"], "raw_speed": mechanics.get("Speed", ""),
+                "fixed_travel_time": mechanics.get("FixedTravelTime", ""),
+                "max_travel_time": mechanics.get("MaxTravelTime", ""),
+                "damage_delay": mechanics.get("DamageDelay", ""),
+                "stop_to_target_time": mechanics.get("StopToTargetTime", ""),
+                "retarget_radius": mechanics.get("RetargetRadius", ""),
+                "retarget_timer": mechanics.get("RetargetTimer", ""),
+                "unit_status": "internal game value; unit not assumed",
+                "source_row": entity["source_row"],
+            })
+        for field, value in mechanics.items():
+            if field in {"Damage", "AltDamage"} or field.startswith(("Damage2", "DamagePermil", "DieDamage")):
+                damage_rows.append({
+                    "table": entity["table"], "name": entity["name"],
+                    "global_id": entity["ids"].get("GlobalID", ""), "level_field": entity["level_field"] or "",
+                    "level": entity["level"] or "", "field": field, "raw_value": value,
+                    "attack_speed": mechanics.get("AttackSpeed", ""), "dps_context": mechanics.get("DPS", ""),
+                    "source_row": entity["source_row"],
+                })
+
+    def write_index(filename, rows, columns):
+        with (out / filename).open("w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=columns)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    write_index("attack-speed-index.csv", attack_rows, ["table", "name", "global_id", "tid", "level_field", "level", "mode", "field", "raw_value", "interval_seconds_assuming_ms", "attacks_per_second_assuming_ms", "unit_status", "source_row"])
+    write_index("projectile-speed-index.csv", projectile_rows, ["table", "name", "raw_speed", "fixed_travel_time", "max_travel_time", "damage_delay", "stop_to_target_time", "retarget_radius", "retarget_timer", "unit_status", "source_row"])
+    write_index("damage-mechanics-index.csv", damage_rows, ["table", "name", "global_id", "level_field", "level", "field", "raw_value", "attack_speed", "dps_context", "source_row"])
+
     report = [
         "# COC-LIO — Normalized official Supercell mechanics atlas", "",
         f"Fingerprint: {args.fingerprint}", f"Source tables with data: {sum(v > 0 for v in table_counts.values())}",
@@ -370,7 +421,7 @@ def main() -> int:
     report += [f"| {key} | {value} |" for key, value in sorted(category_counts.items())]
     report += ["", "## Unresolved references", ""]
     report += [f"- {key}: {value}" for key, value in unresolved.items()] or ["- None detected in linked reference classes."]
-    report += ["", "Output files: mechanics-atlas.json, mechanics-fields.json, mechanics-fields.csv."]
+    report += ["", "Output files: mechanics-atlas.json; mechanics-fields.json/csv; attack-speed-index.csv; projectile-speed-index.csv; damage-mechanics-index.csv."]
     (out / "REPORT_MECHANICS.md").write_text("\n".join(report) + "\n", encoding="utf-8")
     print(f"Atlas: {len(entities)} entity-level records; {len(metadata)} table/field pairs; {len(flat)} field values; unresolved={dict(unresolved)}")
     return 0
