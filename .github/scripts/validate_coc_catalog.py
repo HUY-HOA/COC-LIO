@@ -376,18 +376,36 @@ missing_names = sorted(set(catalog) - name_ids)
 for data_id in missing_names:
     fail(f"ID {data_id} chưa có tên trong CocNames")
 
-# Catalogue artwork no longer depends on local vector placeholders.
+# Game artwork is resolved through a URL-only manifest of verified Supercell sources.
 official_artwork_file = ROOT / "app/src/main/java/com/coc/lio/OfficialCocArtwork.kt"
 if not official_artwork_file.is_file():
     fail("Thiếu bộ phân giải ảnh Supercell OfficialCocArtwork.kt")
 else:
     artwork_source = official_artwork_file.read_text(encoding="utf-8")
-    for required in ("coc_official_fankit_", "getIdentifier(", "ContentScale.Fit"):
+    for required in ("coc_official_artwork.json", "OfficialCocArtwork.imageUrl", "AsyncImage(", "media.ffycdn.net"):
         if required not in artwork_source:
-            fail(f"OfficialCocArtwork.kt thiếu cơ chế ảnh chính thức: {required}")
-    for forbidden in ("AnimatedCocVillageIcon(", "fallbackIconRes", "AsyncImage("):
+            fail(f"OfficialCocArtwork.kt thiếu cơ chế ảnh Supercell từ xa: {required}")
+    for forbidden in ("AnimatedCocVillageIcon(", "fallbackIconRes", "getIdentifier(", "painterResource("):
         if forbidden in artwork_source:
-            fail(f"Ảnh game không được dùng vector hoặc tải ảnh runtime không xác minh: {forbidden}")
+            fail(f"Ảnh game không được dùng ảnh nhúng hoặc vector thay thế: {forbidden}")
+
+runtime_artwork_manifest = ASSETS / "coc_official_artwork.json"
+if not runtime_artwork_manifest.is_file():
+    fail("Thiếu runtime manifest URL ảnh chính thức coc_official_artwork.json")
+else:
+    try:
+        runtime_artwork = json.loads(runtime_artwork_manifest.read_text(encoding="utf-8"))
+        if runtime_artwork.get("schema_version") != 1:
+            fail("Runtime artwork manifest có schema_version không hợp lệ")
+        if len(runtime_artwork.get("resources", {})) != 9:
+            fail("Runtime artwork manifest phải có đủ 9 biểu tượng tài nguyên")
+    except (OSError, json.JSONDecodeError) as error:
+        fail(f"Không đọc được runtime artwork manifest: {error}")
+
+drawable_dir = ROOT / "app/src/main/res/drawable-nodpi"
+for pattern in ("coc_official_*", "coc_resource_*.webp"):
+    for obsolete_art in drawable_dir.glob(pattern):
+        fail(f"Không được đóng gói ảnh game trong APK: {obsolete_art.name}")
 
 for obsolete in (
     ROOT / "app/src/main/java/com/coc/lio/data/CocAssets.kt",
