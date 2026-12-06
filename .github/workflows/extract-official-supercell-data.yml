@@ -59,6 +59,17 @@ jobs:
             --atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \
             --provenance artifacts/official-supercell-data/provenance.json
 
+      - name: Build full catalog for all official CSV tables
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_full_official_config_catalog.py \
+            --decoded-dir artifacts/official-supercell-data/decoded \
+            --output-dir artifacts/official-supercell-data/normalized/full-catalog \
+            --provenance artifacts/official-supercell-data/provenance.json
+          python .github/scripts/validate_full_official_config_catalog.py \
+            --catalog-dir artifacts/official-supercell-data/normalized/full-catalog \
+            --provenance artifacts/official-supercell-data/provenance.json
+
       - name: Upload extraction report and source snapshots
         if: always()
         uses: actions/upload-artifact@v4
