@@ -34,7 +34,7 @@ jobs:
       - name: Generate URL-only official image manifest and delete legacy image binaries
         run: python3 .github/scripts/sync_official_fankit_assets.py
 
-      - name: Verify official artwork sources, image hashes and catalogue data
+      - name: Verify official URLs, fingerprint, catalogue coverage and APK image removal
         run: |
           python3 .github/scripts/validate_official_game_assets.py
           python3 .github/scripts/validate_coc_catalog.py
