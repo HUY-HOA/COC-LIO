@@ -16,11 +16,11 @@
 
 Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
 
-Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Đã xác minh và ánh xạ các ảnh gốc riêng lẻ trong bài viết Hỗ trợ chính thức “What's New?” và “Builder Base Heroes & Troops”: bốn mục TH19, hai Anh hùng Builder Base và tám quân Builder Base. Các ảnh được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các nhóm chưa có ảnh đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ; không được gọi đó là ảnh Supercell.
+Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Đã xác minh và ánh xạ các ảnh gốc riêng lẻ trong bài viết Hỗ trợ chính thức “What's New?” và “Builder Base Heroes & Troops”: năm mục TH19 (gồm Trại lính Tiểu đội), hai Anh hùng Builder Base và tám quân Builder Base. Các ảnh được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các nhóm chưa có ảnh đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ; không được gọi đó là ảnh Supercell.
 
 Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng, mở cho cả người ngoài chương trình Creators. Tuy nhiên, hiện chưa xác minh được trong cổng Fan Kit một gói tài sản đầy đủ ánh xạ cho từng ID/cấp của toàn bộ 246 mục trong danh mục COC-LIO. Không tự suy đoán URL ảnh hoặc gắn ảnh gần giống.
 
-| Hiệu ứng động cho tài nguyên và biểu tượng làng | `CocResourceAnimation.kt`, `AnimatedCocVillageIcon.kt` | Kotlin + Jetpack Compose Canvas/Animation, tự lập trình; vẽ độc lập phía sau vector nội bộ | Không dùng GIF/ảnh bên ngoài; vector gốc không bị sửa |
+| Hiệu ứng động cho tài nguyên, vector dự phòng và ảnh Supercell | `CocResourceAnimation.kt`, `AnimatedCocVillageIcon.kt`, `OfficialCocArtwork.kt` | Kotlin + Jetpack Compose Canvas/Animation; hiệu ứng được vẽ độc lập phía sau ảnh/vector | Giữ nguyên artwork gốc; hiệu ứng chỉ là lớp trang trí riêng |
 
 ## Tệp artwork chính thức đã xác minh và đang sử dụng
 
