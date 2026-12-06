@@ -350,6 +350,9 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
         if matches:
             return matches, "official_fankit_support_character_name"
 
+    if category in building_categories:
+        return [], "no_official_building_match"
+
     # A strict final suffix match catches items whose FanKit naming omits category prefixes.
     wanted = name_variants(item["name"])
     allowed = (
@@ -375,6 +378,9 @@ def resource_icon_matches(assets: list[dict]) -> dict[str, dict]:
         "capital_gold": ("Icon_CC_Resource_Capital_Gold_small", "Icon_CC_Resource_Capital_Gold_big"),
         "builder_gold": ("Icon_BB_Resource_Builder_Gold",),
         "builder_elixir": ("Icon_BB_Resource_Builder_Elixir",),
+        "shiny_ore": ("Icon_HV_Resource_Shiny_Ore",),
+        "glowy_ore": ("Icon_HV_Resource_Glowy_Ore",),
+        "starry_ore": ("Icon_HV_Resource_Starry_Ore",),
     }
     by_title = {(asset.get("title") or "").casefold(): asset for asset in assets}
     result = {}
