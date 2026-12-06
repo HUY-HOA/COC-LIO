@@ -45,6 +45,20 @@ jobs:
             --fingerprint "$FINGERPRINT" \
             --output-dir artifacts/official-supercell-data
 
+      - name: Build normalized mechanics atlas and linked references
+        env:
+          FINGERPRINT: ${{ inputs.fingerprint || '0f8af5ebc59dc7b88f884643c1fb8b57928113d6' }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_mechanics_atlas.py \
+            --decoded-dir artifacts/official-supercell-data/decoded \
+            --output-dir artifacts/official-supercell-data/normalized \
+            --fingerprint "$FINGERPRINT" \
+            --retrieved-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python .github/scripts/validate_official_mechanics_atlas.py \
+            --atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \
+            --provenance artifacts/official-supercell-data/provenance.json
+
       - name: Upload extraction report and source snapshots
         if: always()
         uses: actions/upload-artifact@v4
