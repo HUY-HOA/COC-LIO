@@ -60,6 +60,13 @@ GitHub Actions tạo APK Release có chữ ký khi quy trình build được kí
 
 ## Nguồn dữ liệu và giới hạn
 
+### Rà soát thông số kỹ thuật trực tiếp từ Supercell
+
+Repository có workflow thủ công **Extract official Supercell hidden game data** tại tab Actions. Workflow tải manifest và các CSV trực tiếp từ game-assets.clashofclans.com, xác minh SHA-1 từng tệp theo manifest, rồi xuất danh mục trường kỹ thuật và dữ liệu thô để rà soát. Xem [hướng dẫn trích xuất thông số kỹ thuật Supercell](docs/OFFICIAL_SUPERCELL_HIDDEN_DATA.md).
+
+Quy trình này là bước thu thập/kiểm toán độc lập; không tự động ghi đè danh mục nâng cấp trong APK. Dữ liệu catalog hiện tại vẫn cần được phân biệt với snapshot trích xuất trực tiếp từ CDN Supercell cho đến khi từng trường được đối chiếu và chuyển đổi có kiểm soát.
+
+
 - Quy tắc đọc JSON tham khảo hướng dẫn nhập/xuất làng và tài liệu dữ liệu cộng đồng; các tham chiếu cộng đồng về ID/tên chỉ là dữ liệu đối chiếu, không phải nguồn được phép cho artwork.
 - Tên theo ID hiện dùng bảng đối chiếu; ID chưa biết vẫn được giữ lại và hiển thị dưới dạng mã số.
 - Cấp độ, tên và dữ liệu có thể thay đổi khi Supercell cập nhật game; bảng đối chiếu cần được rà soát sau các bản cập nhật.
