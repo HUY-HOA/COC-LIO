@@ -136,3 +136,11 @@ Pipeline còn tạo thư mục `normalized/data-confidence/` để phân biệt 
 `AttackSpeed` được đối chiếu với ghi chú Supercell ngày 28/01/2026 (Multi Archer Tower 500 → 600 ms; Revenge Tower 300 → 350 ms) và bài State of Gameplay ngày 22/05/2026 (Air Bombs/Roaster). Bằng chứng này chỉ hỗ trợ các trường hợp được đối chiếu, không tự động xác nhận tất cả trường AttackSpeed ở mọi bảng và chế độ.
 
 Speed đạn, tốc độ di chuyển, tầm đánh, bán kính, thời gian không có hậu tố đơn vị và cách áp dụng Damage tiếp tục giữ nguyên giá trị thô cho đến khi có bằng chứng riêng. Không tự quy đổi sang tiles/second hoặc kết luận Damage là sát thương mỗi hit.
+
+## Đối chiếu giá trị từ ghi chú cân bằng chính thức
+
+Pipeline tạo thêm `normalized/data-confidence/official-balance-crosscheck.csv`, gồm nguồn Supercell, ngày công bố, tên cơ chế, bảng/đối tượng/cấp, trường dữ liệu, giá trị cũ/mới công bố, giá trị trích xuất và kết quả so sánh.
+
+Đối chiếu được cấu hình theo các thay đổi chính thức ngày 28/01/2026 và 22/05/2026. Với Revenge Tower, tốc độ 350 ms chỉ được đối chiếu ở ability giai đoạn 4; các ngưỡng kích hoạt giai đoạn 3/4 được kiểm tra riêng. Với Air Bombs, tốc độ nằm trong `AirBombsEffectAbility`, được nối qua `AirBombsEffectModule`; không lấy nhầm `BB Air Bombs` của Builder Base. Roaster cũng được tách khỏi `BB Roaster`.
+
+Kết quả khớp với giá trị mới công bố chỉ xác nhận sự tương ứng giữa snapshot CSV và bài cân bằng đã dẫn. Nó không tự chứng minh phiên bản client hiện tại còn dùng đúng cấu hình đó trong trận.
