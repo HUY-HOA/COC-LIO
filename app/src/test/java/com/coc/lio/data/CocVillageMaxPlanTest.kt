@@ -25,7 +25,10 @@ class CocVillageMaxPlanTest {
         assertEquals(900L, summary.resources["Gold"])
         assertEquals(777_600L, summary.durationSeconds)
         assertEquals(3, summary.ownedCopies)
+        assertEquals(3, summary.remainingCopies)
         assertEquals(3, summary.lines.single().quantity)
+        assertEquals(3, summary.categories.single().trackedCopies)
+        assertEquals(0, summary.categories.single().maxedCopies)
     }
 
     @Test
@@ -47,7 +50,9 @@ class CocVillageMaxPlanTest {
         assertEquals(300L, summary.resources["Elixir"])
         assertEquals(259_200L, summary.durationSeconds)
         assertEquals(1, summary.ownedCopies)
+        assertEquals(1, summary.remainingCopies)
         assertEquals(1, summary.lines.single().quantity)
+        assertEquals(1, summary.categories.single().trackedCopies)
     }
 
     @Test
