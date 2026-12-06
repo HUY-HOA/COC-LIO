@@ -53,6 +53,7 @@ internal object OfficialCocArtwork {
         4000034 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499033243", // Boxer Giant
         4000035 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530482532635", // Bomber
         4000037 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499728411", // Cannon Cart
+        4000038 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530544660763", // Drop Ship
         4000041 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530533191835", // Baby Dragon
         4000042 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530541956635", // Night Witch
         4000070 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530554601883", // Hog Glider
