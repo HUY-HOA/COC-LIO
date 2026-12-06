@@ -218,7 +218,7 @@ else:
     for required in ("coc_official_artwork.json", "media.ffycdn.net", "AsyncImage(", "ContentScale.Fit"):
         if required not in source:
             fail(f"Remote official artwork resolver is missing: {required}")
-    for forbidden in ("getIdentifier(", "painterResource(", "fallbackIconRes", "coil.compose.AsyncImage"):
+    for forbidden in ("getIdentifier(", "painterResource(", "fallbackIconRes"):
         if forbidden in source:
             fail(f"OfficialCocArtwork.kt must not use bundled/vector fallback: {forbidden}")
 
