@@ -34,6 +34,17 @@ Các URL sau là tệp ảnh gốc riêng lẻ được liên kết trực tiế
 | 1000107 | Spiky Tower / Tháp Gai nhọn | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
 | 1000108 | Firecracker Tower / Tháp Pháo hoa | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
 | 26000153 | Heroic Spell / Thần chú Anh hùng | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
+| 28000003 | Battle Machine | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530536905371 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 28000005 | Battle Copter | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530548869659 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000033 | Beta Minion | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570759451 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000034 | Boxer Giant | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499033243 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000035 | Bomber | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530482532635 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000037 | Cannon Cart | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499728411 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000038 | Drop Ship | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530544660763 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000041 | Baby Dragon | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530533191835 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000042 | Night Witch | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530541956635 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000070 | Hog Glider | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530554601883 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
+| 4000106 | Electrofire Wizard | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570946587 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
 
 Các tệp hiện được tải trực tiếp khi cần bằng Coil. Chúng chưa được đóng gói cục bộ; thiết bị cần mạng để tải lần đầu. Nếu không tải được, vector dự phòng vẫn hiển thị. Không ánh xạ ảnh banner, ảnh chụp màn hình hoặc ảnh ghép vào các item riêng lẻ.
 
