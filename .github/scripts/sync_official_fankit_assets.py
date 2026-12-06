@@ -35,6 +35,7 @@ CANVAS_SIZE = 384   # App artwork is displayed at up to 70dp; 384px remains cris
 CONTENT_SIZE = 336  # Preserve the same transparent margin proportion for every image.
 WEBP_QUALITY = 88   # High-quality lossy WebP; keep alpha edges lossless.
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
+MAX_OFFICIAL_SUPERCELL_IMAGE_BYTES = 64 * 1024 * 1024
 MAX_WORKERS = 6
 USER_AGENT = "Mozilla/5.0 COC-LIO official Supercell FanKit asset synchronizer"
 
@@ -122,6 +123,11 @@ def image_extension(data: bytes, content_type: str | None) -> str:
 def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
     asset = spec["asset"]
     source_type = spec.get("source_type", "official_fankit")
+    max_image_bytes = (
+        MAX_IMAGE_BYTES
+        if source_type == "official_fankit"
+        else MAX_OFFICIAL_SUPERCELL_IMAGE_BYTES
+    )
     source_template = asset.get("generic_url") or asset["source_url"]
     url = image_url(source_template, source_type)
     request = urllib.request.Request(
@@ -148,11 +154,11 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
                 if content_type and not content_type.startswith("image/") and content_type != "application/octet-stream":
                     raise ValueError(f"Unexpected content type {content_type} for asset {asset.get('id')}")
                 content_length = response.headers.get("Content-Length")
-                if content_length and int(content_length) > MAX_IMAGE_BYTES:
-                    raise ValueError(f"Asset {asset.get('id')} exceeds {MAX_IMAGE_BYTES} bytes.")
-                data = response.read(MAX_IMAGE_BYTES + 1)
-                if len(data) > MAX_IMAGE_BYTES:
-                    raise ValueError(f"Asset {asset.get('id')} exceeds {MAX_IMAGE_BYTES} bytes.")
+                if content_length and int(content_length) > max_image_bytes:
+                    raise ValueError(f"Asset {asset.get('id')} exceeds {max_image_bytes} bytes.")
+                data = response.read(max_image_bytes + 1)
+                if len(data) > max_image_bytes:
+                    raise ValueError(f"Asset {asset.get('id')} exceeds {max_image_bytes} bytes.")
                 source_extension = image_extension(data, content_type)
                 with Image.open(io.BytesIO(data)) as opened:
                     source = ImageOps.exif_transpose(opened).convert("RGBA")
