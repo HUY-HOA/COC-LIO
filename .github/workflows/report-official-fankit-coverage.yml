@@ -2,12 +2,6 @@ name: Report official Supercell FanKit artwork coverage
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/scripts/build_fankit_asset_coverage.py"
-      - ".github/workflows/report-official-fankit-coverage.yml"
 
 permissions:
   contents: read
