@@ -1,4 +1,5 @@
 name: Sync official Supercell Clash of Clans FanKit artwork
+# Re-run after the image-only Compose cleanup and Kotlin compiler fix.
 
 on:
   workflow_dispatch:
