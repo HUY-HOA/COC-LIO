@@ -7,16 +7,9 @@ import android.app.Activity
 import android.graphics.drawable.Icon
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.coc.lio.data.CocAssets
 import java.security.MessageDigest
-import java.net.URL
-import java.net.HttpURLConnection
-import java.io.FileOutputStream
-import java.io.File
 import android.view.View
 import android.util.TypedValue
-import android.graphics.BitmapFactory
-import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.Paint
 import android.graphics.Canvas
@@ -118,8 +111,6 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.work.CoroutineWorker
-import androidx.work.Constraints
-import androidx.work.NetworkType
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -143,7 +134,6 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.coc.lio.data.VillageSnapshot
 import com.coc.lio.data.VillageStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
@@ -771,75 +761,6 @@ class WidgetRefreshWorker(
     }
 }
 
-private fun widgetIconFile(context: Context, url: String): File {
-    val directory = File(context.cacheDir, "coc-widget-icons")
-    return File(directory, url.hashCode().toUInt().toString(16) + ".png")
-}
-
-private fun downloadWidgetIcon(context: Context, url: String) {
-    val target = widgetIconFile(context, url)
-    if (target.exists() && target.length() > 0L) return
-
-    var connection: HttpURLConnection? = null
-    try {
-        connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 4000
-            readTimeout = 5000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "COC-LIO")
-        }
-        if (connection.responseCode !in 200..299) return
-
-        val bytes = connection.inputStream.use { it.readBytes() }
-        if (bytes.isEmpty()) return
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sampleSize = 1
-        val largestSide = maxOf(bounds.outWidth, bounds.outHeight)
-        while (largestSide / sampleSize > 128) sampleSize *= 2
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return
-        target.parentFile?.mkdirs()
-        FileOutputStream(target).use {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-        bitmap.recycle()
-    } catch (_: Exception) {
-        target.delete()
-    } finally {
-        connection?.disconnect()
-    }
-}
-
-class WidgetIconPreloadWorker(
-    context: Context,
-    parameters: WorkerParameters
-) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val widgetId = inputData.getInt("widget_id", AppWidgetManager.INVALID_APPWIDGET_ID)
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            return@withContext Result.success()
-        }
-        val preferences = applicationContext.getSharedPreferences("coc_lio_widgets", Context.MODE_PRIVATE)
-        val profile = preferences.getString("profile_$widgetId", AccountProfileStore.active(applicationContext)) ?: "local"
-        val tag = preferences.getString("tag_$widgetId", null)
-        val snapshot = VillageStore.loadAll(applicationContext, profile).firstOrNull {
-            tag == null || it.tag == tag
-        }
-        val urls = snapshot?.let { village ->
-            (village.upgrades + village.gearUps).mapNotNull { CocAssets.imageUrl(it) }.distinct()
-        }.orEmpty()
-
-        urls.forEach { url -> downloadWidgetIcon(applicationContext, url) }
-        AppWidgetManager.getInstance(applicationContext)
-            .notifyAppWidgetViewDataChanged(widgetId, R.id.widget_list)
-        Result.success()
-    }
-}
-
 class UpgradeWidgetListService : android.widget.RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
         return UpgradeWidgetListFactory(applicationContext, intent)
@@ -850,7 +771,6 @@ private data class WidgetUpgradeEntry(
     val name: String,
     val level: Int?,
     val section: String,
-    val imageUrl: String?,
     val base: String,
     val gearUp: Boolean,
     val endAt: Long,
@@ -866,7 +786,6 @@ private class UpgradeWidgetListFactory(
         AppWidgetManager.INVALID_APPWIDGET_ID
     )
     private var entries: List<WidgetUpgradeEntry> = emptyList()
-    private val decodedIcons = mutableMapOf<String, Bitmap>()
 
     override fun onCreate() = Unit
 
@@ -897,7 +816,6 @@ private class UpgradeWidgetListFactory(
                         name = item.name,
                         level = item.level,
                         section = item.sectionLabel,
-                        imageUrl = CocAssets.imageUrl(item),
                         base = item.base,
                         gearUp = item.gearUp,
                         endAt = snapshot.timestamp + seconds,
@@ -941,19 +859,21 @@ private class UpgradeWidgetListFactory(
         val elapsedSeconds = (now - startAt).coerceIn(0L, totalSeconds)
         val progressPercent = (elapsedSeconds.toDouble() * 100.0 / totalSeconds).toInt().coerceIn(0, 100)
 
-        val iconBitmap = entry.imageUrl?.let { url ->
-            decodedIcons[url] ?: widgetIconFile(context, url)
-                .takeIf { it.exists() }
-                ?.let { BitmapFactory.decodeFile(it.absolutePath) }
-                ?.also { decodedIcons[url] = it }
+        val iconResource = when {
+            entry.section.contains("tường", ignoreCase = true) -> R.drawable.ic_coc_wall
+            entry.section.contains("bẫy", ignoreCase = true) -> R.drawable.ic_coc_trap
+            entry.section.contains("anh hùng", ignoreCase = true) -> R.drawable.ic_coc_hero
+            entry.section.contains("thần chú", ignoreCase = true) ||
+                entry.section.contains("spell", ignoreCase = true) -> R.drawable.ic_coc_spell
+            entry.section.contains("thú cưng", ignoreCase = true) ||
+                entry.section.contains("linh thú", ignoreCase = true) -> R.drawable.ic_coc_pet
+            entry.section.contains("trang bị", ignoreCase = true) -> R.drawable.ic_coc_equipment
+            entry.section.contains("quân", ignoreCase = true) ||
+                entry.section.contains("troop", ignoreCase = true) -> R.drawable.ic_coc_swords
+            else -> R.drawable.ic_coc_buildings
         }
-        if (iconBitmap != null) {
-            views.setImageViewBitmap(R.id.row_icon, iconBitmap)
-            views.setViewVisibility(R.id.row_icon, View.VISIBLE)
-        } else {
-            views.setViewVisibility(R.id.row_icon, View.GONE)
-        }
-        // Render the JSON level badge even when the optional artwork is unavailable offline.
+        views.setImageViewResource(R.id.row_icon, iconResource)
+        views.setViewVisibility(R.id.row_icon, View.VISIBLE)
         val badgeLevel = entry.level?.takeIf { it > 0 }
         if (badgeLevel != null) {
             views.setTextViewText(R.id.row_level_badge, badgeLevel.toString())
@@ -1147,19 +1067,6 @@ object AppWidgetUpdater {
         manager.updateAppWidget(appWidgetId, views)
         manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_list)
 
-        val preload = OneTimeWorkRequestBuilder<WidgetIconPreloadWorker>()
-            .setInputData(Data.Builder().putInt("widget_id", appWidgetId).build())
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
-            )
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            "coc_lio_widget_icons_" + appWidgetId,
-            ExistingWorkPolicy.KEEP,
-            preload
-        )
     }
 }
 
