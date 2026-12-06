@@ -68,6 +68,8 @@ jobs:
             echo "No official artwork changes to commit."
           else
             git commit -m "Add verified official Supercell FanKit artwork"
+            git fetch origin main
+            git rebase origin/main
             git push origin HEAD:main
           fi
 
