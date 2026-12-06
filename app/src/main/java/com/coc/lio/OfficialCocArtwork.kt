@@ -28,6 +28,7 @@ internal object OfficialCocArtwork {
         1000105 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491", // Guardian Shrine
         1000107 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131", // Spiky Tower
         1000108 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459", // Firecracker Tower
+        1000106 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611596200603", // Squad Barracks
         26000153 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539", // Heroic Spell
 
         // Builder Base — individual hero/troop images linked by official Support articles.
