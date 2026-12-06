@@ -25,16 +25,16 @@ HEADERS = {
 }
 
 
-def get_json(path: str, attempts: int = 5) -> dict:
+def get_json(path: str, attempts: int = 9) -> dict:
     error = None
     for attempt in range(attempts):
         try:
             request = urllib.request.Request(BASE_URL + path, headers=HEADERS)
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=45) as response:
                 return json.loads(response.read().decode("utf-8"))
         except Exception as exc:
             error = exc
-            time.sleep(min(2 ** attempt, 10))
+            time.sleep(min(2 ** attempt, 20))
     raise RuntimeError(f"Cannot read {path}: {error}")
 
 
