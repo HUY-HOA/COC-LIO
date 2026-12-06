@@ -1,4 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
 
 plugins {
     id("com.android.application")
@@ -108,14 +112,14 @@ val downloadOfficialCocArtwork by tasks.registering {
             if (alreadyDownloaded) return@forEach
 
             runCatching {
-                val sourceUri = java.net.URI(sourceUrl)
+                val sourceUri = URI(sourceUrl)
                 require(sourceUri.scheme.equals("https", ignoreCase = true))
                 require(
                     sourceUri.host.equals("sc-clashofclans.zendesk.com", ignoreCase = true) ||
                         sourceUri.host.equals("support.supercell.com", ignoreCase = true)
                 ) { "Unapproved Supercell artwork host." }
 
-                val connection = java.net.URL(sourceUrl).openConnection() as java.net.HttpURLConnection
+                val connection = URL(sourceUrl).openConnection() as HttpURLConnection
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 25_000
                 connection.instanceFollowRedirects = true
@@ -131,7 +135,7 @@ val downloadOfficialCocArtwork by tasks.registering {
                     ) { "Unexpected content type: $contentType" }
 
                     val bytes = connection.inputStream.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
+                        val output = ByteArrayOutputStream()
                         val buffer = ByteArray(8 * 1024)
                         var total = 0
                         while (true) {
