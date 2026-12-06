@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,6 +35,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -331,15 +335,52 @@ private fun cocJsonScalar(value: Any?): String? = when (value) {
     else -> value.toString().takeIf { it.isNotBlank() && it != "null" }
 }
 
+private fun verifiedOfficialClashAssetUrl(raw: String?): String? {
+    val candidate = raw?.trim()?.takeIf { it.length in 1..2048 } ?: return null
+    val uri = runCatching { Uri.parse(candidate) }.getOrNull() ?: return null
+    val allowedPath = listOf("/badges/", "/leagues/", "/labels/")
+        .any { uri.path.orEmpty().startsWith(it) }
+    return candidate.takeIf {
+        uri.scheme.equals("https", ignoreCase = true) &&
+            uri.host.equals("api-assets.clashofclans.com", ignoreCase = true) &&
+            uri.userInfo == null &&
+            allowedPath
+    }
+}
+
+@Composable
+private fun CocOfficialApiAssetPreview(urls: JSONObject) {
+    val source = listOf("large", "medium", "small")
+        .firstNotNullOfOrNull { size -> verifiedOfficialClashAssetUrl(urls.optString(size).takeIf { it.isNotBlank() }) }
+        ?: return
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.size(66.dp)
+    ) {
+        AsyncImage(
+            model = source,
+            contentDescription = "Tài nguyên hình ảnh chính thức từ Clash of Clans API",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+        )
+    }
+}
+
 @Composable
 private fun CocJsonObjectCard(
     value: JSONObject,
     depth: Int = 0,
-    compact: Boolean = false
+    compact: Boolean = false,
+    hideIconUrlVariants: Boolean = false
 ) {
     val keys = value.keys().asSequence().toList()
     val nested = keys.filter { value.opt(it) is JSONObject || value.opt(it) is JSONArray }
-    val scalar = keys.filter { value.opt(it) !is JSONObject && value.opt(it) !is JSONArray && !value.isNull(it) }
+    val scalar = keys.filter {
+        value.opt(it) !is JSONObject &&
+            value.opt(it) !is JSONArray &&
+            !value.isNull(it) &&
+            !(hideIconUrlVariants && it in setOf("small", "medium", "large"))
+    }
     val title = value.optString("name").ifBlank {
         value.optString("tag").ifBlank { value.optString("id") }
     }
@@ -371,7 +412,17 @@ private fun CocJsonObjectCard(
                     when (child) {
                         is JSONObject -> {
                             Text(cocFieldLabel(key), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                            CocJsonObjectCard(child, depth + 1, compact = true)
+                            if (key == "badgeUrls" || key == "iconUrls") {
+                                CocOfficialApiAssetPreview(child)
+                                CocJsonObjectCard(
+                                    child,
+                                    depth + 1,
+                                    compact = true,
+                                    hideIconUrlVariants = true
+                                )
+                            } else {
+                                CocJsonObjectCard(child, depth + 1, compact = true)
+                            }
                         }
                         is JSONArray -> CocJsonArraySection(cocFieldLabel(key), child, depth + 1)
                     }
