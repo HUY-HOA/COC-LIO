@@ -164,7 +164,7 @@ object CocVillageMaxPlanCalculator {
 
                 // Only Home Village buildings, traps, heroes and pets consume Home Village builders.
                 // A row with a timer represents one currently assigned copy; cnt represents idle copies.
-                if (base == "home" && item.sectionKey in homeBuilderWorkSections) {
+                if (base == "home" && item.sectionKey in homeBuilderWorkSections && !item.gearUp) {
                     val runningCopyCount = if (recordedTimer != null) 1 else 0
                     val idleCopies = (quantity - runningCopyCount).coerceAtLeast(0)
                     val paidLevelDuration = if (item.isUpgradeRunning && hasLevel) {
