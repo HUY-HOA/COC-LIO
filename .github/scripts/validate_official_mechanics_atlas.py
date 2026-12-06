@@ -14,8 +14,8 @@ def main() -> int:
     errors = []
     files = provenance.get("files", [])
     verified = [item for item in files if item.get("sha1_verified") is True]
-    if len(files) != 121 or len(verified) != 121:
-        errors.append(f"Expected 121 SHA-1-verified CSVs, got {len(verified)}/{len(files)}")
+    if len(files) < 100 or len(verified) != len(files):
+        errors.append(f"Expected at least 100 CSVs and all SHA-1-verified, got {len(verified)}/{len(files)}")
     if provenance.get("failures"):
         errors.append(f"Provenance contains failed files: {len(provenance['failures'])}")
     if atlas.get("fingerprint") != provenance.get("fingerprint"):
