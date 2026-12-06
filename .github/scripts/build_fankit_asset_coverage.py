@@ -372,10 +372,10 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
 
 def resource_icon_matches(assets: list[dict]) -> dict[str, dict]:
     specs = {
-        "gold": ("Icon_HV_Resource_Gold_large", "Icon_HV_Resource_Gold_1"),
+        "gold": ("Icon_HV_Resource_Gold_1", "Icon_HV_Resource_Gold_large"),
         "elixir": ("Icon_HV_Resource_Elixir_1", "Icon_HV_Resource_Elixir_2"),
         "dark_elixir": ("Icon_HV_Resource_Dark_Elixir_1", "Icon_HV_Resource_Dark_Elixir_2"),
-        "capital_gold": ("Icon_CC_Resource_Capital_Gold_small", "Icon_CC_Resource_Capital_Gold_big"),
+        "capital_gold": ("Icon_CC_Resource_Capital_Gold_big", "Icon_CC_Resource_Capital_Gold_small"),
         "builder_gold": ("Icon_BB_Resource_Builder_Gold",),
         "builder_elixir": ("Icon_BB_Resource_Builder_Elixir",),
         "shiny_ore": ("Icon_HV_Resource_Shiny_Ore",),
