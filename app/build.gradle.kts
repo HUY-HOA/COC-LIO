@@ -67,9 +67,10 @@ android {
     }
 }
 
-// Official Supercell artwork is fetched into generated Android resources at build time.
-// Successful downloads are packaged into the APK, so the app can display them offline.
-// Failed/missing assets remain on the Kotlin vector fallback and do not break the build.
+// Individually verified official Supercell Support artwork is fetched into generated
+// Android resources at build time. Catalogue FanKit images are bundled in source resources.
+// Failed Support downloads simply leave that individual item without artwork; no vector
+// or generated game-art substitute is displayed.
 val officialCocArtworkFiles = linkedMapOf(
     "1000064" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530518696731",
     "1000071" to "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813",
@@ -169,7 +170,7 @@ val downloadOfficialCocArtwork by tasks.registering {
                     connection.disconnect()
                 }
             }.onFailure { failure ->
-                logger.warn("COC-LIO: official artwork $assetKey unavailable; neutral vector fallback remains (${failure.message}).")
+                logger.warn("COC-LIO: official artwork $assetKey unavailable; no unverified replacement will be shown (${failure.message}).")
             }
         }
     }
