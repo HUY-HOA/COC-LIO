@@ -31,6 +31,7 @@ else:
     official_artwork_source = official_artwork_file.read_text(encoding="utf-8")
     expected_support_assets = {
         "1000064": "49530518696731",  # B.O.B's Hut
+        "1000071": "CC_HeroHallLevel1.png",  # Hero Hall
         "1000105": "58611139518491",  # Guardian Shrine
         "1000107": "58611094815131",  # Spiky Tower
         "1000108": "58611094818459",  # Firecracker Tower
@@ -52,11 +53,17 @@ else:
         if data_id not in official_artwork_source or attachment_id not in official_artwork_source:
             fail(f"Official Supercell artwork mapping missing for dataId {data_id}.")
     for line in official_artwork_source.splitlines():
-        if "https://" in line and "sc-clashofclans.zendesk.com/hc/article_attachments/" not in line:
+        if "https://" in line and not (
+            "sc-clashofclans.zendesk.com/hc/article_attachments/" in line
+            or "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813" in line
+        ):
             fail("OfficialCocArtwork.kt contains an unapproved image URL.")
     for required in (
         'uri.scheme.equals("https", ignoreCase = true)',
         'uri.host.equals(SUPPORT_HOST, ignoreCase = true)',
+        'uri.host.equals(SUPER_CELL_SUPPORT_HOST, ignoreCase = true)',
+        'path.startsWith("/images/")',
+        'path.endsWith(".png", ignoreCase = true)',
         'uri.path.orEmpty().startsWith(ATTACHMENTS_PATH)',
         "AsyncImage(",
         "ContentScale.Fit",
