@@ -13,8 +13,8 @@ GitHub Actions chỉ dùng để chạy mã và lưu Artifact. Không dùng JSON
 ## Snapshot mặc định
 
 - Fingerprint: 0f8af5ebc59dc7b88f884643c1fb8b57928113d6
-- Snapshot này được ghi nhận là game asset build 19.32.5, ngày 12/11/2026.
-- Fingerprint chỉ là mã định danh bộ tài nguyên. Khi chạy, script tải manifest và CSV trực tiếp từ Supercell; mỗi tệp phải khớp SHA-1 trong manifest chính thức.
+- Đây là fingerprint mẫu dùng làm bộ chọn phiên bản; manifest tải về từ CDN Supercell mới là bằng chứng xác định bộ tài nguyên.
+- Fingerprint chỉ là mã định danh bộ tài nguyên, không phải nguồn dữ liệu. Khi chạy, script tải manifest và CSV trực tiếp từ Supercell; mỗi tệp phải khớp SHA-1 trong manifest chính thức.
 - Khi game có phiên bản mới, nhập fingerprint mới vào workflow. Fingerprint mới cần lấy từ gói Clash of Clans chính thức đang cài hoặc nguồn phân phối chính thức; không lấy từ private server.
 
 ## Cách chạy
