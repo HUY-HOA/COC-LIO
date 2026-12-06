@@ -33,6 +33,7 @@ else:
         "1000105": "58611139518491",  # Guardian Shrine
         "1000107": "58611094815131",  # Spiky Tower
         "1000108": "58611094818459",  # Firecracker Tower
+        "1000106": "58611596200603",  # Squad Barracks
         "26000153": "58611139520539", # Heroic Spell
         "28000003": "49530536905371", # Battle Machine
         "28000005": "49530548869659", # Battle Copter
