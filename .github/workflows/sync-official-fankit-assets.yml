@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/res/drawable-nodpi/coc_official_fankit_* app/src/main/res/values/official_coc_artwork_aliases.xml app/src/main/assets/official_coc_artwork/manifest.json
+          git add -A app/src/main/res/drawable-nodpi app/src/main/res/values/official_coc_artwork_aliases.xml app/src/main/assets/official_coc_artwork artwork/official_coc_artwork
           if git diff --cached --quiet; then
             echo "No official artwork changes to commit."
           else
@@ -102,7 +102,7 @@ jobs:
         with:
           name: official-supercell-fankit-image-manifest
           path: |
-            app/src/main/assets/official_coc_artwork/manifest.json
+            artwork/official_coc_artwork/manifest.json
             artwork-fankit-coverage.json
           if-no-files-found: warn
           retention-days: 14
