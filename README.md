@@ -82,7 +82,7 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 
 ## Google và giấy phép
 
-Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái truy cập, phiên và công bố cập nhật đều do Cloudflare Worker/D1 xử lý. COC-LIO giữ Cloudflare cho đăng nhập, hồ sơ và dữ liệu; ứng dụng không sử dụng Firebase SDK hoặc dịch vụ Firebase. Ứng dụng kiểm tra bản cập nhật khi khởi động hoặc khi người dùng chủ động chọn kiểm tra. JSON và lịch sử làng chỉ lưu cục bộ trên điện thoại.
+Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái truy cập và phiên do Cloudflare Worker/D1 xử lý. COC-LIO không sử dụng Firebase SDK hoặc dịch vụ Firebase. Ứng dụng không tự kiểm tra, tải hoặc cài đặt bản cập nhật; người dùng tự tải APK Release đầy đủ từ GitHub Releases và chủ động cài đặt. JSON và lịch sử làng chỉ lưu cục bộ trên điện thoại.
 
 ## Dữ liệu tài khoản và quyền riêng tư
 
