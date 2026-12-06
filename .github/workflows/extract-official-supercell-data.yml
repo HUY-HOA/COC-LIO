@@ -70,6 +70,15 @@ jobs:
             --catalog-dir artifacts/official-supercell-data/normalized/full-catalog \
             --provenance artifacts/official-supercell-data/provenance.json
 
+      - name: Build data-confidence and lifecycle audit
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_data_audit.py \
+            --catalog-dir artifacts/official-supercell-data/normalized/full-catalog \
+            --mechanics-atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \
+            --provenance artifacts/official-supercell-data/provenance.json \
+            --output-dir artifacts/official-supercell-data/normalized/data-confidence
+
       - name: Upload extraction report and source snapshots
         if: always()
         uses: actions/upload-artifact@v4

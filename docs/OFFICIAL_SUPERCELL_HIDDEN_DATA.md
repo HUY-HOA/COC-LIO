@@ -122,3 +122,17 @@ Dòng Revenge Tower trong buildings.csv chứa danh sách bốn SpecialAbilities
 Tệp tài nguyên có thể chứa đơn vị đang hoạt động, nội dung sự kiện, thử nghiệm, placeholder hoặc nội dung không còn dùng. Có trường tồn tại không đồng nghĩa trường đó được áp dụng trong mọi trận hoặc không xuất hiện trên mọi màn hình.
 
 Atlas không tự động ghi đè app/src/main/assets/coc_upgrade và không đưa số ước lượng thành dữ liệu chính thức. Dữ liệu RAW, dữ liệu DERIVED và dữ liệu chưa xác minh cần được phân biệt rõ khi tích hợp vào UI COC-LIO. Một số logic có thể nằm trong mã thực thi hoặc phía máy chủ và không có trong CSV.
+
+## Kiểm toán độ tin cậy và trạng thái hiện hành
+
+Pipeline còn tạo thư mục `normalized/data-confidence/` để phân biệt dữ liệu nguồn đã xác minh, cách diễn giải trường và các bản ghi cần rà soát:
+
+- `field-semantics-index.csv`: định nghĩa thận trọng cho từng cặp bảng/trường, kèm loại dữ liệu, đơn vị, mức độ tin cậy và quy tắc hiển thị an toàn.
+- `lifecycle-review-candidates.csv`: đánh dấu ngữ cảnh mùa/sự kiện, chế độ riêng, từ khóa test/debug/deprecated và trường thời gian. Đây chỉ là danh sách cần rà soát, không kết luận dữ liệu đã bị xóa hoặc ngừng dùng.
+- `data-quality-summary.json` và `REPORT_DATA_CONFIDENCE.md`: tổng kết nguồn và chính sách diễn giải.
+
+**Quan trọng:** một hàng xuất hiện trong CDN CSV chính thức không chứng minh hàng đó đang hoạt động trong trận hoặc hiện khả dụng cho người chơi. Pipeline không tự gán trạng thái active/inactive/removed. Muốn xác nhận cần đối chiếu fingerprint/build client hiện tại, giao diện game, ghi chú phát hành chính thức hoặc quan sát có kiểm soát trong trận.
+
+`AttackSpeed` được đối chiếu với ghi chú Supercell ngày 28/01/2026 (Multi Archer Tower 500 → 600 ms; Revenge Tower 300 → 350 ms) và bài State of Gameplay ngày 22/05/2026 (Air Bombs/Roaster). Bằng chứng này chỉ hỗ trợ các trường hợp được đối chiếu, không tự động xác nhận tất cả trường AttackSpeed ở mọi bảng và chế độ.
+
+Speed đạn, tốc độ di chuyển, tầm đánh, bán kính, thời gian không có hậu tố đơn vị và cách áp dụng Damage tiếp tục giữ nguyên giá trị thô cho đến khi có bằng chứng riêng. Không tự quy đổi sang tiles/second hoặc kết luận Damage là sát thương mỗi hit.
