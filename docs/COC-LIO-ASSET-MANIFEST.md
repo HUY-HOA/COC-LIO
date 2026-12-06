@@ -12,10 +12,11 @@
 | Ảnh đại diện tài khoản Google trong giao diện quản lý/đăng nhập | `AppFeatures.kt` | Đã thay ảnh URL từ Google bằng biểu tượng tài khoản vector nội bộ | Không tải ảnh hồ sơ bên ngoài |
 | Huy hiệu Clan/League/Nhãn trong kết quả Tra cứu API | `CocApiLookupScreen.kt` | URL do payload Clash of Clans API trả về trên miền Supercell `api-assets.clashofclans.com` | Chỉ tải HTTPS, đúng miền và các path `/badges/`, `/leagues/`, `/labels/`; URL khác bị từ chối |
 | Đền Hộ vệ, Tháp Gai nhọn, Tháp Pháo hoa, Thần chú Anh hùng | `OfficialCocArtwork.kt` + `CategoryImage` | Tệp đính kèm gốc trên cổng Hỗ trợ Clash of Clans do Supercell vận hành: `sc-clashofclans.zendesk.com/hc/article_attachments/` | Đã ánh xạ chính xác theo dataId 1000105, 1000107, 1000108, 26000153; tải HTTPS, giữ nguyên ảnh, vừa khung bằng ContentScale.Fit; lỗi/mất mạng thì dùng vector dự phòng |
+| Battle Machine, Battle Copter và 8 quân Builder Base | `OfficialCocArtwork.kt` + `CategoryImage` | Ảnh cá thể được liên kết trong bài Hỗ trợ chính thức “Builder Base Heroes & Troops” | Đã ánh xạ theo dataId 28000003, 28000005, 4000033, 4000034, 4000035, 4000037, 4000041, 4000042, 4000070, 4000106; tải HTTPS, ảnh giữ nguyên, vector dự phòng khi lỗi |
 
 Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
 
-Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Tuy nhiên, đã xác minh được một số tệp artwork gốc riêng lẻ được nhúng trực tiếp trong bài viết của cổng Hỗ trợ Clash of Clans chính thức và đang dùng chúng theo mapping dataId trong `OfficialCocArtwork.kt`. Các ảnh này được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các nhóm chưa có ảnh đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ; không được gọi đó là ảnh Supercell.
+Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Đã xác minh và ánh xạ các ảnh gốc riêng lẻ trong bài viết Hỗ trợ chính thức “What's New?” và “Builder Base Heroes & Troops”: bốn mục TH19, hai Anh hùng Builder Base và tám quân Builder Base. Các ảnh được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các nhóm chưa có ảnh đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ; không được gọi đó là ảnh Supercell.
 
 Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng, mở cho cả người ngoài chương trình Creators. Tuy nhiên, hiện chưa xác minh được trong cổng Fan Kit một gói tài sản đầy đủ ánh xạ cho từng ID/cấp của toàn bộ 246 mục trong danh mục COC-LIO. Không tự suy đoán URL ảnh hoặc gắn ảnh gần giống.
 
@@ -33,6 +34,11 @@ Các URL sau là tệp ảnh gốc riêng lẻ được liên kết trực tiế
 | 26000153 | Heroic Spell / Thần chú Anh hùng | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
 
 Các tệp hiện được tải trực tiếp khi cần bằng Coil. Chúng chưa được đóng gói cục bộ; thiết bị cần mạng để tải lần đầu. Nếu không tải được, vector dự phòng vẫn hiển thị. Không ánh xạ ảnh banner, ảnh chụp màn hình hoặc ảnh ghép vào các item riêng lẻ.
+
+## Tài nguyên chính thức bổ sung đã đối chiếu
+
+- **Builder Base Heroes & Troops:** https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops — các ảnh nhân vật/quân riêng lẻ có nhãn Battle Machine, Battle Copter, Boxer Giant, Bomber, Cannon Cart, Hog Glider, Sneaky Archer, Beta Minion, Baby Dragon, Night Witch, Power P.E.K.K.A và Electrofire Wizard. Chỉ các ID đã có trong catalogue và đã ánh xạ đúng mới được sử dụng.
+- **What's New? (Town Hall 19):** https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New — ảnh riêng Guardian Shrine, Spiky Tower, Firecracker Tower và Heroic Spell.
 
 ## Nguồn chính thức để tiếp tục tìm kiếm
 
