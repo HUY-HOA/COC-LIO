@@ -30,10 +30,11 @@ COVERAGE_OUT = ROOT / "artwork-fankit-coverage.json"
 TEMP_DIR = ROOT / "build/fankit-sync"
 CDN_HOST = "media.ffycdn.net"
 CDN_PATH_PREFIX = "/eu/supercell/"
-IMAGE_WIDTH = 2048  # High-resolution official CDN rendition; avoid blurry 256px source copies.
-CANVAS_SIZE = 1024  # Consistent 1:1 canvas for every catalogue and resource image.
-CONTENT_SIZE = 896   # Equal transparent padding around trimmed artwork.
-MAX_IMAGE_BYTES = 24 * 1024 * 1024
+IMAGE_WIDTH = 1024  # Adequate official master for 384px in-app thumbnails.
+CANVAS_SIZE = 384   # App artwork is displayed at up to 70dp; 384px remains crisp on high-density screens.
+CONTENT_SIZE = 336  # Preserve the same transparent margin proportion for every image.
+WEBP_QUALITY = 88   # High-quality lossy WebP; keep alpha edges lossless.
+MAX_IMAGE_BYTES = 12 * 1024 * 1024
 MAX_WORKERS = 6
 USER_AGENT = "Mozilla/5.0 COC-LIO official Supercell FanKit asset synchronizer"
 
@@ -132,7 +133,15 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
 
                     filename = f"{spec['stem']}.webp"
                     path = temp_drawable_dir / filename
-                    canvas.save(path, format="WEBP", lossless=True, method=6)
+                    canvas.save(
+                        path,
+                        format="WEBP",
+                        lossless=False,
+                        quality=WEBP_QUALITY,
+                        alpha_quality=100,
+                        method=6,
+                        exact=True,
+                    )
                     normalized_bytes = path.read_bytes()
 
                 return {
@@ -242,25 +251,42 @@ def main() -> None:
             + "\n".join(failures[:30])
         )
 
-    # Move only the fully verified image set into Android resources.
+    # Store one physical WebP for byte-identical images. Every original drawable
+    # name remains available through an XML alias, so runtime level lookup is unchanged.
+    canonical_by_sha: dict[str, str] = {}
+    duplicate_aliases: dict[str, str] = {}
+    for spec in specs:
+        stem = spec["stem"]
+        image = downloaded[stem]
+        canonical = canonical_by_sha.setdefault(image["sha256"], stem)
+        if canonical != stem:
+            duplicate_aliases[stem] = canonical
+            image["alias_to"] = canonical
+        image["file"] = f"{canonical}.webp"
+
     DRAWABLE_DIR.mkdir(parents=True, exist_ok=True)
     for old in DRAWABLE_DIR.glob("coc_official_fankit_*"):
         if old.is_file():
             old.unlink()
-    for path in temp_drawable_dir.iterdir():
-        shutil.copy2(path, DRAWABLE_DIR / path.name)
+    for stem in canonical_by_sha.values():
+        shutil.copy2(temp_drawable_dir / f"{stem}.webp", DRAWABLE_DIR / f"{stem}.webp")
 
-    # When an entry has level-specific images, add a base resource alias to its
-    # lowest level. Runtime still prefers the exact current level when available.
-    aliases = []
+    # XML aliases keep every dynamic resource name while avoiding duplicate bytes.
+    aliases_by_name: dict[str, str] = dict(duplicate_aliases)
+    # Entries with level-specific art also get a base alias to their lowest level.
     for record in item_specs:
         level_specs = [entry for entry in record["image_specs"] if entry["level"] is not None]
         base_exists = any(entry["level"] is None for entry in record["image_specs"])
         if level_specs and not base_exists:
             lowest = min(level_specs, key=lambda entry: int(entry["level"]))
+            lowest_sha = downloaded[lowest["stem"]]["sha256"]
+            target = canonical_by_sha[lowest_sha]
             alias = f"coc_official_fankit_{record['dataId']}"
-            target = lowest["stem"]
-            aliases.append((alias, target))
+            previous = aliases_by_name.get(alias)
+            if previous is not None and previous != target:
+                raise RuntimeError(f"Conflicting drawable aliases for {alias}: {previous} vs {target}")
+            aliases_by_name[alias] = target
+    aliases = sorted(aliases_by_name.items())
 
     VALUES_DIR.mkdir(parents=True, exist_ok=True)
     alias_xml = [
@@ -285,6 +311,7 @@ def main() -> None:
                 "level": image["level"],
                 "resource_name": image["resource_name"],
                 "file": image["file"],
+                "alias_to": image.get("alias_to"),
                 "asset_id": image["asset_id"],
                 "title": image["title"],
                 "source_url": image["source_url"],
@@ -316,6 +343,7 @@ def main() -> None:
         manifest_resources[key] = {
             "resource_name": image["resource_name"],
             "file": image["file"],
+            "alias_to": image.get("alias_to"),
             "asset_id": image["asset_id"],
             "title": image["title"],
             "source_url": image["source_url"],
@@ -344,12 +372,19 @@ def main() -> None:
         "selected_catalog_images": sum(len(record["images"]) for record in manifest_items),
         "downloaded_resource_images": len(manifest_resources),
         "total_downloaded_images": len(downloaded),
-        "total_bytes": sum(image["size_bytes"] for image in downloaded.values()),
+        "unique_drawable_files": len(canonical_by_sha),
+        "duplicate_drawable_aliases": len(duplicate_aliases),
+        "total_bytes": sum(
+            image["size_bytes"] for stem, image in downloaded.items()
+            if stem not in duplicate_aliases
+        ),
         "image_width_parameter": IMAGE_WIDTH,
         "normalized_canvas_px": CANVAS_SIZE,
         "normalized_content_px": CONTENT_SIZE,
-        "normalized_format": "lossless-webp",
-        "normalization": "trim transparent bounds; preserve aspect ratio; center on transparent square canvas",
+        "normalized_format": f"lossy-webp-q{WEBP_QUALITY}",
+        "webp_quality": WEBP_QUALITY,
+        "normalization": "trim transparent bounds; preserve aspect ratio; center on transparent square canvas; high-quality WebP compression",
+        "drawable_aliases": aliases_by_name,
         "items": manifest_items,
         "resources": manifest_resources,
         "unmatched": [
