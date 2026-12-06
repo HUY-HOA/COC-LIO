@@ -62,14 +62,24 @@ def parse_table(path: Path, relative: str):
             declared_type = type_row[index].strip() if index < len(type_row) else ""
             schema.append({"field": name, "type": declared_type, "category": category(name), "column_index": index})
     identity_field = "Name" if "Name" in headers else next((name for name in headers if name), "")
-    level_field = next((name for name in LEVEL_FIELDS if name in headers), "")
+    data_rows = rows[type_idx + 1:]
+    # Some CSV schemas contain several possible level columns, but only one is
+    # populated in this table. Select the populated progression field rather
+    # than the first column name (e.g. special_abilities has an empty
+    # TroopLevel column before its populated Level column).
+    level_candidates = []
+    for priority, candidate in enumerate(LEVEL_FIELDS):
+        if candidate in headers:
+            column = headers.index(candidate)
+            nonempty = sum(1 for data_row in data_rows if column < len(data_row) and data_row[column].strip())
+            level_candidates.append((-nonempty, priority, candidate))
+    level_field = min(level_candidates)[2] if level_candidates and min(level_candidates)[0] < 0 else ""
     preamble = []
     for row in rows[:header_idx]:
         preamble.extend(value.strip() for value in row if value.strip())
     section = " / ".join(preamble)
     records, state = [], {}
-    current_identity, first_source_row, entity_starts = "", None, 0
-    data_rows = rows[type_idx + 1:]
+    current_identity, first_source_row, entity_starts, entity_row_ordinal = "", None, 0, 0
     for row_number, row in enumerate(data_rows, start=type_idx + 2):
         explicit = {}
         for index, name in enumerate(headers):
@@ -82,11 +92,14 @@ def parse_table(path: Path, relative: str):
         identity_value = explicit.get(identity_field, "") if identity_field else ""
         if identity_value and identity_value != current_identity:
             current_identity, state, first_source_row = identity_value, {}, row_number
+            entity_row_ordinal = 0
             entity_starts += 1
         elif not state:
             current_identity = identity_value or f"row_{row_number}"
             first_source_row = row_number
+            entity_row_ordinal = 0
             entity_starts += 1
+        entity_row_ordinal += 1
         state.update(explicit)
         entity = state.get(identity_field, current_identity) if identity_field else current_identity
         records.append({
@@ -94,6 +107,7 @@ def parse_table(path: Path, relative: str):
             "identity_field": identity_field or None, "level_field": level_field or None,
             "level": state.get(level_field) if level_field else None,
             "source_row": row_number, "entity_first_row": first_source_row,
+            "entity_row_ordinal": entity_row_ordinal,
             "explicit_fields": explicit, "effective_fields": dict(state),
         })
     info = {
