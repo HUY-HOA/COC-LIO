@@ -115,7 +115,8 @@ data class VillageSnapshot(
     }
 
     val homeBuilderTotal: Int? get() =
-        (homeBuilderHutCount + if (hasBobBuilder) 1 else 0).takeIf { homeBuilderHutCount > 0 }
+        (homeBuilderHutCount + if (hasBobBuilder) 1 else 0)
+            .takeIf { homeBuilderHutCount > 0 || hasBobBuilder }
 
     fun homeBuildersBusyAt(nowSeconds: Long): Int = items.count { item ->
         item.base == "home" &&
