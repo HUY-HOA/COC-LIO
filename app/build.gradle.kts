@@ -71,24 +71,25 @@ android {
 // Successful downloads are packaged into the APK, so the app can display them offline.
 // Failed/missing assets remain on the Kotlin vector fallback and do not break the build.
 val officialCocArtworkFiles = linkedMapOf(
-    1000064 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530518696731",
-    1000071 to "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813",
-    1000105 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491",
-    1000106 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611596200603",
-    1000107 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131",
-    1000108 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459",
-    26000153 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539",
-    28000003 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530536905371",
-    28000005 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530548869659",
-    4000033 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570759451",
-    4000034 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499033243",
-    4000035 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530482532635",
-    4000037 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499728411",
-    4000038 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530544660763",
-    4000041 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530533191835",
-    4000042 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530541956635",
-    4000070 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530554601883",
-    4000106 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570946587"
+    "1000064" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530518696731",
+    "1000071" to "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813",
+    "1000105" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491",
+    "1000106" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611596200603",
+    "1000107" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131",
+    "1000108" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459",
+    "26000153" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539",
+    "28000003" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530536905371",
+    "28000005" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530548869659",
+    "4000033" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570759451",
+    "4000034" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499033243",
+    "4000035" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530482532635",
+    "4000037" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499728411",
+    "4000038" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530544660763",
+    "4000041" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530533191835",
+    "4000042" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530541956635",
+    "4000070" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530554601883",
+    "4000106" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570946587",
+    "resource_capital_gold" to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675"
 )
 val officialCocGeneratedResRoot = layout.buildDirectory.dir("generated/officialCoc/res")
 val downloadOfficialCocArtwork by tasks.registering {
@@ -104,8 +105,8 @@ val downloadOfficialCocArtwork by tasks.registering {
     doLast {
         val drawableDir = officialCocGeneratedResRoot.get().asFile.resolve("drawable-nodpi")
         drawableDir.mkdirs()
-        officialCocArtworkFiles.forEach { (dataId, sourceUrl) ->
-            val resourceName = "coc_official_$dataId"
+        officialCocArtworkFiles.forEach { (assetKey, sourceUrl) ->
+            val resourceName = "coc_official_$assetKey"
             val alreadyDownloaded = drawableDir.listFiles()?.any {
                 it.nameWithoutExtension == resourceName && it.length() > 0L
             } == true
@@ -163,12 +164,12 @@ val downloadOfficialCocArtwork by tasks.registering {
                     }
 
                     drawableDir.resolve("$resourceName.$extension").writeBytes(bytes)
-                    logger.lifecycle("COC-LIO: bundled official artwork for dataId $dataId")
+                    logger.lifecycle("COC-LIO: bundled official artwork for asset $assetKey")
                 } finally {
                     connection.disconnect()
                 }
             }.onFailure { failure ->
-                logger.warn("COC-LIO: official artwork $dataId unavailable; neutral vector fallback remains (${failure.message}).")
+                logger.warn("COC-LIO: official artwork $assetKey unavailable; neutral vector fallback remains (${failure.message}).")
             }
         }
     }
