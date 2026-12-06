@@ -87,3 +87,5 @@ jobs:
             artwork-fankit-coverage.json
           if-no-files-found: warn
           retention-days: 14
+
+# Retry the high-resolution sync from the latest main revision after resolving the previous concurrent-push conflict.
