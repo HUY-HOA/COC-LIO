@@ -41,7 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.CircleShape
-import coil.compose.AsyncImage
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -1342,13 +1341,12 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (account.photoUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = account.photoUrl,
-                                contentDescription = AppText.translate(context, "Ảnh đại diện Google"),
-                                modifier = Modifier.size(42.dp).clip(CircleShape)
-                            )
-                        }
+                        ComposeIcon(
+                            Icons.Filled.AccountCircle,
+                            contentDescription = AppText.translate(context, "Tài khoản Google"),
+                            modifier = Modifier.size(42.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 account.preferredName.ifBlank { account.displayName.ifBlank { account.email } },
@@ -1583,20 +1581,12 @@ fun SettingsScreen(
                 ) { Text("ĐĂNG NHẬP GOOGLE", fontWeight = FontWeight.Black) }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!accountData?.profilePictureUri.isNullOrBlank()) {
-                        AsyncImage(
-                            model = accountData?.profilePictureUri,
-                            contentDescription = AppText.translate(context, "Ảnh hồ sơ Google"),
-                            modifier = Modifier.size(52.dp).clip(CircleShape)
-                        )
-                    } else {
-                        ComposeIcon(
-                            Icons.Filled.AccountCircle,
-                            contentDescription = AppText.translate(context, "Ảnh hồ sơ Google"),
-                            modifier = Modifier.size(52.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    ComposeIcon(
+                        Icons.Filled.AccountCircle,
+                        contentDescription = AppText.translate(context, "Tài khoản Google"),
+                        modifier = Modifier.size(52.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             accountData?.displayName?.takeIf { it.isNotBlank() } ?: accountEmail,
