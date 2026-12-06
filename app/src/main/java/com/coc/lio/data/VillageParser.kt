@@ -107,8 +107,15 @@ data class VillageSnapshot(
         it.sectionKey == "buildings2" && it.dataId == 1000034 && it.level != null
     }?.level
     val homeBuilderHutCount: Int get() = items
+        .asSequence()
         .filter { it.sectionKey == "buildings" && it.dataId == 1000015 }
-        .sumOf { it.count }
+        .sumOf { item ->
+            if (item.hasExplicitCount) {
+                item.count + if ((item.timerSeconds ?: 0L) > 0L) 1 else 0
+            } else {
+                1
+            }
+        }
 
     val hasBobBuilder: Boolean get() = items.any {
         it.sectionKey == "buildings" && it.dataId == 1000064 && (it.level ?: 0) > 0
