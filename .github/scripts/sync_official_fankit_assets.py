@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import hashlib
+import io
 import importlib.util
 import json
 import mimetypes
@@ -17,6 +18,8 @@ import urllib.request
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from PIL import Image, ImageOps
+
 ROOT = Path(__file__).resolve().parents[2]
 COVERAGE_SCRIPT = ROOT / ".github/scripts/build_fankit_asset_coverage.py"
 DRAWABLE_DIR = ROOT / "app/src/main/res/drawable-nodpi"
@@ -27,9 +30,11 @@ COVERAGE_OUT = ROOT / "artwork-fankit-coverage.json"
 TEMP_DIR = ROOT / "build/fankit-sync"
 CDN_HOST = "media.ffycdn.net"
 CDN_PATH_PREFIX = "/eu/supercell/"
-IMAGE_WIDTH = 256  # Official CDN rendition sized for compact in-app artwork.
-MAX_IMAGE_BYTES = 8 * 1024 * 1024
-MAX_WORKERS = 8
+IMAGE_WIDTH = 2048  # High-resolution official CDN rendition; avoid blurry 256px source copies.
+CANVAS_SIZE = 1024  # Consistent 1:1 canvas for every catalogue and resource image.
+CONTENT_SIZE = 896   # Equal transparent padding around trimmed artwork.
+MAX_IMAGE_BYTES = 24 * 1024 * 1024
+MAX_WORKERS = 6
 USER_AGENT = "Mozilla/5.0 COC-LIO official Supercell FanKit asset synchronizer"
 
 RESOURCE_NAMES = (
@@ -82,7 +87,7 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
         url,
         headers={
             "User-Agent": USER_AGENT,
-            "Accept": "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8",
+            "Accept": "image/png,image/webp,image/jpeg,*/*;q=0.8",
         },
     )
     last_error = None
@@ -105,10 +110,31 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
                 data = response.read(MAX_IMAGE_BYTES + 1)
                 if len(data) > MAX_IMAGE_BYTES:
                     raise ValueError(f"Asset {asset.get('id')} exceeds {MAX_IMAGE_BYTES} bytes.")
-                extension = image_extension(data, content_type)
-                filename = f"{spec['stem']}.{extension}"
-                path = temp_drawable_dir / filename
-                path.write_bytes(data)
+                source_extension = image_extension(data, content_type)
+                with Image.open(io.BytesIO(data)) as opened:
+                    source = ImageOps.exif_transpose(opened).convert("RGBA")
+                    source_width, source_height = source.size
+                    alpha_bounds = source.getchannel("A").getbbox()
+                    if alpha_bounds is not None:
+                        source = source.crop(alpha_bounds)
+                    if source.width < 1 or source.height < 1:
+                        raise ValueError(f"Asset {asset.get('id')} contains no visible pixels.")
+
+                    scale = CONTENT_SIZE / max(source.width, source.height)
+                    output_width = max(1, int(round(source.width * scale)))
+                    output_height = max(1, int(round(source.height * scale)))
+                    resampling = getattr(Image, "Resampling", Image).LANCZOS
+                    artwork = source.resize((output_width, output_height), resampling)
+
+                    canvas = Image.new("RGBA", (CANVAS_SIZE, CANVAS_SIZE), (0, 0, 0, 0))
+                    offset = ((CANVAS_SIZE - output_width) // 2, (CANVAS_SIZE - output_height) // 2)
+                    canvas.alpha_composite(artwork, dest=offset)
+
+                    filename = f"{spec['stem']}.webp"
+                    path = temp_drawable_dir / filename
+                    canvas.save(path, format="WEBP", lossless=True, method=6)
+                    normalized_bytes = path.read_bytes()
+
                 return {
                     "file": filename,
                     "source_url": source_template,
@@ -117,8 +143,14 @@ def download_image(spec: dict, temp_drawable_dir: Path) -> dict:
                     "title": asset.get("title") or "",
                     "width": asset.get("width"),
                     "height": asset.get("height"),
-                    "sha256": hashlib.sha256(data).hexdigest(),
-                    "size_bytes": len(data),
+                    "normalized_width": CANVAS_SIZE,
+                    "normalized_height": CANVAS_SIZE,
+                    "source_width": source_width,
+                    "source_height": source_height,
+                    "source_format": source_extension,
+                    "source_size_bytes": len(data),
+                    "sha256": hashlib.sha256(normalized_bytes).hexdigest(),
+                    "size_bytes": len(normalized_bytes),
                 }
         except Exception as error:  # retry transient CDN failures, but never silently omit a selected image
             last_error = error
@@ -261,6 +293,12 @@ def main() -> None:
                 "size_bytes": image["size_bytes"],
                 "width": image["width"],
                 "height": image["height"],
+                "normalized_width": image["normalized_width"],
+                "normalized_height": image["normalized_height"],
+                "source_width": image["source_width"],
+                "source_height": image["source_height"],
+                "source_format": image["source_format"],
+                "source_size_bytes": image["source_size_bytes"],
             })
         manifest_items.append({
             "dataId": record["dataId"],
@@ -286,6 +324,12 @@ def main() -> None:
             "size_bytes": image["size_bytes"],
             "width": image["width"],
             "height": image["height"],
+            "normalized_width": image["normalized_width"],
+            "normalized_height": image["normalized_height"],
+            "source_width": image["source_width"],
+            "source_height": image["source_height"],
+            "source_format": image["source_format"],
+            "source_size_bytes": image["source_size_bytes"],
         }
 
     manifest = {
@@ -302,6 +346,10 @@ def main() -> None:
         "total_downloaded_images": len(downloaded),
         "total_bytes": sum(image["size_bytes"] for image in downloaded.values()),
         "image_width_parameter": IMAGE_WIDTH,
+        "normalized_canvas_px": CANVAS_SIZE,
+        "normalized_content_px": CONTENT_SIZE,
+        "normalized_format": "lossless-webp",
+        "normalization": "trim transparent bounds; preserve aspect ratio; center on transparent square canvas",
         "items": manifest_items,
         "resources": manifest_resources,
         "unmatched": [
