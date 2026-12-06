@@ -17,6 +17,46 @@ GitHub Actions chỉ dùng để chạy mã và lưu Artifact. Không dùng JSON
 - Fingerprint chỉ là mã định danh bộ tài nguyên, không phải nguồn dữ liệu. Khi chạy, script tải manifest và CSV trực tiếp từ Supercell; mỗi tệp phải khớp SHA-1 trong manifest chính thức.
 - Khi game có phiên bản mới, nhập fingerprint mới vào workflow. Fingerprint mới cần lấy từ gói Clash of Clans chính thức đang cài hoặc nguồn phân phối chính thức; không lấy từ private server.
 
+## Kết quả snapshot đã chạy thử — 06/12/2026
+
+Workflow đã tải và giải nén 121/121 CSV từ CDN Supercell; cả 121 tệp đều khớp SHA-1 trong fingerprint manifest. Không có tệp lỗi. Báo cáo tạo được 452 tổ hợp trường/bảng kỹ thuật có giá trị và 7.831 bản ghi hiệu lực sau khi khôi phục các ô trống kế thừa theo cấp trong CSV.
+
+Nhóm trường tìm thấy gồm:
+
+- Tấn công: AttackSpeed, AltAttackSpeed, CoolDownOverride, AltCoolDownOverride, PrepareSpeed, NewTargetAttackDelay, AlternatePickNewTargetDelay.
+- Bắn loạt và chuyển mục tiêu: BurstCount, BurstDelay, AltBurstCount, AltBurstDelay, ChainAttackDistance, ChainAttackDepth, ChainAttackDelay, ChainAttackDamageReductionPercent, ProjectileBounces.
+- Đạn: Speed trong projectiles.csv, FixedTravelTime, MaxTravelTime, DamageDelay, StopToTargetTime, RetargetRadius, RetargetTimer, MaxBounceDistance, PenetratingHitBoxWidth.
+- Di chuyển và đẩy lùi: Speed trong characters/heroes/pets, Pushback, PushbackTime, PushbackSpeed, ShockwavePushStrength, MovementOffsetSpeed.
+- Kỹ năng và điều kiện kích hoạt: SpecialAbilities, SpecialAbilitiesLevel, ActivationCooldown, PreActivationDelayTime, PreDeactivationDelayTime, ActiveAfterNumBuildingsDestroyed, DeactivateAfterNumBuildingsDestroyed, MaxActivations.
+- Sát thương và hiệu ứng: Damage, Damage2, Damage2Radius, Damage2Delay, Damage2Min, Damage2FalloffStart/End, DamageMultiplierPercent, StunOnHitTime, StunTargetOnActivateTime, FreezeTimeMS, StunTimeMS.
+- Phép và bẫy: DeployTimeMS, HitTimeMS, TimeBetweenHitsMS, HitDelayMS, SpawnInitialDelayMs, TimeBetweenSpawnsMs, DurationMS.
+
+### Ví dụ kiểm chứng AttackSpeed
+
+Giá trị gốc trong CSV của Supercell:
+
+| Đối tượng | Bảng | AttackSpeed thô |
+|---|---|---:|
+| Archer Tower | logic/buildings.csv | 500 |
+| Cannon | logic/buildings.csv | 800 |
+| Mortar | logic/buildings.csv | 5000 |
+| Air Defense | logic/buildings.csv | 1000 |
+| Wizard Tower | logic/buildings.csv | 1300 |
+| Hidden Tesla | logic/buildings.csv | 600 |
+| Multi Archer Tower | logic/buildings.csv | 600 |
+| Archer | logic/characters.csv | 1000 |
+| Giant | logic/characters.csv | 2000 |
+
+Supercell ghi rõ Multi Archer Tower đổi từ 500 ms lên 600 ms và Revenge Tower từ 300 ms lên 350 ms trong [ghi chú cân bằng chính thức ngày 28/01/2026](https://supercell.com/en/games/clashofclans/blog/news/balance-changes-4/). Các giá trị 600 và 350 cũng xuất hiện trong dữ liệu tài nguyên: Multi Archer Tower có AttackSpeed 600; Revenge Tower giai đoạn 4 (DebrisTowerTier4 trong special_abilities.csv) có AttackSpeed 350. Đây là đối chiếu giúp xác nhận trường AttackSpeed đang dùng mili giây trong những trường hợp này.
+
+Ví dụ Revenge Tower cho thấy cần nối nhiều bảng: buildings.csv chứa danh sách SpecialAbilities của tháp; special_abilities.csv mới chứa AttackSpeed, Damage, ProjectileBounces và điều kiện mở/tắt theo số công trình bị phá hủy cho từng giai đoạn. Đọc riêng dòng công trình sẽ bỏ sót một phần cơ chế.
+
+### Giới hạn diễn giải
+
+Các số nguyên trong CSV được giữ nguyên. Chỉ chuyển AttackSpeed sang giây sau khi xác nhận quy ước của trường; không tự áp đơn vị mili giây cho mọi trường có hậu tố Time hoặc Speed. Speed trong bảng quân và bảng projectile là giá trị nội bộ, chưa tự động quy đổi thành ô/giây hay đơn vị vật lý.
+
+Tệp game còn có hàng cho sự kiện, thử nghiệm và mục không sử dụng. Việc tìm thấy một trường không chứng minh đối tượng đang hoạt động trong mọi phiên bản hoặc trường đó không xuất hiện ở bất kỳ màn hình nào. Trước khi đưa vào UI COC-LIO, cần lọc đối tượng đang hoạt động và kiểm tra từng trường/đơn vị. CSV cũng không đảm bảo chứa toàn bộ logic nằm trong mã thực thi hoặc phía máy chủ.
+
 ## Cách chạy
 
 1. Mở tab Actions trong repository HUY-HOA/COC-LIO.
