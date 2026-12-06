@@ -51,7 +51,7 @@ for forbidden in ("CocAssetCache", "CocAssetPrefetchWorker", "ImageRequest", "As
         fail(f"MainActivity.kt must not load remote game artwork: {forbidden}")
 
 features = (APP / "AppFeatures.kt").read_text(encoding="utf-8")
-for forbidden in ("CocAssets.imageUrl", "downloadWidgetIcon", "WidgetIconPreloadWorker", "coc-widget-icons"):
+for forbidden in ("CocAssets.imageUrl", "downloadWidgetIcon", "WidgetIconPreloadWorker", "coc-widget-icons", "AsyncImage"):
     if forbidden in features:
         fail(f"AppFeatures.kt must not download/cache game artwork: {forbidden}")
 
