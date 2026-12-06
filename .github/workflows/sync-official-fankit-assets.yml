@@ -1,5 +1,5 @@
 name: Sync official Supercell Clash of Clans FanKit artwork
-# Re-run after the image-only Compose cleanup and Kotlin compiler fix.
+# Rebuild a compact URL-only manifest from official Supercell artwork; never bundle image binaries.
 
 on:
   workflow_dispatch:
@@ -31,10 +31,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install image normalization dependency
-        run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
-
-      - name: Download high-resolution official FanKit images and normalize them
+      - name: Generate URL-only official image manifest and delete legacy image binaries
         run: python3 .github/scripts/sync_official_fankit_assets.py
 
       - name: Verify official artwork sources, image hashes and catalogue data
@@ -68,7 +65,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A app/src/main/res/drawable-nodpi app/src/main/res/values/official_coc_artwork_aliases.xml app/src/main/assets/official_coc_artwork artwork/official_coc_artwork
+          git add -A app/src/main/res/drawable-nodpi app/src/main/res/raw/keep.xml app/src/main/res/values/official_coc_artwork_aliases.xml app/src/main/assets/official_coc_artwork app/src/main/assets/coc_official_artwork.json artwork/official_coc_artwork artwork-fankit-coverage.json
           if git diff --cached --quiet; then
             echo "No official artwork changes to commit."
           else
@@ -84,7 +81,7 @@ jobs:
               fi
               if git push origin HEAD:main; then
                 pushed=true
-                echo "Verified high-resolution artwork committed to main."
+                echo "URL-only official Supercell artwork manifest committed; bundled image binaries removed."
                 break
               fi
               echo "main moved during push; retrying with the latest main."
@@ -100,11 +97,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: official-supercell-fankit-image-manifest
+          name: official-supercell-artwork-url-manifest
           path: |
             artwork/official_coc_artwork/manifest.json
             artwork-fankit-coverage.json
           if-no-files-found: warn
           retention-days: 14
 
-# Retry the high-resolution sync from the latest main revision after resolving the previous concurrent-push conflict.
+# Runtime images are fetched directly from the exact official URLs recorded in the manifest.
