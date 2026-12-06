@@ -58,6 +58,31 @@ else:
             or "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813" in line
         ):
             fail("OfficialCocArtwork.kt contains an unapproved image URL.")
+    build_gradle = ROOT / "app/build.gradle.kts"
+    if not build_gradle.is_file():
+        fail("Missing Gradle official artwork download task.")
+    else:
+        build_source = build_gradle.read_text(encoding="utf-8")
+        for data_id, asset_marker in expected_support_assets.items():
+            if str(data_id) not in build_source or asset_marker not in build_source:
+                fail(f"Gradle build-time artwork bundle is missing dataId {data_id}.")
+        for required_build_rule in (
+            "downloadOfficialCocArtwork",
+            "generated/officialCoc/res",
+            'srcDir(officialCocGeneratedResRoot)',
+            "drawable-nodpi",
+            "10 * 1024 * 1024",
+        ):
+            if required_build_rule not in build_source:
+                fail(f"Gradle official artwork bundling rule missing: {required_build_rule}")
+
+    keep_file = ROOT / "app/src/main/res/raw/keep.xml"
+    if not keep_file.is_file() or "@drawable/coc_official_*" not in keep_file.read_text(encoding="utf-8"):
+        fail("Release resource shrinker must keep generated official artwork drawables.")
+
+    if 'getIdentifier(' not in official_artwork_source or 'coc_official_${item.dataId}' not in official_artwork_source:
+        fail("Runtime must resolve packaged official artwork resources by the verified dataId.")
+
     for required in (
         'uri.scheme.equals("https", ignoreCase = true)',
         'uri.host.equals(SUPPORT_HOST, ignoreCase = true)',
