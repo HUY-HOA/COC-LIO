@@ -176,9 +176,9 @@ val downloadOfficialCocArtwork by tasks.registering {
 android.sourceSets.getByName("main").res.srcDir(officialCocGeneratedResRoot)
 tasks.configureEach {
     val needsGeneratedCocRes =
-        (name.startsWith("map") && name.endsWith("SourceSetPaths")) ||
-            (name.startsWith("generate") && name.endsWith("Resources")) ||
-            (name.startsWith("merge") && name.endsWith("Resources"))
+        name.contains("Resources", ignoreCase = true) ||
+            (name.startsWith("map") && name.endsWith("SourceSetPaths")) ||
+            name.startsWith("extractDeepLinks")
     if (needsGeneratedCocRes) {
         dependsOn(downloadOfficialCocArtwork)
     }
