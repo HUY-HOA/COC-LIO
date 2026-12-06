@@ -11,6 +11,8 @@
 | Artwork công trình, quân đội, anh hùng từng tải từ kho mirror cộng đồng | `CocAssets.kt`, `CocAssetCache.kt` và các nhánh tải ảnh trong widget | Kho cộng đồng, không phải kênh phân phối chính thức của Supercell | Đã xóa ánh xạ URL, bộ tải, cache và worker khỏi ứng dụng |
 | Huy hiệu Clan/League/Nhãn trong kết quả Tra cứu API | `CocApiLookupScreen.kt` | URL do payload Clash of Clans API trả về trên miền Supercell `api-assets.clashofclans.com` | Chỉ tải HTTPS, đúng miền và các path `/badges/`, `/leagues/`, `/labels/`; URL khác bị từ chối |
 
+Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
+
 Hiện chưa có tệp artwork Fan Kit riêng lẻ nào được xác minh và đóng gói trong repository. Cổng Fan Kit chính thức đã được xác nhận nhưng phần danh mục tải dùng nội dung động và công cụ truy cập không cung cấp danh sách tệp/URL gốc để tải, nên không thể tự nhận các vector hiện tại là ảnh Supercell. Ứng dụng vẫn dùng vector trung tính do AILIO tự tạo cho các nhóm dữ liệu; các biểu tượng này không phải artwork game gốc. Các ảnh huy hiệu do API trả về chỉ được hiển thị sau khi vượt qua allowlist tên miền và đường dẫn nói trên. Không dùng ảnh từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm.
 
 Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng, mở cho cả người ngoài chương trình Creators. Tuy nhiên, hiện chưa xác minh được trong cổng Fan Kit một gói tài sản đầy đủ ánh xạ cho từng ID/cấp của toàn bộ 246 mục trong danh mục COC-LIO. Không tự suy đoán URL ảnh hoặc gắn ảnh gần giống.
