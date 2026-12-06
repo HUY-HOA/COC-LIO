@@ -369,7 +369,7 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
         matches = []
         for asset in assets:
             title = asset.get("title") or ""
-            title_norm = norm(title)
+            title_norm = norm(strip_level(title))
             # Require the title to identify a Squad and end in the squad's own name.
             # This avoids accidentally borrowing a normal troop or a different squad icon.
             if is_clean_asset(title) and "squad" in title_norm and any(
@@ -381,8 +381,8 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
 
     if category == "other":
         if norm(item["name"]) == "craftingstation":
-            matches = exact_suffix_candidates(
-                item, assets, ("Building_HV_Crafting_Station", "Crafting_Station_", "CraftingStation_")
+            matches = contains_name_candidates(
+                item, assets, ("Building_HV_", "Crafting_Station_", "CraftingStation_")
             )
             if matches:
                 return matches, "official_fankit_crafting_station_exact_name"
