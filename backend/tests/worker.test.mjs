@@ -455,3 +455,23 @@ test("COC lookup proxies only a validated public-data GET and keeps the API key 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("legacy automatic APK update endpoints are disabled", async () => {
+  const base = "https://coc-lio-auth-api.example.workers.dev";
+  const publicResponse = await worker.fetch(
+    new Request(base + "/api/app-update-policy"),
+    { DB: {}, ALLOWED_ORIGINS: "" }
+  );
+  const adminResponse = await worker.fetch(
+    new Request(base + "/api/admin/app-update-policy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ announcement: true, version: "2.0.0" })
+    }),
+    { DB: {}, ALLOWED_ORIGINS: "" }
+  );
+
+  assert.equal(publicResponse.status, 404);
+  assert.equal(adminResponse.status, 404);
+});
+
