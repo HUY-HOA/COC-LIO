@@ -31,7 +31,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download every exact-match official FanKit image
+      - name: Install image normalization dependency
+        run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
+
+      - name: Download high-resolution official FanKit images and normalize them
         run: python3 .github/scripts/sync_official_fankit_assets.py
 
       - name: Verify official artwork sources, image hashes and catalogue data
