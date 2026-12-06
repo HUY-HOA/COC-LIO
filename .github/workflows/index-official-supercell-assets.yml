@@ -1,0 +1,45 @@
+name: Index official Supercell visual assets
+
+on:
+  push:
+    branches:
+      - feat/official-supercell-hidden-data-extraction
+    paths:
+      - .github/scripts/build_official_asset_resource_index.py
+      - .github/workflows/index-official-supercell-assets.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout COC-LIO
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Index official manifest and SC attachment headers
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_asset_resource_index.py \
+            --fingerprint 0f8af5ebc59dc7b88f884643c1fb8b57928113d6 \
+            --output-dir artifacts/official-supercell-asset-index \
+            --workers 24
+
+      - name: Upload asset index report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coc-lio-official-asset-index
+          path: artifacts/official-supercell-asset-index/
+          if-no-files-found: warn
+          retention-days: 7
