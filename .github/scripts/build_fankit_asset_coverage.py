@@ -108,9 +108,9 @@ ALIASES = {
     "battlemachinealtar": ["altarbattlemachine"],
     "pekka": ["powerpekka"],
     "lassi": ["lassi"],
-    "healing spell": ["heal"],
-    "freeze spell": ["freeze"],
-    "lightning spell": ["lightning"],
+    "healingspell": ["heal"],
+    "freezespell": ["freeze"],
+    "lightningspell": ["lightning"],
     "giant gauntlet": ["giantgauntlet"],
     "rocket spear": ["rocketspear"],
     "electro fangs": ["electrofangs"],
@@ -123,7 +123,7 @@ ALIASES = {
     "portal pendant": ["portalpendant"],
     "angry jelly": ["angryjelly"],
     "greedy raven": ["greedyraven"],
-    "dragon duke": ["dragond​​uke"],
+    "dragonduke": ["dragond​​uke"],
     "minion prince": ["minionprince"],
 }
 
@@ -131,7 +131,7 @@ ALIASES = {
 def name_variants(name: str) -> set[str]:
     normalized = norm(name)
     values = {normalized}
-    values.update(norm(value) for value in ALIASES.get(name.casefold(), []))
+    values.update(norm(value) for value in ALIASES.get(normalized, []))
     if normalized.endswith("spell"):
         values.add(normalized[:-5])
     return {value for value in values if value}
@@ -162,6 +162,48 @@ SPECIAL_BUILDINGS = {
     1000053: ("Building_BB_Altar_Battle_Machine",),
     1000080: ("Building_BB_Altar_Battle_Copter",),
 }
+
+
+def parse_building_level(title: str) -> set[int]:
+    match = re.search(r"_(?:level[_ ]*|lvl[_ ]*)(\d+)(?:\s*&\s*(\d+))?", title, re.I)
+    if not match:
+        return set()
+    first = int(match.group(1))
+    second = int(match.group(2)) if match.group(2) else None
+    return {first, second} if second is not None else {first}
+
+
+def strip_level(title: str) -> str:
+    value = re.sub(r"_(?:level|lvl)[_ ]*\d+.*$", "", title, flags=re.I)
+    value = re.sub(r"[_ ]+\d+$", "", value)
+    value = re.sub(r"[_ ]+(?:fast|range)$", "", value, flags=re.I)
+    return value.strip(" _")
+
+
+def choose_best_per_level(candidates: list[dict]) -> list[tuple[int | None, dict]]:
+    levels: dict[int, list[dict]] = {}
+    no_level = []
+    for asset in candidates:
+        parsed = parse_building_level(asset.get("title") or "")
+        if parsed:
+            for level in parsed:
+                levels.setdefault(level, []).append(asset)
+        else:
+            no_level.append(asset)
+
+    def score(asset: dict) -> tuple:
+        width = int(asset.get("width") or 0)
+        height = int(asset.get("height") or 0)
+        title = (asset.get("title") or "").casefold()
+        icon_bonus = 1 if title.startswith("icon_") else 0
+        no_shadow_bonus = 1 if "noshadow" in title else 0
+        square_penalty = -abs(width - height)
+        return (icon_bonus, no_shadow_bonus, min(width, height), square_penalty, width * height)
+
+    selected = [(level, max(rows, key=score)) for level, rows in sorted(levels.items())]
+    if not selected and no_level:
+        selected = [(None, max(no_level, key=score))]
+    return selected
 
 
 def building_candidates(item: dict, assets: list[dict]) -> list[dict]:
