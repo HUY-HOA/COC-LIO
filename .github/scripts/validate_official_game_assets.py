@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+
+from PIL import Image
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -14,6 +16,17 @@ ERRORS: list[str] = []
 
 def fail(message: str) -> None:
     ERRORS.append(message)
+
+
+def validate_normalized_image(path: Path, label: str) -> None:
+    try:
+        with Image.open(path) as image:
+            if image.size != (1024, 1024):
+                fail(f"{label} is not normalized to 1024x1024: {path.name} ({image.size})")
+            if image.format != "WEBP" or image.mode != "RGBA":
+                fail(f"{label} must be transparent lossless WebP: {path.name}")
+    except Exception as error:
+        fail(f"Cannot decode normalized artwork {path.name}: {error}")
 
 
 # Third-party catalogue artwork loaders and placeholder renderers must remain absent.
@@ -114,6 +127,12 @@ if manifest_file.is_file():
             fail("FanKit manifest does not identify the official Clash of Clans FanKit document.")
         if manifest.get("source_url") != "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets":
             fail("FanKit manifest source URL is not the official Supercell FanKit.")
+        if manifest.get("image_width_parameter") != 2048:
+            fail("FanKit source images must use the 2048px high-resolution CDN rendition.")
+        if manifest.get("normalized_canvas_px") != 1024 or manifest.get("normalized_content_px") != 896:
+            fail("FanKit artwork must use the shared 1024px square canvas and 896px content bounds.")
+        if manifest.get("normalized_format") != "lossless-webp":
+            fail("FanKit artwork must be stored as lossless WebP.")
         items = manifest.get("items", [])
         if manifest.get("catalog_item_count", 0) < 1 or manifest.get("catalog_items_matched", 0) < 1:
             fail("FanKit manifest has no verified catalogue matches.")
@@ -128,7 +147,13 @@ if manifest_file.is_file():
                     fail(f"Missing downloaded FanKit image: {file_path.name}")
                 elif hashlib.sha256(file_path.read_bytes()).hexdigest() != image.get("sha256"):
                     fail(f"FanKit image checksum mismatch: {file_path.name}")
+                else:
+                    validate_normalized_image(file_path, "FanKit image")
         resources = manifest.get("resources", {})
+        if resources.get("gold", {}).get("title") != "Icon_HV_Resource_Gold_1":
+            fail("Gold must use the standard official Icon_HV_Resource_Gold_1 icon.")
+        if resources.get("capital_gold", {}).get("title") != "Icon_CC_Resource_Capital_Gold_big":
+            fail("Capital Gold must use the official big icon variant.")
         for key in ("gold", "elixir", "dark_elixir", "capital_gold", "builder_gold", "builder_elixir", "shiny_ore", "glowy_ore", "starry_ore"):
             record = resources.get(key)
             if not record:
@@ -143,6 +168,8 @@ if manifest_file.is_file():
                 fail(f"Missing official resource drawable: {record.get('file')}")
             elif hashlib.sha256(file_path.read_bytes()).hexdigest() != record.get("sha256"):
                 fail(f"Resource image checksum mismatch: {record.get('file')}")
+            else:
+                validate_normalized_image(file_path, "Resource image")
     except (OSError, json.JSONDecodeError) as error:
         fail(f"Could not read official FanKit image manifest: {error}")
 else:
