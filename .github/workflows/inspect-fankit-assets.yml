@@ -14,51 +14,67 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
-      - name: Verify public Clash of Clans FanKit asset collection
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Inspect the public FanKit page as a browser
         shell: bash
         run: |
-          python3 - <<'PY'
-          import json, urllib.error, urllib.request
-          base = "https://fankit.supercell.com"
-          token = "vkEdmkUCngKw"
+          node <<'JS'
+          const { chromium } = require('playwright');
 
-          def get(path):
-              req = urllib.request.Request(
-                  base + path,
-                  headers={"User-Agent": "Mozilla/5.0 COC-LIO public asset audit",
-                           "Accept": "application/json"}
-              )
-              try:
-                  with urllib.request.urlopen(req, timeout=18) as r:
-                      body = r.read()
-                      data = json.loads(body.decode("utf-8", "replace"))
-                      print("\\nHTTP", r.status, path, "BYTES", len(body))
-                      return data
-              except urllib.error.HTTPError as e:
-                  print("\\nHTTP_ERROR", e.code, path, e.read()[:1000].decode("utf-8", "replace"))
-              return None
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+            const apiRequests = [];
+            const failedRequests = [];
+            page.on('request', request => {
+              const url = request.url();
+              if (/fankit\\.supercell\\.com\\/api\\//i.test(url) ||
+                  /media\\.ffycdn\\.net|cdn-assets-eu\\.frontify\\.com/i.test(url)) {
+                apiRequests.push({ method: request.method(), url });
+              }
+            });
+            page.on('requestfailed', request => {
+              failedRequests.push({ url: request.url(), error: request.failure()?.errorText });
+            });
+            page.on('response', response => {
+              const url = response.url();
+              if (/fankit\\.supercell\\.com\\/api\\//i.test(url)) {
+                console.log('API_RESPONSE', response.status(), url);
+              }
+            });
 
-          for candidate in (158, 65, 324):
-              result = get(f"/api/assets/search/{candidate}?limit=1")
-              if not result:
-                  continue
-              rows = result.get("data") or []
-              print("CANDIDATE", candidate, "TOTAL", result.get("total"), "FACET_KEYS",
-                    [x.get("key") for x in (result.get("facettes") or [])])
-              for row in rows[:1]:
-                  tok = row.get("token")
-                  if tok:
-                      viewer = get(f"/api/viewer/data/{tok}?document_id={candidate}")
-                      asset = (viewer or {}).get("asset") or {}
-                      print("ASSET", candidate, {k: asset.get(k) for k in ("filename","title","project","brand_id","ext","width","height")})
-          for path in (
-              f"/api/document-page?document_id=65&portal_token={token}",
-              f"/api/document-page?document_id=158&portal_token={token}",
-              f"/api/document-page?portal_id=65&portal_token={token}",
-              f"/api/document?project_id=158&portal_token={token}",
-              f"/api/assets/search/158?portal_token={token}&limit=1",
-          ):
-              get(path)
-          PY
+            const url = 'https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets';
+            await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
+            await page.waitForTimeout(12000);
+            console.log('TITLE', await page.title());
+            console.log('FINAL_URL', page.url());
+            console.log('BODY_TEXT', (await page.locator('body').innerText()).slice(0, 20000));
+            const details = await page.evaluate(() => ({
+              images: Array.from(document.images).map(i => ({
+                alt: i.alt, src: i.currentSrc || i.src, width: i.naturalWidth, height: i.naturalHeight
+              })).filter(i => i.src),
+              links: Array.from(document.querySelectorAll('a')).map(a => ({
+                text: (a.innerText || '').trim(), href: a.href
+              })).filter(a => a.href),
+              dataAttrs: Array.from(document.querySelectorAll('[data-document-id],[data-portal-id],[data-project-id]')).slice(0,100).map(e => ({
+                tag: e.tagName, documentId: e.getAttribute('data-document-id'),
+                portalId: e.getAttribute('data-portal-id'), projectId: e.getAttribute('data-project-id')
+              }))
+            }));
+            console.log('PAGE_DETAILS', JSON.stringify(details, null, 2).slice(0, 30000));
+            console.log('API_REQUESTS', JSON.stringify(apiRequests, null, 2).slice(0, 30000));
+            console.log('FAILED_REQUESTS', JSON.stringify(failedRequests, null, 2).slice(0, 10000));
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
