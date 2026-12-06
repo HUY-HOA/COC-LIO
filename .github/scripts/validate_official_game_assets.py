@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prevent accidental reintroduction of unverified third-party Clash artwork."""
 from pathlib import Path
+import json
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "app/src/main/java/com/coc/lio"
@@ -21,6 +22,28 @@ else:
 
 if cache_file.exists():
     fail("CocAssetCache.kt must stay deleted; game artwork cannot be downloaded from third-party mirrors.")
+
+# Relative image paths from community data snapshots are not artwork assets.
+catalog_dir = ROOT / "app/src/main/assets/coc_upgrade"
+def find_image_metadata(node, location: str = "$") -> list[str]:
+    found: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key.lower() in {"images", "imageurl", "iconurl"}:
+                found.append(f"{location}.{key}")
+            found.extend(find_image_metadata(value, f"{location}.{key}"))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            found.extend(find_image_metadata(value, f"{location}[{index}]"))
+    return found
+
+for catalog_file in sorted(catalog_dir.glob("part-*.json")):
+    try:
+        catalog_data = json.loads(catalog_file.read_text(encoding="utf-8"))
+        for location in find_image_metadata(catalog_data):
+            fail(f"{catalog_file.name} retains non-official image metadata at {location}")
+    except (OSError, json.JSONDecodeError) as error:
+        fail(f"Could not verify image metadata in {catalog_file.name}: {error}")
 
 main_activity = (APP / "MainActivity.kt").read_text(encoding="utf-8")
 for forbidden in ("CocAssetCache", "CocAssetPrefetchWorker", "ImageRequest", "AsyncImage"):
@@ -53,4 +76,4 @@ if ERRORS:
         print("ERROR:", error)
     raise SystemExit(1)
 
-print("Official artwork policy checks passed: no external game artwork loaders; API images are host/path allowlisted; local vector animations are present.")
+print("Official artwork policy checks passed: no external game artwork loaders or catalogue image paths; API images are host/path allowlisted; local vector animations are present.")
