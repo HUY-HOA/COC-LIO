@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import java.util.Locale
 
 @Composable
@@ -26,8 +28,8 @@ internal fun CocGameIcon(
 }
 
 /**
- * Uses only official Supercell FanKit resource art. No generated or vector
- * Clash resource icon is substituted when an official icon is unavailable.
+ * Loads all nine resource icons from the URL-only official Supercell artwork manifest.
+ * Coil handles memory/disk caching; image files are not bundled in the app source or APK.
  */
 @Composable
 internal fun CocResourceIcon(
@@ -47,24 +49,17 @@ internal fun CocResourceIcon(
         "starry ore", "quặng sao" -> "starry_ore"
         else -> null
     }
+
     val context = LocalContext.current
-    val artworkRes = remember(resourceKey) {
-        if (resourceKey == null) {
-            0
-        } else {
-            val fanKit = context.resources.getIdentifier(
-                "coc_official_fankit_resource_$resourceKey",
-                "drawable",
-                context.packageName
-            )
-            fanKit
-        }
+    val artworkUrl = remember(resourceKey) {
+        resourceKey?.let { OfficialCocArtwork.resourceImageUrl(context, it) }
     }
 
-    if (artworkRes != 0) {
-        Image(
-            painter = painterResource(artworkRes),
+    if (artworkUrl != null) {
+        AsyncImage(
+            model = artworkUrl,
             contentDescription = resource,
+            contentScale = ContentScale.Fit,
             modifier = modifier
         )
     } else {
