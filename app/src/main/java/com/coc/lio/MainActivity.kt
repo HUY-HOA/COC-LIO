@@ -61,15 +61,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.coc.lio.data.CocAssets
-import com.coc.lio.data.CocAssetCache
-import com.coc.lio.data.CocAssetPrefetchWorker
 import com.coc.lio.data.CocUpgradeCatalog
 import com.coc.lio.data.CocUpgradeEntry
 import com.coc.lio.data.CocVillageMaxPlanCalculator
@@ -733,13 +727,6 @@ private fun CocLioApp(
     val initialHistory = remember(activeProfile) { VillageStore.loadAll(context, activeProfile) }
 
     var history by remember { mutableStateOf(initialHistory) }
-    val assetUrls = remember(activeProfile, history) {
-        history.asSequence()
-            .flatMap { it.items.asSequence() }
-            .mapNotNull(CocAssets::imageUrl)
-            .distinct()
-            .toList()
-    }
     var current by remember { mutableStateOf(initialHistory.firstOrNull()) }
     var selectedTab by remember { mutableStateOf(2) }
     var jsonSection by rememberSaveable { mutableStateOf(0) }
@@ -872,12 +859,6 @@ private fun CocLioApp(
         AccountProfileStore.markLastUsed(context, activeProfile)
         lastUsedAt = AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L
         UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
-    }
-
-    LaunchedEffect(activeProfile, assetUrls) {
-        if (assetUrls.isNotEmpty()) {
-            CocAssetPrefetchWorker.enqueue(context, activeProfile, assetUrls.hashCode())
-        }
     }
 
     LaunchedEffect(isGoogleSignedIn) {
@@ -3342,17 +3323,7 @@ private fun VillageGridItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    val heroImage = CocAssets.heroImageUrl(heroId)
-                    if (heroImage != null) {
-                        AsyncImage(
-                            model = heroImage,
-                            contentDescription = heroName,
-                            modifier = Modifier.size(19.dp).clip(RoundedCornerShape(5.dp)),
-                            contentScale = ContentScale.Fit
-                        )
-                    } else {
-                        CocGameIcon(R.drawable.ic_coc_hero, Modifier.size(17.dp), heroName)
-                    }
+                    CocGameIcon(R.drawable.ic_coc_hero, Modifier.size(17.dp), heroName)
                     Spacer(Modifier.width(4.dp))
                     Text(
                         heroName,
@@ -3971,8 +3942,7 @@ private fun equipmentRarityColor(rarity: String?): Color? = when (rarity?.lowerc
 }
 
 @Composable
-private fun VillageEquipmentHeroField(heroId: String, heroName: String) {
-    val imageUrl = CocAssets.heroImageUrl(heroId)
+private fun VillageEquipmentHeroField(heroName: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3982,16 +3952,7 @@ private fun VillageEquipmentHeroField(heroId: String, heroName: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (imageUrl != null) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = heroName,
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Fit
-            )
-        } else {
-            CocGameIcon(R.drawable.ic_coc_hero, Modifier.size(38.dp), heroName)
-        }
+        CocGameIcon(R.drawable.ic_coc_hero, Modifier.size(38.dp), heroName)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 "TRANG BỊ DÀNH CHO ANH HÙNG",
@@ -4466,7 +4427,7 @@ private fun VillageItemDetailDialog(
                     VillageItemDetailField("Trạng thái trong JSON", squadStatus)
                 }
                 if (ownerHeroId != null && ownerHero != null) {
-                    VillageEquipmentHeroField(ownerHeroId, ownerHero)
+                    VillageEquipmentHeroField(ownerHero)
                 }
                 if (upgradeEntry?.let { it.category == "hero" && it.base == "home" } == true) {
                     HeroEquipmentRoster(
@@ -5020,19 +4981,6 @@ private fun VillageItemCard(item: VillageItem) {
 
 @Composable
 private fun CategoryImage(item: VillageItem, size: Int) {
-    val context = LocalContext.current
-    val url = CocAssets.imageUrl(item)
-    val cachedFile = url?.let { CocAssetCache.cachedFile(context, it) }
-    val imageRequest = remember(url, cachedFile) {
-        url?.let {
-            ImageRequest.Builder(context)
-                .data(cachedFile ?: it)
-                .crossfade(false)
-                .memoryCachePolicy(CachePolicy.ENABLED)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .build()
-        }
-    }
     val fallbackIcon = when (
         CocAssets.placeholderIconName(item) ?: "ic_coc_resource"
     ) {
@@ -5048,18 +4996,11 @@ private fun CategoryImage(item: VillageItem, size: Int) {
         else -> R.drawable.ic_coc_resource
     }
     Box(modifier = Modifier.size(size.dp)) {
-        if (imageRequest != null) {
-            AsyncImage(
-                model = imageRequest,
-                contentDescription = item.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            // Neutral in-app placeholder; no unverified third-party game artwork is loaded.
-            CocGameIcon(fallbackIcon, Modifier.fillMaxSize(), item.sectionLabel)
-        }
-        // The JSON level is independent from artwork loading or asset availability.
+        AnimatedCocVillageIcon(
+            item = item,
+            iconRes = fallbackIcon,
+            modifier = Modifier.fillMaxSize()
+        )
         CocLevelBadge(
             level = item.level,
             modifier = Modifier.align(Alignment.BottomEnd)
