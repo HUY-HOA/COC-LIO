@@ -367,6 +367,24 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
         return matches, "official_fankit_strict_name_fallback"
     return [], "unmatched"
 
+def resource_icon_matches(assets: list[dict]) -> dict[str, dict]:
+    specs = {
+        "gold": ("Icon_HV_Resource_Gold_large", "Icon_HV_Resource_Gold_1"),
+        "elixir": ("Icon_HV_Resource_Elixir_1", "Icon_HV_Resource_Elixir_2"),
+        "dark_elixir": ("Icon_HV_Resource_Dark_Elixir_1", "Icon_HV_Resource_Dark_Elixir_2"),
+        "capital_gold": ("Icon_CC_Resource_Capital_Gold_small", "Icon_CC_Resource_Capital_Gold_big"),
+        "builder_gold": ("Icon_BB_Resource_Builder_Gold",),
+        "builder_elixir": ("Icon_BB_Resource_Builder_Elixir",),
+    }
+    by_title = {(asset.get("title") or "").casefold(): asset for asset in assets}
+    result = {}
+    for key, names in specs.items():
+        match = next((by_title[name.casefold()] for name in names if name.casefold() in by_title), None)
+        if match:
+            result[key] = match
+    return result
+
+
 def main() -> None:
     assets, total = get_assets()
     items = catalog_items()
