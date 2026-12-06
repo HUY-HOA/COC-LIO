@@ -73,7 +73,7 @@ val officialCocArtworkFiles = linkedMapOf(
     1000106 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611596200603",
     1000107 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131",
     1000108 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459",
-    26000153 to "https://sc-clashofclans.zendesk.net/hc/article_attachments/58611139520539",
+    26000153 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539",
     28000003 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530536905371",
     28000005 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530548869659",
     4000033 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570759451",
