@@ -64,7 +64,7 @@ else:
         'uri.host.equals(SUPER_CELL_SUPPORT_HOST, ignoreCase = true)',
         'path.startsWith("/images/")',
         'path.endsWith(".png", ignoreCase = true)',
-        'uri.path.orEmpty().startsWith(ATTACHMENTS_PATH)',
+        'path.startsWith(ATTACHMENTS_PATH)',
         "AsyncImage(",
         "ContentScale.Fit",
     ):
