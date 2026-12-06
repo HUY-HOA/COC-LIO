@@ -4916,9 +4916,11 @@ private fun UpgradeResourceChip(resource: String, amount: Long) {
     ) {
         if (normalized == "gold or elixir" || normalized == "builder gold or builder elixir") {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                CocResourceIcon("gold", Modifier.size(18.dp))
-                CocResourceIcon("elixir", Modifier.size(18.dp))
+                AnimatedCocResourceIcon("gold", Modifier.size(28.dp))
+                AnimatedCocResourceIcon("elixir", Modifier.size(28.dp))
             }
+        } else if (normalized in setOf("gold", "builder gold", "elixir", "builder elixir", "dark elixir")) {
+            AnimatedCocResourceIcon(resource, Modifier.size(28.dp))
         } else {
             CocResourceIcon(resource, Modifier.size(18.dp))
         }
