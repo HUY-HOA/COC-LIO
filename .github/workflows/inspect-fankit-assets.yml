@@ -1,4 +1,4 @@
-name: Inspect official Supercell FanKit assets
+name: Inspect official Supercell Clash of Clans FanKit
 
 on:
   workflow_dispatch:
@@ -16,40 +16,34 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
-      - name: Probe the official FanKit catalog and download endpoint
+      - name: Resolve the official Clash of Clans FanKit folder
         shell: bash
         run: |
           python3 - <<'PY'
-          import json
+          import re
           import urllib.request
 
-          def get(url):
-              req = urllib.request.Request(
-                  url,
-                  headers={"User-Agent": "COC-LIO-Official-FanKit-Asset-Inspector/1.0",
-                           "Accept": "application/json"}
-              )
-              with urllib.request.urlopen(req, timeout=12) as response:
-                  data = response.read()
-                  print("HTTP", response.status, "URL", url, "BYTES", len(data))
-                  return json.loads(data.decode("utf-8"))
-
-          catalog = get("https://fankit.supercell.com/api/assets/search/324?limit=1")
-          print("CATALOG", json.dumps(catalog, ensure_ascii=False)[:3000])
-          rows = catalog.get("data") or []
-          if not rows or not rows[0].get("token"):
-              raise RuntimeError("FanKit response did not expose an asset token")
-          token = rows[0]["token"]
-          viewer_url = f"https://fankit.supercell.com/api/viewer/data/{token}?document_id=324"
-          viewer = get(viewer_url)
-          print("VIEWER", json.dumps(viewer, ensure_ascii=False)[:5000])
-          req = urllib.request.Request(
-              f"https://brand.supercell.com/api/screen/download/{token}",
-              headers={"User-Agent": "COC-LIO-Official-FanKit-Asset-Inspector/1.0"}
+          url = "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets"
+          request = urllib.request.Request(
+              url,
+              headers={"User-Agent": "Mozilla/5.0 COC-LIO official asset audit",
+                       "Accept": "text/html,application/xhtml+xml"}
           )
-          opener = urllib.request.build_opener(urllib.request.HTTPHandler())
-          response = opener.open(req, timeout=12)
-          print("DOWNLOAD_STATUS", response.status)
-          print("DOWNLOAD_LOCATION", response.headers.get("Location", ""))
-          response.close()
+          with urllib.request.urlopen(request, timeout=20) as response:
+              html = response.read().decode("utf-8", "replace")
+              print("PAGE_STATUS", response.status)
+              print("FINAL_URL", response.geturl())
+          print("HTML_BYTES", len(html))
+          print("TITLE", re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S).group(1) if re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S) else "(no title)")
+          for pattern in (
+              r"(?i).{0,100}(document_id|documentId|document-id).{0,160}",
+              r"(?i).{0,100}(project_id|projectId|project-id).{0,160}",
+              r"(?i).{0,100}(share_id|shareId|share-id).{0,160}",
+              r"(?i).{0,100}(folder_id|folderId|folder-id).{0,160}",
+              r"(?i).{0,100}(vkEdmkUCngKw).{0,160}",
+              r"<script[^>]+src=[\"']([^\"']+)[\"']"
+          ):
+              matches = re.findall(pattern, html)
+              print("MATCH", pattern, matches[:30])
+          print("HTML_START", html[:12000])
           PY
