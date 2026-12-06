@@ -36,11 +36,13 @@ import kotlin.math.sin
  */
 internal object OfficialCocArtwork {
     private const val SUPPORT_HOST = "sc-clashofclans.zendesk.com"
+    private const val SUPER_CELL_SUPPORT_HOST = "support.supercell.com"
     private const val ATTACHMENTS_PATH = "/hc/article_attachments/"
 
     private val villageItemImages = mapOf(
         // Individually published official Support assets (B.O.B and Town Hall 19).
         1000064 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530518696731", // B.O.B's Hut
+        1000071 to "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813", // Hero Hall
         1000105 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491", // Guardian Shrine
         1000107 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131", // Spiky Tower
         1000108 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459", // Firecracker Tower
@@ -66,10 +68,18 @@ internal object OfficialCocArtwork {
 
     private fun isVerifiedOfficialSupportUrl(raw: String): Boolean {
         val uri = android.net.Uri.parse(raw)
-        return uri.scheme.equals("https", ignoreCase = true) &&
+        val path = uri.path.orEmpty()
+        val allowedSupportAttachment =
             uri.host.equals(SUPPORT_HOST, ignoreCase = true) &&
+                path.startsWith(ATTACHMENTS_PATH)
+        val allowedSupercellImage =
+            uri.host.equals(SUPER_CELL_SUPPORT_HOST, ignoreCase = true) &&
+                path.startsWith("/images/") &&
+                path.endsWith(".png", ignoreCase = true)
+
+        return uri.scheme.equals("https", ignoreCase = true) &&
             uri.userInfo == null &&
-            uri.path.orEmpty().startsWith(ATTACHMENTS_PATH)
+            (allowedSupportAttachment || allowedSupercellImage)
     }
 }
 
