@@ -63,6 +63,119 @@ android {
     }
 }
 
+// Official Supercell artwork is fetched into generated Android resources at build time.
+// Successful downloads are packaged into the APK, so the app can display them offline.
+// Failed/missing assets remain on the Kotlin vector fallback and do not break the build.
+val officialCocArtworkFiles = linkedMapOf(
+    1000064 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530518696731",
+    1000071 to "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813",
+    1000105 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491",
+    1000106 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611596200603",
+    1000107 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131",
+    1000108 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459",
+    26000153 to "https://sc-clashofclans.zendesk.net/hc/article_attachments/58611139520539",
+    28000003 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530536905371",
+    28000005 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530548869659",
+    4000033 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570759451",
+    4000034 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499033243",
+    4000035 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530482532635",
+    4000037 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530499728411",
+    4000038 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530544660763",
+    4000041 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530533191835",
+    4000042 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530541956635",
+    4000070 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530554601883",
+    4000106 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570946587"
+)
+val officialCocGeneratedResRoot = layout.buildDirectory.dir("generated/officialCoc/res")
+val downloadOfficialCocArtwork by tasks.registering {
+    outputs.dir(officialCocGeneratedResRoot)
+    outputs.upToDateWhen {
+        val drawableDir = officialCocGeneratedResRoot.get().asFile.resolve("drawable-nodpi")
+        officialCocArtworkFiles.keys.all { dataId ->
+            drawableDir.listFiles()?.any {
+                it.nameWithoutExtension == "coc_official_$dataId" && it.length() > 0L
+            } == true
+        }
+    }
+    doLast {
+        val drawableDir = officialCocGeneratedResRoot.get().asFile.resolve("drawable-nodpi")
+        drawableDir.mkdirs()
+        officialCocArtworkFiles.forEach { (dataId, sourceUrl) ->
+            val resourceName = "coc_official_$dataId"
+            val alreadyDownloaded = drawableDir.listFiles()?.any {
+                it.nameWithoutExtension == resourceName && it.length() > 0L
+            } == true
+            if (alreadyDownloaded) return@forEach
+
+            runCatching {
+                val sourceUri = java.net.URI(sourceUrl)
+                require(sourceUri.scheme.equals("https", ignoreCase = true))
+                require(
+                    sourceUri.host.equals("sc-clashofclans.zendesk.com", ignoreCase = true) ||
+                        sourceUri.host.equals("support.supercell.com", ignoreCase = true)
+                ) { "Unapproved Supercell artwork host." }
+
+                val connection = java.net.URL(sourceUrl).openConnection() as java.net.HttpURLConnection
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 25_000
+                connection.instanceFollowRedirects = true
+                connection.setRequestProperty("User-Agent", "COC-LIO-Official-Asset-Sync")
+                try {
+                    val status = connection.responseCode
+                    require(status in 200..299) { "HTTP $status" }
+                    val contentType = connection.contentType?.substringBefore(';')?.trim()?.lowercase()
+                    require(
+                        contentType == null ||
+                            contentType.startsWith("image/") ||
+                            contentType == "application/octet-stream"
+                    ) { "Unexpected content type: $contentType" }
+
+                    val bytes = connection.inputStream.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 10 * 1024 * 1024) { "Image exceeds 10 MB limit." }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                    require(bytes.size >= 12) { "Image response is empty or truncated." }
+
+                    val extension = when {
+                        bytes.size >= 8 &&
+                            bytes[0] == 0x89.toByte() &&
+                            bytes[1] == 0x50.toByte() &&
+                            bytes[2] == 0x4E.toByte() &&
+                            bytes[3] == 0x47.toByte() -> "png"
+                        bytes.size >= 12 &&
+                            String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                            String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "webp"
+                        bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "jpg"
+                        else -> error("Downloaded file is not a supported PNG, WebP or JPEG image.")
+                    }
+
+                    drawableDir.resolve("$resourceName.$extension").writeBytes(bytes)
+                    logger.lifecycle("COC-LIO: bundled official artwork for dataId $dataId")
+                } finally {
+                    connection.disconnect()
+                }
+            }.onFailure { failure ->
+                logger.warn("COC-LIO: official artwork $dataId unavailable; neutral vector fallback remains (${failure.message}).")
+            }
+        }
+    }
+}
+android.sourceSets.getByName("main").res.srcDir(officialCocGeneratedResRoot)
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Resources")) {
+        dependsOn(downloadOfficialCocArtwork)
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget("17")
