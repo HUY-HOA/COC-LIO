@@ -47,11 +47,13 @@ Các URL sau là tệp ảnh gốc riêng lẻ được liên kết trực tiế
 | 4000070 | Hog Glider | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530554601883 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
 | 4000106 | Electrofire Wizard | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570946587 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
 
-Các tệp hiện được tải trực tiếp khi cần bằng Coil. Chúng chưa được đóng gói cục bộ; thiết bị cần mạng để tải lần đầu. Nếu không tải được, vector dự phòng vẫn hiển thị. Không ánh xạ ảnh banner, ảnh chụp màn hình hoặc ảnh ghép vào các item riêng lẻ.
+Trong quá trình build Android, Gradle task `downloadOfficialCocArtwork` tải từng ảnh từ các URL Supercell đã xác minh, kiểm tra HTTPS, tên miền, content type, chữ ký PNG/WebP/JPEG và giới hạn 10 MB, rồi đưa vào resource `drawable-nodpi` được đóng gói trong APK. Khi app chạy, `OfficialCocArtwork.kt` ưu tiên resource cục bộ nên ảnh đã tải thành công vẫn hiển thị khi ngoại tuyến. Nếu build không tải được một tệp, app giữ vector dự phòng và có thể tải ảnh trực tiếp từ URL Supercell khi có mạng. Không ánh xạ ảnh banner, ảnh chụp màn hình hoặc ảnh ghép vào item riêng lẻ.
 
 ## Tài nguyên chính thức bổ sung đã đối chiếu
 
 - **Builder Base Heroes & Troops:** https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops — các ảnh nhân vật/quân riêng lẻ có nhãn Battle Machine, Battle Copter, Boxer Giant, Bomber, Cannon Cart, Hog Glider, Sneaky Archer, Beta Minion, Baby Dragon, Night Witch, Power P.E.K.K.A và Electrofire Wizard. Chỉ các ID đã có trong catalogue và đã ánh xạ đúng mới được sử dụng.
+- **Builders & Builder's Huts:** https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529083123227-Builders-Builder-s-Huts — ảnh B.O.B's Hut được ánh xạ theo dataId 1000064.
+- **About Heroes & Pets:** https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529108034843-About-Heroes-Pets — ảnh Hero Hall riêng trên tên miền support.supercell.com, được ánh xạ theo dataId 1000071.
 - **What's New? (Town Hall 19):** https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New — ảnh riêng Guardian Shrine, Spiky Tower, Firecracker Tower và Heroic Spell.
 
 ## Nguồn chính thức để tiếp tục tìm kiếm
