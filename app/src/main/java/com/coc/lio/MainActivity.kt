@@ -5031,14 +5031,18 @@ private fun CategoryImage(item: VillageItem, size: Int) {
                 .build()
         }
     }
-    val fallbackIcon = when (item.sectionKey) {
-        "buildings", "buildings2" -> R.drawable.ic_coc_buildings
-        "traps", "traps2" -> R.drawable.ic_coc_trap
-        "units", "units2", "siege_machines" -> R.drawable.ic_coc_swords
-        "heroes", "heroes2" -> R.drawable.ic_coc_hero
-        "spells" -> R.drawable.ic_coc_spell
-        "pets" -> R.drawable.ic_coc_pet
-        "equipment" -> R.drawable.ic_coc_equipment
+    val fallbackIcon = when (
+        CocAssets.placeholderIconName(item) ?: "ic_coc_resource"
+    ) {
+        "ic_coc_buildings" -> R.drawable.ic_coc_buildings
+        "ic_coc_wall" -> R.drawable.ic_coc_wall
+        "ic_coc_trap" -> R.drawable.ic_coc_trap
+        "ic_coc_swords" -> R.drawable.ic_coc_swords
+        "ic_coc_hero" -> R.drawable.ic_coc_hero
+        "ic_coc_spell" -> R.drawable.ic_coc_spell
+        "ic_coc_pet" -> R.drawable.ic_coc_pet
+        "ic_coc_equipment" -> R.drawable.ic_coc_equipment
+        "ic_coc_guardian" -> R.drawable.ic_coc_guardian
         else -> R.drawable.ic_coc_resource
     }
     Box(modifier = Modifier.size(size.dp)) {
