@@ -30,6 +30,7 @@ if not official_artwork_file.is_file():
 else:
     official_artwork_source = official_artwork_file.read_text(encoding="utf-8")
     expected_support_assets = {
+        "1000064": "49530518696731",  # B.O.B's Hut
         "1000105": "58611139518491",  # Guardian Shrine
         "1000107": "58611094815131",  # Spiky Tower
         "1000108": "58611094818459",  # Firecracker Tower
