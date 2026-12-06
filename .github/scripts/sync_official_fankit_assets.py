@@ -39,9 +39,6 @@ RESOURCE_NAMES = (
     "capital_gold",
     "builder_gold",
     "builder_elixir",
-    "shiny_ore",
-    "glowy_ore",
-    "starry_ore",
 )
 
 
