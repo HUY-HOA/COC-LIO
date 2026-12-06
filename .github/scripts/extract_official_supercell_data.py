@@ -24,7 +24,15 @@ FIELD_RE = re.compile(
     r"health.?reduction|frost.?on.?hit|target.?groups|target.?killed|"
     r"projectile.?bounces|penetrating|damage.?radius|attack.?range|trigger.?radius|"
     r"num.?spawns|spawn.?on.?attack|spawn.?when.?damaged|spawn.?delays|"
-    r"attack.?percentage|cooldown.?s|time.?limit|lifetime|respawn|regeneration",
+    r"attack.?percentage|cooldown.?s|time.?limit|lifetime|respawn|regeneration|"
+    r"special.?abilities|ability.?attack.?count|ability.?summon|"
+    r"active.?after|deactivate.?after|max.?activations|dont.?activate|"
+    r"disable.?attacking|active.?on.?attack|animationactivationlength|"
+    r"preferredtarget|preferedtarget|targeting.?cone|targeting.?immunity|"
+    r"targetgroups|minweight|attackmultiplebuildings|randomhitposition|"
+    r"randomizetarget|preferredmovementtarget|targetalwaysvalid|"
+    r"customtargethit|areadamageignoreswalls|damage.?multiplier|damage.?reduction|"
+    r"reflects.?damage|damagepermil|healthrecovery|heal.?on.?activation",
     re.I,
 )
 LEVEL_FIELDS = ("BuildingLevel", "VisualLevel", "TroopLevel", "Level", "WeaponLevel")
