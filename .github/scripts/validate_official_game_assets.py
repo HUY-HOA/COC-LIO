@@ -21,10 +21,10 @@ def fail(message: str) -> None:
 def validate_normalized_image(path: Path, label: str) -> None:
     try:
         with Image.open(path) as image:
-            if image.size != (1024, 1024):
-                fail(f"{label} is not normalized to 1024x1024: {path.name} ({image.size})")
+            if image.size != (384, 384):
+                fail(f"{label} is not normalized to 384x384: {path.name} ({image.size})")
             if image.format != "WEBP" or image.mode != "RGBA":
-                fail(f"{label} must be transparent lossless WebP: {path.name}")
+                fail(f"{label} must be transparent WebP: {path.name}")
     except Exception as error:
         fail(f"Cannot decode normalized artwork {path.name}: {error}")
 
@@ -72,50 +72,28 @@ else:
     if "Canvas(" in animation_source or "drawCircle(" in animation_source:
         fail("Resource icon rendering must not draw vector substitutes around the official image.")
 
-# Individually verified official Supercell Support assets remain bundled for items
-# that do not have a matching FanKit level image.
-expected_support_assets = {
-    "1000064": "49530518696731",
-    "1000071": "CC_HeroHallLevel1.png",
-    "1000105": "58611139518491",
-    "1000107": "58611094815131",
-    "1000108": "58611094818459",
-    "1000106": "58611596200603",
-    "26000153": "58611139520539",
-    "28000003": "49530536905371",
-    "28000005": "49530548869659",
-    "4000033": "49530570759451",
-    "4000034": "49530499033243",
-    "4000035": "49530482532635",
-    "4000037": "49530499728411",
-    "4000038": "49530544660763",
-    "4000041": "49530533191835",
-    "4000042": "49530541956635",
-    "4000070": "49530554601883",
-    "4000106": "49530570946587",
-}
+# All required building artwork now comes from the official FanKit sync.
+# Avoid network downloads and redundant Support copies during Gradle builds.
 build_gradle = ROOT / "app/build.gradle.kts"
 if not build_gradle.is_file():
-    fail("Missing Gradle official artwork download task.")
+    fail("Missing Gradle build configuration.")
 else:
     build_source = build_gradle.read_text(encoding="utf-8")
-    for data_id, marker in expected_support_assets.items():
-        if data_id not in build_source or marker not in build_source:
-            fail(f"Gradle official Support artwork is missing dataId {data_id}.")
-    if "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675" not in build_source:
-        fail("Capital Gold icon must use its official Supercell Support attachment URL.")
-    for required in (
+    for obsolete in (
         "downloadOfficialCocArtwork",
+        "sc-clashofclans.zendesk.com/hc/article_attachments/",
+        "support.supercell.com/images/",
         "generated/officialCoc/res",
-        "srcDir(officialCocGeneratedResRoot)",
-        "drawable-nodpi",
-        "10 * 1024 * 1024",
     ):
-        if required not in build_source:
-            fail(f"Gradle official artwork bundling rule missing: {required}")
+        if obsolete in build_source:
+            fail(f"Redundant build-time Support artwork code must be removed: {obsolete}")
+
+drawable_dir = ROOT / "app/src/main/res/drawable-nodpi"
+for obsolete in drawable_dir.glob("coc_resource_*.webp"):
+    fail(f"Legacy resource artwork is unused and must be removed: {obsolete.name}")
 
 keep_file = ROOT / "app/src/main/res/raw/keep.xml"
-if not keep_file.is_file() or "@drawable/coc_official_*" not in keep_file.read_text(encoding="utf-8"):
+if not keep_file.is_file() or "@drawable/coc_official_fankit_*" not in keep_file.read_text(encoding="utf-8"):
     fail("Release resource shrinker must keep all packaged official artwork drawables.")
 
 # Validate the full FanKit package when the asset-sync workflow has completed.
@@ -127,12 +105,12 @@ if manifest_file.is_file():
             fail("FanKit manifest does not identify the official Clash of Clans FanKit document.")
         if manifest.get("source_url") != "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets":
             fail("FanKit manifest source URL is not the official Supercell FanKit.")
-        if manifest.get("image_width_parameter") != 2048:
-            fail("FanKit source images must use the 2048px high-resolution CDN rendition.")
-        if manifest.get("normalized_canvas_px") != 1024 or manifest.get("normalized_content_px") != 896:
-            fail("FanKit artwork must use the shared 1024px square canvas and 896px content bounds.")
-        if manifest.get("normalized_format") != "lossless-webp":
-            fail("FanKit artwork must be stored as lossless WebP.")
+        if manifest.get("image_width_parameter") != 1024:
+            fail("FanKit source images must use the 1024px official CDN rendition.")
+        if manifest.get("normalized_canvas_px") != 384 or manifest.get("normalized_content_px") != 336:
+            fail("FanKit artwork must use the shared 384px square canvas and 336px content bounds.")
+        if manifest.get("normalized_format") != "lossy-webp-q88" or manifest.get("webp_quality") != 88:
+            fail("FanKit artwork must use optimized quality-88 WebP with alpha preserved.")
         items = manifest.get("items", [])
         if manifest.get("catalog_item_count", 0) < 1 or manifest.get("catalog_items_matched", 0) < 1:
             fail("FanKit manifest has no verified catalogue matches.")
@@ -142,13 +120,16 @@ if manifest_file.is_file():
                 parsed = urlparse(source_url)
                 if parsed.scheme != "https" or parsed.hostname != "media.ffycdn.net" or not parsed.path.startswith("/eu/supercell/"):
                     fail(f"FanKit item image has a non-Supercell CDN source: {source_url}")
-                file_path = ROOT / "app/src/main/res/drawable-nodpi" / image.get("file", "")
+                file_path = drawable_dir / image.get("file", "")
                 if not file_path.is_file():
-                    fail(f"Missing downloaded FanKit image: {file_path.name}")
+                    fail(f"Missing stored FanKit image: {file_path.name}")
                 elif hashlib.sha256(file_path.read_bytes()).hexdigest() != image.get("sha256"):
                     fail(f"FanKit image checksum mismatch: {file_path.name}")
                 else:
                     validate_normalized_image(file_path, "FanKit image")
+                alias_to = image.get("alias_to")
+                if alias_to and manifest.get("drawable_aliases", {}).get(image.get("resource_name")) != alias_to:
+                    fail(f"Missing deduplicated drawable alias for {image.get('resource_name')}.")
         resources = manifest.get("resources", {})
         if resources.get("gold", {}).get("title") != "Icon_HV_Resource_Gold_1":
             fail("Gold must use the standard official Icon_HV_Resource_Gold_1 icon.")
@@ -163,17 +144,38 @@ if manifest_file.is_file():
             parsed = urlparse(source_url)
             if parsed.scheme != "https" or parsed.hostname != "media.ffycdn.net" or not parsed.path.startswith("/eu/supercell/"):
                 fail(f"Resource image has a non-Supercell CDN source: {key}")
-            file_path = ROOT / "app/src/main/res/drawable-nodpi" / record.get("file", "")
+            file_path = drawable_dir / record.get("file", "")
             if not file_path.is_file():
-                fail(f"Missing official resource drawable: {record.get('file')}")
+                fail(f"Missing stored official resource drawable: {record.get('file')}")
             elif hashlib.sha256(file_path.read_bytes()).hexdigest() != record.get("sha256"):
                 fail(f"Resource image checksum mismatch: {record.get('file')}")
             else:
                 validate_normalized_image(file_path, "Resource image")
+            alias_to = record.get("alias_to")
+            if alias_to and manifest.get("drawable_aliases", {}).get(record.get("resource_name")) != alias_to:
+                fail(f"Missing deduplicated resource alias for {record.get('resource_name')}.")
     except (OSError, json.JSONDecodeError) as error:
         fail(f"Could not read official FanKit image manifest: {error}")
 else:
     print("FanKit image package not synced yet; only existing individually verified Support art is checked.")
+
+# Every deduplicated drawable name must still resolve to the exact canonical image.
+manifest_aliases = {}
+if manifest_file.is_file():
+    try:
+        manifest_aliases = json.loads(manifest_file.read_text(encoding="utf-8")).get("drawable_aliases", {})
+    except (OSError, json.JSONDecodeError):
+        manifest_aliases = {}
+alias_xml_path = ROOT / "app/src/main/res/values/official_coc_artwork_aliases.xml"
+if manifest_aliases:
+    if not alias_xml_path.is_file():
+        fail("Missing official artwork drawable alias XML.")
+    else:
+        alias_xml = alias_xml_path.read_text(encoding="utf-8")
+        for alias, target in manifest_aliases.items():
+            expected = f'<item type="drawable" name="{alias}">@drawable/{target}</item>'
+            if expected not in alias_xml:
+                fail(f"Missing official artwork drawable alias: {alias} -> {target}")
 
 # Third-party relative image paths are not permitted in the game-data catalogue.
 catalog_dir = ROOT / "app/src/main/assets/coc_upgrade"
