@@ -962,7 +962,6 @@ private class UpgradeWidgetListFactory(
 
     override fun onDestroy() {
         entries = emptyList()
-        decodedIcons.clear()
     }
 }
 
