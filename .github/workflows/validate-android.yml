@@ -17,6 +17,7 @@ on:
       - ".github/workflows/validate-android.yml"
       - ".github/scripts/validate_coc_catalog.py"
       - ".github/scripts/validate_cloudflare_only.py"
+      - ".github/scripts/validate_official_game_assets.py"
   push:
     branches:
       - main
@@ -53,6 +54,9 @@ jobs:
 
       - name: Validate game data JSON and ID mappings
         run: python3 .github/scripts/validate_coc_catalog.py
+
+      - name: Verify official-only game artwork sources
+        run: python3 .github/scripts/validate_official_game_assets.py
 
       - name: Verify Android and Worker use the same Google Web OAuth Client ID
         shell: bash
