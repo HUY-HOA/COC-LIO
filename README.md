@@ -64,7 +64,7 @@ GitHub Actions tạo APK Release có chữ ký khi quy trình build được kí
 
 Repository có workflow **Extract official Supercell hidden game data** tại tab Actions. Workflow tải manifest và CSV trực tiếp từ game-assets.clashofclans.com, xác minh SHA-1 từng tệp theo manifest, giải nén, khôi phục ô trống kế thừa theo cấp và chuẩn hóa các bảng chiến đấu thành atlas có liên kết giữa công trình, quân, kỹ năng, đạn, vũ khí, phép, bẫy, Squad và Guardian.
 
-Bản snapshot kiểm chứng ngày 06/12/2026 đã xác minh 121/121 CSV, tạo 7.931 bản ghi theo thực thể/cấp, 444 tổ hợp bảng/trường và 46.129 giá trị trường; bộ kiểm thử xác nhận tốc độ đánh mẫu, Revenge Tower và tham chiếu đạn/kỹ năng. Xem [hướng dẫn và giới hạn dữ liệu Supercell](docs/OFFICIAL_SUPERCELL_HIDDEN_DATA.md).
+Bản snapshot kiểm chứng ngày 06/12/2026 đã xác minh 121/121 CSV, tạo 7.931 bản ghi theo thực thể/cấp, 441 tổ hợp bảng/trường và 45.515 giá trị trường; bộ kiểm thử xác nhận tốc độ đánh mẫu, Revenge Tower và tham chiếu đạn/kỹ năng. Xem [hướng dẫn và giới hạn dữ liệu Supercell](docs/OFFICIAL_SUPERCELL_HIDDEN_DATA.md). Artifact còn có chỉ mục chuyên biệt: 3.559 dòng AttackSpeed/AltAttackSpeed, 609 tốc độ đạn và 2.239 giá trị sát thương/cơ chế sát thương.
 
 Pipeline này chỉ tạo Artifact kiểm toán, không tự động ghi đè danh mục nâng cấp hoặc thay đổi dữ liệu đang dùng trong APK. Giá trị RAW, dữ liệu DERIVED và trường chưa xác minh phải được tách riêng trước khi tích hợp UI.
 
