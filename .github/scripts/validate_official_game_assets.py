@@ -34,6 +34,16 @@ else:
         "1000107": "58611094815131",  # Spiky Tower
         "1000108": "58611094818459",  # Firecracker Tower
         "26000153": "58611139520539", # Heroic Spell
+        "28000003": "49530536905371", # Battle Machine
+        "28000005": "49530548869659", # Battle Copter
+        "4000033": "49530570759451",  # Beta Minion
+        "4000034": "49530499033243",  # Boxer Giant
+        "4000035": "49530482532635",  # Bomber
+        "4000037": "49530499728411",  # Cannon Cart
+        "4000041": "49530533191835",  # Baby Dragon
+        "4000042": "49530541956635",  # Night Witch
+        "4000070": "49530554601883",  # Hog Glider
+        "4000106": "49530570946587",  # Electrofire Wizard
     }
     for data_id, attachment_id in expected_support_assets.items():
         if data_id not in official_artwork_source or attachment_id not in official_artwork_source:
