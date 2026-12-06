@@ -11,32 +11,21 @@
 | Artwork công trình, quân đội, anh hùng từng tải từ kho mirror cộng đồng | `CocAssets.kt`, `CocAssetCache.kt` và các nhánh tải ảnh trong widget | Kho cộng đồng, không phải kênh phân phối chính thức của Supercell | Đã xóa ánh xạ URL, bộ tải, cache và worker khỏi ứng dụng |
 | Ảnh đại diện tài khoản Google trong giao diện quản lý/đăng nhập | `AppFeatures.kt` | Đã thay ảnh URL từ Google bằng biểu tượng tài khoản vector nội bộ | Không tải ảnh hồ sơ bên ngoài |
 | Huy hiệu Clan/League/Nhãn trong kết quả Tra cứu API | `CocApiLookupScreen.kt` | URL do payload Clash of Clans API trả về trên miền Supercell `api-assets.clashofclans.com` | Chỉ tải HTTPS, đúng miền và các path `/badges/`, `/leagues/`, `/labels/`; URL khác bị từ chối |
-| B.O.B’s Hut, Hero Hall, Đền Hộ vệ, Tháp Gai nhọn, Tháp Pháo hoa, Trại lính Tiểu đội, Thần chú Anh hùng | `OfficialCocArtwork.kt` + `CategoryImage` | Tệp gốc từ hai tên miền hỗ trợ chính thức của Supercell: `sc-clashofclans.zendesk.com`, `support.supercell.com` | Đã ánh xạ theo dataId 1000064, 1000071, 1000105, 1000106, 1000107, 1000108, 26000153; ảnh giữ nguyên và vừa khung bằng ContentScale.Fit; lỗi/mất mạng thì dùng vector dự phòng |
-| Battle Machine, Battle Copter và 9 quân Builder Base | `OfficialCocArtwork.kt` + `CategoryImage` | Ảnh cá thể được liên kết trong bài Hỗ trợ chính thức “Builder Base Heroes & Troops” | Đã ánh xạ theo dataId 28000003, 28000005, 4000033, 4000034, 4000035, 4000037, 4000038, 4000041, 4000042, 4000070, 4000106; tải HTTPS, ảnh giữ nguyên, vector dự phòng khi lỗi |
+| Bộ ảnh catalogue FanKit Supercell | `sync_official_fankit_assets.py`, `OfficialCocArtwork.kt` | FanKit chính thức, document ID 338; CDN `media.ffycdn.net/eu/supercell/` | Đồng bộ 224/246 mục, 914 ảnh cấp độ; app hiển thị ảnh đúng dataId/cấp độ bằng resource cục bộ; không vector, không ảnh thay thế khi thiếu |
+| 18 ảnh công trình, anh hùng và quân riêng lẻ đã xác minh | `OfficialCocArtwork.kt` + `app/build.gradle.kts` | Bài Hỗ trợ Clash of Clans chính thức trên Supercell | Được đóng gói bổ sung làm nguồn ảnh chính thức cho các ID tương ứng nếu không có ảnh FanKit phù hợp; không dùng vector dự phòng |
 
 Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
 
-Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Đã xác minh Capital Gold Mini từ bài Rewards và 18 ảnh game riêng lẻ: hai công trình B.O.B’s Hut và Hero Hall, năm mục TH19 (gồm Trại lính Tiểu đội), hai Anh hùng Builder Base và chín quân Builder Base. Các ảnh được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các mục công trình, quân, tướng và vật phẩm chưa có artwork Supercell đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ. Nhóm tài nguyên đã có bộ minh họa riêng cho COC-LIO; không được gọi các ảnh này là artwork Supercell.
+Đã kiểm kê cổng FanKit chính thức (document ID 338): 6.073 tài sản được báo cáo, 5.915 ảnh được lập chỉ mục. Bộ đồng bộ lấy được 914 ảnh theo cấp độ cho 224/246 mục catalogue và 9 ảnh tài nguyên chính thức, tổng cộng 923 ảnh (bản CDN 256 px, không crop, không đổi màu hay vẽ lại). 18 ảnh game riêng lẻ từ bài Hỗ trợ chính thức và Capital Gold tiếp tục được đóng gói bổ sung. Tất cả ảnh được lưu trong Android resources để dùng ngoại tuyến. Mục nào chưa tìm được ảnh Supercell khớp chính xác sẽ để trống phần artwork; tuyệt đối không thay bằng vector, ảnh tự tạo, ảnh cộng đồng hoặc hình gần giống.
 
-Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng, mở cho cả người ngoài chương trình Creators. Tuy nhiên, hiện chưa xác minh được trong cổng Fan Kit một gói tài sản đầy đủ ánh xạ cho từng ID/cấp của toàn bộ 246 mục trong danh mục COC-LIO. Không tự suy đoán URL ảnh hoặc gắn ảnh gần giống.
+FanKit đã được lập chỉ mục và đồng bộ qua script `.github/scripts/sync_official_fankit_assets.py`. Hiện còn 22 ID chưa có ảnh khớp chính xác: 1000037, 1000038, 1000043, 1000044, 1000079, 1000097, 1000102, 4000195, 4000204, 4000205, 12000020, 73000017, 90000009, 90000019, 90000042, 90000044, 90000047, 90000049, 90000051, 90000056, 90000060 và 93000000. Các ID này không hiển thị ảnh game; chỉ bổ sung khi xác minh được đúng artwork Supercell.
 
-| Biểu tượng Capital Gold Mini (Vàng Thủ đô) | `CocGameIcons.kt` + `app/build.gradle.kts` | Ảnh riêng lẻ từ bài “Rewards” trên cổng Hỗ trợ Clash of Clans chính thức: `sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675` | Ảnh gốc vẫn được xác minh và đóng gói ở bước build; giao diện ưu tiên ảnh Supercell `coc_official_resource_capital_gold` khi có trong APK, còn minh họa riêng `coc_resource_capital_gold.webp` làm dự phòng |
-| Hiệu ứng động cho tài nguyên, vector dự phòng và ảnh Supercell | `CocResourceAnimation.kt`, `AnimatedCocVillageIcon.kt`, `OfficialCocArtwork.kt` | Kotlin + Jetpack Compose Canvas/Animation; hiệu ứng được vẽ độc lập phía sau ảnh/vector | Giữ nguyên artwork gốc; hiệu ứng chỉ là lớp trang trí riêng |
+| Biểu tượng Capital Gold Mini (Vàng Thủ đô) | `CocGameIcons.kt` + `app/build.gradle.kts` | Ảnh riêng lẻ từ bài “Rewards” trên cổng Hỗ trợ Clash of Clans chính thức: `sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675` | Ảnh Capital Gold từ bài Rewards được đóng gói bằng task Gradle, dùng làm fallback chính thức nếu asset FanKit không được đóng gói |
+| Hiển thị artwork catalogue | `OfficialCocArtwork.kt`, `CocResourceAnimation.kt` | Android drawable resources | Chỉ hiển thị ảnh Supercell đã xác minh; không render vector thay thế và không tải ảnh runtime từ bên thứ ba |
 
-## Bộ icon tài nguyên minh họa riêng cho COC-LIO
+## Bộ icon tài nguyên chính thức từ Supercell FanKit
 
-Ngày 06/12/2026 đã tạo và tách riêng sáu biểu tượng 3D theo phong cách hoạt hình của game, nền trong suốt, định dạng WebP 160×160. Các ảnh được đóng gói trực tiếp trong Android resources và dùng bởi `CocResourceIcon`:
-
-| Tài nguyên | Android drawable |
-|---|---|
-| Gold / Vàng | `coc_resource_gold.webp` |
-| Elixir / Tiên dược | `coc_resource_elixir.webp` |
-| Dark Elixir / Hắc tiên dược | `coc_resource_dark_elixir.webp` |
-| Capital Gold / Vàng Thủ đô | `coc_resource_capital_gold.webp` |
-| Builder Gold / Vàng Thợ xây | `coc_resource_builder_gold.webp` |
-| Builder Elixir / Tiên dược Thợ xây | `coc_resource_builder_elixir.webp` |
-
-Đây là artwork minh họa được tạo riêng cho COC-LIO, không phải hình ảnh gốc hoặc tài sản chính thức của Supercell. Năm icon Gold, Elixir, Dark Elixir, Builder Gold và Builder Elixir được dùng trực tiếp; Capital Gold chỉ dùng ảnh này khi ảnh Supercell đã xác minh không có trong APK. Các tên resource Android và ánh xạ runtime được giữ độc lập với bộ ảnh Supercell đã xác minh.
+Chín biểu tượng tài nguyên được ánh xạ theo tên tệp chính thức trong FanKit, tải từ CDN Supercell và kiểm tra SHA-256. Các drawable có tiền tố `coc_official_fankit_resource_`: Gold, Elixir, Dark Elixir, Capital Gold, Builder Gold, Builder Elixir, Shiny Ore, Glowy Ore và Starry Ore. Nếu không có file resource tương ứng, icon để trống; không dùng ảnh WebP tự tạo hoặc vector làm ảnh thay thế.
 
 ## Tệp artwork chính thức đã xác minh và đang sử dụng
 
@@ -46,9 +35,9 @@ Các URL sau là tệp ảnh gốc riêng lẻ được liên kết trực tiế
 
 | Tên | URL tệp gốc | Trang nguồn | Cách dùng |
 |---|---|---|---|
-| Capital Gold Mini / Vàng Thủ đô | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529090161563-Rewards | Tải ở build-time, đóng gói dưới tên `coc_official_resource_capital_gold`; giao diện ưu tiên hiển thị ảnh gốc, minh họa riêng `coc_resource_capital_gold.webp` chỉ dùng làm dự phòng. |
+| Capital Gold Mini / Vàng Thủ đô | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529090161563-Rewards | Tải ở build-time, đóng gói dưới tên `coc_official_resource_capital_gold`; chỉ dùng làm fallback từ nguồn Supercell đã xác minh. |
 
-Chưa tìm được tệp icon riêng tương đương từ nguồn Supercell công khai cho Gold, Elixir, Dark Elixir, Builder Gold và Builder Elixir. Các biểu tượng Gold, Elixir, Dark Elixir, Builder Gold và Builder Elixir hiện dùng minh họa tự tạo cho COC-LIO, không phải artwork gốc của Supercell. Capital Gold có ảnh tự tạo dự phòng nhưng vẫn ưu tiên artwork Supercell đã xác minh khi ảnh đó được đóng gói. Không dùng ảnh chụp giao diện chứa icon làm ảnh thay thế, không cắt/ghép ảnh chụp màn hình.
+Các icon tài nguyên hiện dùng ảnh FanKit chính thức đã đồng bộ (9 loại). Không lấy biểu tượng từ ảnh chụp giao diện, wiki, repo cộng đồng hoặc trang tổng hợp.
 
 | Data ID | Đối tượng | URL tệp gốc | Trang nguồn |
 |---:|---|---|---|
@@ -71,7 +60,7 @@ Chưa tìm được tệp icon riêng tương đương từ nguồn Supercell c�
 | 4000070 | Hog Glider | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530554601883 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
 | 4000106 | Electrofire Wizard | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530570946587 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529094478875-Builder-Base-Heroes-Troops |
 
-Trong quá trình build Android, Gradle task `downloadOfficialCocArtwork` tải từng ảnh từ các URL Supercell đã xác minh, kiểm tra HTTPS, tên miền, content type, chữ ký PNG/WebP/JPEG và giới hạn 10 MB, rồi đưa vào resource `drawable-nodpi` được đóng gói trong APK. Khi app chạy, `OfficialCocArtwork.kt` ưu tiên resource cục bộ nên ảnh đã tải thành công vẫn hiển thị khi ngoại tuyến. Nếu build không tải được một tệp, app giữ vector dự phòng và có thể tải ảnh trực tiếp từ URL Supercell khi có mạng. Không ánh xạ ảnh banner, ảnh chụp màn hình hoặc ảnh ghép vào item riêng lẻ.
+FanKit được đồng bộ bằng GitHub Actions vào `app/src/main/res/drawable-nodpi`, kèm manifest tại `app/src/main/assets/official_coc_artwork/manifest.json`. Mỗi file được kiểm tra HTTPS, hostname CDN chính thức, định dạng ảnh, giới hạn dung lượng và SHA-256. Gradle task `downloadOfficialCocArtwork` vẫn tải các ảnh hỗ trợ Supercell riêng lẻ đã xác minh. Toàn bộ ảnh được đóng gói để dùng ngoại tuyến; khi không có ảnh chính thức đúng item/cấp độ, ứng dụng không hiển thị ảnh thay thế.
 
 ## Tài nguyên chính thức bổ sung đã đối chiếu
 
@@ -85,7 +74,7 @@ Trong quá trình build Android, Gradle task `downloadOfficialCocArtwork` tải 
 - **Giới thiệu Fan Kit của Supercell Creators:** https://creators.supercell.com/en/features/fankit — Supercell xác nhận đây là kho asset chính thức gồm nhân vật, branding, illustrations và icons; điều kiện sử dụng vẫn theo Fan Content Policy.
 
 - **Supercell Fan Kit:** https://fankit.supercell.com/  
-  Cổng Fan Kit chính thức có bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng. Cần lấy tệp gốc trực tiếp từ cổng này, lưu đường dẫn/tên tệp và ghi nhận điều khoản cụ thể trước khi thêm vào repository.
+  Cổng Fan Kit chính thức đã được đồng bộ; các lần tìm kiếm tiếp theo tập trung vào 22 ID còn thiếu, chỉ thêm khi xác minh đúng tên, đối tượng và cấp độ.
 - **Supercell Media Center:** https://supercell.com/en/media-center/  
   Trang chính thức giới thiệu Asset Library và dẫn tới portal thương hiệu tại https://brand.supercell.com/media. Chỉ nhận tài sản khi xác minh được nguồn gốc trực tiếp và phạm vi sử dụng.
 - **Supercell Fan Content Policy:** https://supercell.com/en/fan-content-policy/  
@@ -100,5 +89,5 @@ Trong quá trình build Android, Gradle task `downloadOfficialCocArtwork` tải 
 3. Ghi lại URL trang nguồn, URL/tên tệp gốc, chủ sở hữu, ngày xác minh và giới hạn giấy phép.
 4. Không chỉnh sửa, tách nền, đổi màu hoặc biến đổi artwork nếu chính sách không cho phép.
 5. Có tuyên bố dễ đọc trong ứng dụng: **“Đây là tư liệu không chính thức và không được bảo trợ bởi Supercell. Để biết thêm thông tin chi tiết, vui lòng xem Chính sách Nội dung tạo bởi Người hâm mộ của Supercell tại: www.supercell.com/fan-content-policy.”**
-6. Nếu không xác minh được quyền sử dụng, giữ placeholder trung tính; không tự thay bằng ảnh từ nguồn khác.
+6. Nếu không xác minh được đúng artwork Supercell cho item/cấp độ, để trống ảnh; không tự thay bằng vector, ảnh tự tạo hoặc ảnh từ nguồn khác.
 
