@@ -65,6 +65,7 @@ jobs:
       - name: Commit and push verified Supercell artwork
         shell: bash
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/src/main/res/drawable-nodpi/coc_official_fankit_* app/src/main/res/values/official_coc_artwork_aliases.xml app/src/main/assets/official_coc_artwork/manifest.json
@@ -72,9 +73,27 @@ jobs:
             echo "No official artwork changes to commit."
           else
             git commit -m "Add verified official Supercell FanKit artwork"
-            git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
+            pushed=false
+            for attempt in 1 2 3 4 5 6 7 8; do
+              echo "Push attempt ${attempt}/8: synchronize with origin/main."
+              git fetch origin main
+              if ! git rebase origin/main; then
+                echo "::error::Artwork changes conflict with a newer main commit."
+                git rebase --abort || true
+                exit 1
+              fi
+              if git push origin HEAD:main; then
+                pushed=true
+                echo "Verified high-resolution artwork committed to main."
+                break
+              fi
+              echo "main moved during push; retrying with the latest main."
+              sleep "$((attempt * 2))"
+            done
+            if [ "$pushed" != true ]; then
+              echo "::error::Could not push artwork after 8 synchronization attempts."
+              exit 1
+            fi
           fi
 
       - name: Upload matching coverage report
