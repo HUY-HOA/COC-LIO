@@ -19,13 +19,20 @@ Mỗi CSV được đối chiếu SHA-1 với manifest cùng fingerprint do CDN 
 - Xác minh SHA-1: 121/121.
 - Tệp lỗi: 0.
 - Bảng được chuẩn hóa: 23 bảng chiến đấu và thành phần liên quan.
-- Bản ghi theo thực thể/cấp: 7.931.
-- Tổ hợp bảng/trường kỹ thuật có giá trị: 444.
-- Giá trị trường ở dạng phẳng: 46.129.
-- Tham chiếu kỹ năng, đạn, quân triệu hồi, vũ khí, phép, module và archetype còn thiếu sau khi nối: 0 trong snapshot đã kiểm tra.
+- Atlas chiến đấu: 23 bảng, 9.324 bản ghi theo thực thể/cấp, 487 cặp bảng/trường và 62.184 giá trị trường.
+- Atlas toàn bộ cấu hình: cả 121 bảng, 51.876 bản ghi hàng hiệu lực và 3.886 định nghĩa trường theo bảng; 120 bảng có dữ liệu hàng.
+- Chỉ mục chi phí/nâng cấp/tài nguyên: 30.222 giá trị trường.
+- Chỉ mục chiến đấu/sức khỏe/DPS/đạn/hiệu ứng: 62.710 giá trị trường.
+- Tham chiếu kỹ năng, đạn, quân triệu hồi, vũ khí, phép, module và archetype còn thiếu sau khi nối: 0 trong các nhóm liên kết đã triển khai.
 - Chỉ mục AttackSpeed/AltAttackSpeed: 3.559 dòng theo chế độ và cấp độ.
 - Chỉ mục tốc độ đạn: 609 dòng; giữ nguyên đơn vị nội bộ, không tự quy đổi.
 - Chỉ mục Damage/Damage2/DamagePermil/DieDamage: 2.239 dòng.
+
+## Phạm vi toàn bộ CSV
+
+Ngoài 23 bảng chiến đấu được nối quan hệ, pipeline lập chỉ mục toàn bộ 121 CSV từ hai nhóm logic/ và csv/. Các bảng bổ sung gồm dữ liệu nâng cấp/chi phí, Town Hall, biến toàn cục, luật chiến tranh, phần thưởng/nhiệm vụ, thiết lập Builder Base, tài nguyên, mùa/sự kiện, animation, hiệu ứng hình ảnh và cấu hình client. Đây là cấu hình gốc để tra cứu; không phải mọi trường đều là thông số chiến đấu.
+
+Với mỗi hàng, bộ chỉ mục lưu cả các ô được khai báo tại chính hàng đó và snapshot hiệu lực sau khi kế thừa các ô trống trong cùng nhóm thực thể. Cách lưu này giúp đọc chuỗi cấp độ không bị mất giá trị lặp lại, đồng thời giữ source_row để truy ngược CSV nguồn. Những bảng không có hàng dữ liệu vẫn được giữ trong schema inventory.
 
 ## Những loại dữ liệu được trích xuất
 
@@ -104,6 +111,11 @@ Dòng Revenge Tower trong buildings.csv chứa danh sách bốn SpecialAbilities
 - normalized/damage-mechanics-index.csv: sát thương trực tiếp/phụ theo cấp, kèm ngữ cảnh tốc độ đánh và DPS.
 - normalized/mechanics-fields.json: cùng dữ liệu phẳng ở dạng JSON.
 - normalized/REPORT_MECHANICS.md: báo cáo số lượng bảng, trường và tham chiếu.
+- normalized/full-catalog/all-table-schema.json: schema và thông tin xác minh cho toàn bộ 121 CSV.
+- normalized/full-catalog/all-config-records.jsonl: 51.876 hàng cấu hình sau khi khôi phục giá trị kế thừa; mỗi hàng vẫn giữ source_row và các ô được khai báo trực tiếp.
+- normalized/full-catalog/economy-progression-index.csv: chi phí xây/nâng cấp, tài nguyên, thời gian, cấp Nhà Chính và điều kiện mở khóa.
+- normalized/full-catalog/combat-config-index.csv: HP, DPS, sát thương, mục tiêu, tầm đánh, tốc độ, đạn và hiệu ứng.
+- normalized/full-catalog/table-summary.csv và REPORT_ALL_TABLES.md: tổng quan từng bảng, số dòng, số trường và SHA-1.
 
 ## Giới hạn và an toàn dữ liệu
 
