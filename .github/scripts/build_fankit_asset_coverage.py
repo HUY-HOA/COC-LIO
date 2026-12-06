@@ -125,6 +125,16 @@ ALIASES = {
     "greedy raven": ["greedyraven"],
     "dragonduke": ["dragond​​uke"],
     "minion prince": ["minionprince"],
+    # FanKit filenames use the official in-game item aliases below.
+    "stickhorse": ["stickfirehorse"],
+    "meteorstaff": ["meteoritesceptre"],
+    "heroictorch": ["olympictorch"],
+    "hogriderpuppet": ["hogriderdoll"],
+    "henchmenpuppet": ["henchmanpuppet"],
+    "buildersapprentice": ["builderapprentice"],
+    "barchsquad": ["barch"],
+    "pekkatitansquad": ["pekkatitan"],
+    "dragonsquad": ["dragons"],
 }
 
 
@@ -158,6 +168,7 @@ SPECIAL_BUILDINGS = {
     1000106: ("squad_barracks_lvl",),
     1000107: ("Spiky_Tower_lvl",),
     1000108: ("Firecracker_Tower_lvl",),
+    1000079: ("Building_HV_Multi_Gear_Tower", "Building_HV_MultiGear_Tower"),
     1000039: ("Building_BB_Clock_Tower_",),
     1000053: ("Building_BB_Altar_Battle_Machine",),
     1000080: ("Building_BB_Altar_Battle_Copter",),
@@ -269,6 +280,21 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
         "army", "defense", "resource", "trap", "wall", "town-hall",
         "builder-hall", "research", "other",
     }
+    if category == "trap":
+        trap_prefixes = (
+            f"Trap_{base}_",
+            f"Icon_{base}_Trap_",
+            "Trap_HV_",
+            "Trap_BB_",
+            "Icon_HV_Trap_",
+            "Icon_BB_Trap_",
+        )
+        matches = exact_suffix_candidates(item, assets, trap_prefixes)
+        if not matches:
+            matches = contains_name_candidates(item, assets, ("Trap_", "Icon_HV_Trap_", "Icon_BB_Trap_"))
+        if matches:
+            return matches, "official_fankit_trap_exact_name"
+
     if category in building_categories:
         matches = building_candidates(item, assets)
         if matches:
@@ -339,11 +365,28 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
             return matches, "official_fankit_siege_machine_name"
 
     if category == "squad":
-        matches = contains_name_candidates(item, assets, ("icon_", "Squad_"))
+        wanted = name_variants(item["name"])
+        matches = []
+        for asset in assets:
+            title = asset.get("title") or ""
+            title_norm = norm(title)
+            # Require the title to identify a Squad and end in the squad's own name.
+            # This avoids accidentally borrowing a normal troop or a different squad icon.
+            if is_clean_asset(title) and "squad" in title_norm and any(
+                title_norm.endswith(value) for value in wanted
+            ):
+                matches.append(asset)
         if matches:
-            return matches, "official_fankit_squad_name"
+            return matches, "official_fankit_squad_exact_name_or_verified_alias"
 
     if category == "other":
+        if norm(item["name"]) == "craftingstation":
+            matches = exact_suffix_candidates(
+                item, assets, ("Building_HV_Crafting_Station", "Crafting_Station_", "CraftingStation_")
+            )
+            if matches:
+                return matches, "official_fankit_crafting_station_exact_name"
+
         matches = contains_name_candidates(
             item, assets, ("Builder_", "builder_", "Lab_Assistant_", "Prospector_", "prospector_")
         )
