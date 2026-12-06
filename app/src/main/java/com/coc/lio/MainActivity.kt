@@ -2953,9 +2953,43 @@ private fun VillageMaxPlanDialog(
                 if (plan.durationSeconds > 0L) {
                     VillageIconDetailField(
                         R.drawable.ic_coc_time,
-                        "Thời gian cộng dồn",
+                        "Tổng thời gian công việc cộng dồn (xây dựng + nghiên cứu)",
                         formatDuration(plan.durationSeconds)
                     )
+                }
+                if (base == "home") {
+                    Text(
+                        "THỢ XÂY LÀNG CHÍNH",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    if (plan.homeBuilderTotal == null) {
+                        VillageItemDetailField(
+                            "Số thợ xây",
+                            "Chưa xác định vì JSON chưa ghi nhận Nhà thợ xây. COC-LIO không tự mặc định 5 hoặc 6 thợ."
+                        )
+                    } else {
+                        VillageItemDetailField(
+                            "Tổng số thợ xây hiện có",
+                            "${plan.homeBuilderTotal} thợ"
+                        )
+                        VillageItemDetailField(
+                            "Trạng thái hiện tại",
+                            "${plan.homeBuildersBusy ?: 0} đang bận • ${plan.homeBuildersFree ?: 0} đang rảnh"
+                        )
+                        plan.builderTimeEstimateSeconds?.let { seconds ->
+                            VillageIconDetailField(
+                                R.drawable.ic_coc_time,
+                                "Ước tính thời gian phần việc cần thợ xây",
+                                if (seconds <= 0L) {
+                                    "Không còn công việc cần thợ xây."
+                                } else {
+                                    formatDuration(seconds)
+                                }
+                            )
+                        }
+                    }
                 }
                 Text(
                     "CÁC MỤC CÒN CẦN NÂNG",
@@ -3086,7 +3120,7 @@ private fun VillageMaxPlanDialog(
                 )
                 VillageItemDetailField(
                     "Lưu ý thời gian",
-                    "Đây là tổng thời gian công việc cộng dồn, chưa trừ thời gian chạy song song của nhiều thợ xây/phòng thí nghiệm, Sách, Búa, trợ thủ hoặc tăng tốc."
+                    "Tổng thời gian cộng dồn gồm thời gian nâng công trình và nghiên cứu, nên không phải thời gian hoàn thành thực tế. Ước tính thợ xây được tính riêng theo số thợ đọc từ JSON, phân bổ các công việc còn lại cho từng thợ; chưa trừ Builder's Apprentice, Sách, Búa, potion hoặc tăng tốc. Nếu JSON không có Nhà thợ xây, ứng dụng để trống thay vì tự giả định số thợ."
                 )
                 VillageItemDetailField(
                     "Siêu cường hóa",
@@ -4997,14 +5031,27 @@ private fun CategoryImage(item: VillageItem, size: Int) {
                 .build()
         }
     }
+    val fallbackIcon = when (item.sectionKey) {
+        "buildings", "buildings2" -> R.drawable.ic_coc_buildings
+        "traps", "traps2" -> R.drawable.ic_coc_trap
+        "units", "units2", "siege_machines" -> R.drawable.ic_coc_swords
+        "heroes", "heroes2" -> R.drawable.ic_coc_hero
+        "spells" -> R.drawable.ic_coc_spell
+        "pets" -> R.drawable.ic_coc_pet
+        "equipment" -> R.drawable.ic_coc_equipment
+        else -> R.drawable.ic_coc_resource
+    }
     Box(modifier = Modifier.size(size.dp)) {
-        imageRequest?.let { request ->
+        if (imageRequest != null) {
             AsyncImage(
-                model = request,
+                model = imageRequest,
                 contentDescription = item.name,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
+        } else {
+            // Neutral in-app placeholder; no unverified third-party game artwork is loaded.
+            CocGameIcon(fallbackIcon, Modifier.fillMaxSize(), item.sectionLabel)
         }
         // The JSON level is independent from artwork loading or asset availability.
         CocLevelBadge(

@@ -171,18 +171,67 @@ class CocVillageMaxPlanTest {
         assertEquals(1, summary.unconfirmedItems)
     }
 
+    @Test
+    fun estimatesHomeBuilderWorkUsingTheActualTwoBuildersInTheImportedVillage() {
+        val entry = testEntry(
+            id = 1008,
+            category = "defense",
+            levels = listOf(
+                testLevel(1),
+                testLevel(2, 100L, "Gold", 86_400L),
+                testLevel(3, 200L, "Gold", 172_800L)
+            )
+        )
+        val twoBuilderHuts = testItem(
+            dataId = 1000015,
+            tab = "buildings",
+            level = 1,
+            count = 2
+        )
+        val summary = calculate(
+            item = testItem(dataId = 1008, tab = "buildings", level = 1, count = 3),
+            entry = entry,
+            additionalItems = listOf(twoBuilderHuts)
+        )
+
+        assertEquals(2, summary.homeBuilderTotal)
+        assertEquals(0, summary.homeBuildersBusy)
+        assertEquals(2, summary.homeBuildersFree)
+        // Three identical 3-day upgrade chains distributed over two actual builders.
+        assertEquals(6L * 86_400L, summary.builderTimeEstimateSeconds ?: -1L)
+    }
+
+    @Test
+    fun doesNotAssumeFiveBuildersWhenTheExportDoesNotContainBuilderHuts() {
+        val entry = testEntry(
+            id = 1009,
+            category = "defense",
+            levels = listOf(testLevel(1), testLevel(2, 100L, "Gold", 86_400L))
+        )
+        val summary = calculate(
+            item = testItem(dataId = 1009, tab = "buildings", level = 1, count = 1),
+            entry = entry
+        )
+
+        assertEquals(null, summary.homeBuilderTotal)
+        assertEquals(null, summary.homeBuildersBusy)
+        assertEquals(null, summary.homeBuildersFree)
+        assertEquals(null, summary.builderTimeEstimateSeconds)
+    }
+
     private fun calculate(
         item: VillageItem? = null,
         items: List<VillageItem> = listOfNotNull(item),
         entry: CocUpgradeEntry,
         additionalEntries: List<CocUpgradeEntry> = emptyList(),
+        additionalItems: List<VillageItem> = emptyList(),
         snapshotTimestamp: Long = 100L,
         nowSeconds: Long = 100L
     ): CocVillageMaxPlanSummary {
         val snapshot = VillageSnapshot(
             tag = "#TEST",
             timestamp = snapshotTimestamp,
-            items = items,
+            items = items + additionalItems,
             extras = emptyMap(),
             rawJson = "{}"
         )

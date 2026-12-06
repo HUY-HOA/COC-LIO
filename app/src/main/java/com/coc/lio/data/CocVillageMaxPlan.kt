@@ -38,7 +38,13 @@ data class CocVillageMaxPlanSummary(
     val itemsWithoutCatalogData: Int,
     val incompleteItems: Int,
     val gearUpItems: Int,
-    val categories: List<CocVillageMaxPlanCategory>
+    val categories: List<CocVillageMaxPlanCategory>,
+    /** Actual Home Village worker count parsed from Builder's Huts and B.O.B's Hut. */
+    val homeBuilderTotal: Int?,
+    val homeBuildersBusy: Int?,
+    val homeBuildersFree: Int?,
+    /** Estimated calendar duration for remaining Home Village builder work only. */
+    val builderTimeEstimateSeconds: Long?
 ) {
     /** Confirmed owned copies that are not yet fully MAX according to this plan. */
     val remainingCopies: Int get() = (ownedCopies - maxedCopies).coerceAtLeast(0)
@@ -63,6 +69,7 @@ object CocVillageMaxPlanCalculator {
     private val categoryOrder = listOf(
         "buildings", "traps", "army", "heroes", "spells", "pets", "guardians", "equipment", "squads", "helpers"
     )
+    private val homeBuilderWorkSections = setOf("buildings", "traps", "heroes", "pets")
 
     private fun category(item: VillageItem): Pair<String, String> = when (item.sectionKey) {
         "buildings", "buildings2" -> "buildings" to "Công trình"
@@ -87,6 +94,7 @@ object CocVillageMaxPlanCalculator {
         val totals = linkedMapOf<String, Long>()
         val lines = mutableListOf<CocVillageMaxPlanLine>()
         val categories = linkedMapOf<String, MutableCategory>()
+        val homeBuilderFutureJobs = mutableListOf<Long>()
         var ownedCopies = 0
         var maxedCopies = 0
         var unconfirmedItems = 0
@@ -153,6 +161,29 @@ object CocVillageMaxPlanCalculator {
                     .sortedBy { it.label }
 
                 val regularTotals = CocUpgradeCatalog.upgradeTotals(entry, currentLevel, targetLevel)
+
+                // Only Home Village buildings, traps, heroes and pets consume Home Village builders.
+                // A row with a timer represents one currently assigned copy; cnt represents idle copies.
+                if (base == "home" && item.sectionKey in homeBuilderWorkSections) {
+                    val runningCopyCount = if (recordedTimer != null) 1 else 0
+                    val idleCopies = (quantity - runningCopyCount).coerceAtLeast(0)
+                    val paidLevelDuration = if (item.isUpgradeRunning && hasLevel) {
+                        entry.level(currentLevel + 1)?.durationSeconds() ?: 0L
+                    } else {
+                        0L
+                    }
+                    val runningCopyFutureDuration =
+                        (regularTotals.durationSeconds - paidLevelDuration).coerceAtLeast(0L)
+                    if (runningCopyCount > 0 && runningCopyFutureDuration > 0L) {
+                        homeBuilderFutureJobs += runningCopyFutureDuration
+                    }
+                    repeat(idleCopies) {
+                        if (regularTotals.durationSeconds > 0L) {
+                            homeBuilderFutureJobs += regularTotals.durationSeconds
+                        }
+                    }
+                }
+
                 val lineResources = regularTotals.resources.mapValuesTo(linkedMapOf()) {
                     safeMultiply(it.value, quantity.toLong())
                 }
@@ -216,6 +247,35 @@ object CocVillageMaxPlanCalculator {
                 }
             }
 
+        val homeBuilderTotal = snapshot.homeBuilderTotal.takeIf { base == "home" }
+        val homeBuildersBusy = if (base == "home" && homeBuilderTotal != null) {
+            snapshot.homeBuildersBusyAt(nowSeconds)
+        } else {
+            null
+        }
+        val homeBuildersFree = if (homeBuilderTotal != null && homeBuildersBusy != null) {
+            (homeBuilderTotal - homeBuildersBusy).coerceAtLeast(0)
+        } else {
+            null
+        }
+        val activeHomeBuilderTimers = if (base == "home") {
+            snapshot.items.asSequence()
+                .filter { item ->
+                    item.base == "home" &&
+                        item.sectionKey in homeBuilderWorkSections &&
+                        item.isUpgradeRunning &&
+                        item.isTimerActive(snapshot.timestamp, nowSeconds)
+                }
+                .map { it.remainingSecondsAt(snapshot.timestamp, nowSeconds) }
+                .filter { it > 0L }
+                .toList()
+        } else {
+            emptyList()
+        }
+        val builderTimeEstimateSeconds = homeBuilderTotal?.takeIf { it > 0 }?.let { count ->
+            estimateBuilderCalendarSeconds(count, activeHomeBuilderTimers, homeBuilderFutureJobs)
+        }
+
         return CocVillageMaxPlanSummary(
             resources = totals,
             durationSeconds = lines.fold(0L) { sum, line -> safeAdd(sum, line.durationSeconds) },
@@ -226,6 +286,10 @@ object CocVillageMaxPlanCalculator {
             itemsWithoutCatalogData = itemsWithoutCatalogData,
             incompleteItems = incompleteItems,
             gearUpItems = gearUpItems,
+            homeBuilderTotal = homeBuilderTotal,
+            homeBuildersBusy = homeBuildersBusy,
+            homeBuildersFree = homeBuildersFree,
+            builderTimeEstimateSeconds = builderTimeEstimateSeconds,
             categories = categories.values
                 .sortedWith(compareBy<MutableCategory> {
                     categoryOrder.indexOf(it.key).let { index -> if (index < 0) Int.MAX_VALUE else index }
@@ -239,6 +303,32 @@ object CocVillageMaxPlanCalculator {
                     )
                 }
         )
+    }
+
+    /**
+     * Reserves builders already working, then distributes each remaining building-upgrade chain
+     * to the currently least-loaded builder. This is an estimate, not an in-game completion promise.
+     */
+    private fun estimateBuilderCalendarSeconds(
+        builderCount: Int,
+        activeTimerDurations: List<Long>,
+        futureJobDurations: List<Long>
+    ): Long {
+        if (builderCount <= 0) return 0L
+        val workerLoads = LongArray(builderCount)
+
+        fun assign(durationSeconds: Long) {
+            if (durationSeconds <= 0L) return
+            var leastLoaded = 0
+            for (index in 1 until workerLoads.size) {
+                if (workerLoads[index] < workerLoads[leastLoaded]) leastLoaded = index
+            }
+            workerLoads[leastLoaded] = safeAdd(workerLoads[leastLoaded], durationSeconds)
+        }
+
+        activeTimerDurations.sortedDescending().forEach(::assign)
+        futureJobDurations.sortedDescending().forEach(::assign)
+        return workerLoads.maxOrNull() ?: 0L
     }
 
     private fun addAmount(target: MutableMap<String, Long>, key: String, amount: Long) {

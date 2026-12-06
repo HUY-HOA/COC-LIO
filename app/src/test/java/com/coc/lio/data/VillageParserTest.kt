@@ -214,6 +214,45 @@ class VillageParserTest {
     }
 
     @Test
+    fun countsTheExactHomeVillageBuilderHutsAndUnlockedBob() {
+        val twoBuilders = VillageParser.parse(
+            """{"tag":"#BUILDERS_2","timestamp":1794320000,"buildings":[
+                {"data":1000015,"lvl":1,"cnt":2}
+            ]}"""
+        )
+        val fiveBuilders = VillageParser.parse(
+            """{"tag":"#BUILDERS_5","timestamp":1794320000,"buildings":[
+                {"data":1000015,"lvl":1,"cnt":5}
+            ]}"""
+        )
+        val sixBuilders = VillageParser.parse(
+            """{"tag":"#BUILDERS_6","timestamp":1794320000,"buildings":[
+                {"data":1000015,"lvl":1,"cnt":5},
+                {"data":1000064,"lvl":1}
+            ]}"""
+        )
+
+        assertEquals(2, twoBuilders.homeBuilderTotal)
+        assertEquals(5, fiveBuilders.homeBuilderTotal)
+        assertEquals(6, sixBuilders.homeBuilderTotal)
+    }
+
+    @Test
+    fun gearUpTimerDoesNotOccupyAHomeVillageBuilderSlot() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#GEAR_UP_BUILDER","timestamp":1794320000,"buildings":[
+                {"data":1000015,"lvl":1,"cnt":5},
+                {"data":1000008,"lvl":7,"timer":3600},
+                {"data":1000009,"lvl":10,"timer":7200},
+                {"data":1000013,"lvl":8,"gear_up":1,"timer":14400}
+            ]}"""
+        )
+
+        assertEquals(2, snapshot.homeBuildersBusyAt(1794320100L))
+        assertEquals(3, snapshot.activeUpgradesAt(1794320100L).size)
+    }
+
+    @Test
     fun petUpgradeCountsAsBusyHomeBuilder() {
         val snapshot = VillageParser.parse(
             """{"tag":"#PETS","timestamp":1794320000,"buildings":[
