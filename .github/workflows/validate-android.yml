@@ -53,6 +53,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install image validation dependency
+        run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
+
       - name: Validate game data JSON and ID mappings
         run: python3 .github/scripts/validate_coc_catalog.py
 
