@@ -1254,10 +1254,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 0,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/giga-tesla/level-1.png"
-                }
+                "xpGained": 0
               }
             ]
           },
@@ -1348,10 +1345,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 0,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/giga-inferno-th13/level-1.png"
-                }
+                "xpGained": 0
               }
             ]
           },
@@ -1429,10 +1423,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 0,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/giga-inferno-th14/level-1.png"
-                }
+                "xpGained": 0
               }
             ]
           },
@@ -1525,10 +1516,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 0,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/giga-inferno-th15/level-1.png"
-                }
+                "xpGained": 0
               }
             ]
           },
@@ -1596,10 +1584,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 0,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/giga-inferno-th16/level-1.png"
-                }
+                "xpGained": 0
               }
             ]
           },
@@ -1663,11 +1648,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 0,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/inferno-artillery/level-1.png",
-                  "townHall": "images/home/town-hall/weapons/inferno-artillery/level-1.png"
-                }
+                "xpGained": 0
               },
               {
                 "level": 2,
@@ -1681,11 +1662,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 720,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/inferno-artillery/level-2.png",
-                  "townHall": "images/home/town-hall/weapons/inferno-artillery/level-2.png"
-                }
+                "xpGained": 720
               },
               {
                 "level": 3,
@@ -1699,11 +1676,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 777,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/inferno-artillery/level-3.png",
-                  "townHall": "images/home/town-hall/weapons/inferno-artillery/level-3.png"
-                }
+                "xpGained": 777
               },
               {
                 "level": 4,
@@ -1717,11 +1690,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 831,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/inferno-artillery/level-4.png",
-                  "townHall": "images/home/town-hall/weapons/inferno-artillery/level-4.png"
-                }
+                "xpGained": 831
               },
               {
                 "level": 5,
@@ -1735,11 +1704,7 @@
                   "minutes": 0,
                   "seconds": 0
                 },
-                "xpGained": 929,
-                "images": {
-                  "normal": "images/home/town-hall/weapons/inferno-artillery/level-5.png",
-                  "townHall": "images/home/town-hall/weapons/inferno-artillery/level-5.png"
-                }
+                "xpGained": 929
               }
             ]
           },
@@ -4047,9 +4012,6 @@
           },
           "regularLevelRequired": 8,
           "specialAbility": "Sharp Shot",
-          "images": {
-            "icon": "images/home/troops/archer/super/icon.png"
-          },
           "levels": [
             {
               "level": 8,
@@ -4059,9 +4021,6 @@
                   "dps": 120,
                   "damagePerShot": 180
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/archer/super/level-8.png"
               }
             },
             {
@@ -4072,9 +4031,6 @@
                   "dps": 132,
                   "damagePerShot": 198
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/archer/super/level-8.png"
               }
             },
             {
@@ -4085,9 +4041,6 @@
                   "dps": 144,
                   "damagePerShot": 216
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/archer/super/level-8.png"
               }
             },
             {
@@ -4098,9 +4051,6 @@
                   "dps": 156,
                   "damagePerShot": 234
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/archer/super/level-8.png"
               }
             },
             {
@@ -4111,9 +4061,6 @@
                   "dps": 162,
                   "damagePerShot": 243
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/archer/super/level-8.png"
               }
             },
             {
@@ -4124,9 +4071,6 @@
                   "dps": 166,
                   "damagePerShot": 249
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/archer/super/level-8.png"
               }
             },
             {
@@ -4137,9 +4081,6 @@
                   "dps": 170,
                   "damagePerShot": 255
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/archer/super/level-8.png"
               }
             }
           ]
@@ -4495,9 +4436,6 @@
           },
           "regularLevelRequired": 6,
           "specialAbility": "Inferno Beam",
-          "images": {
-            "icon": "images/home/troops/baby-dragon/super-icon.png"
-          },
           "levels": [
             {
               "level": 6,
@@ -4513,9 +4451,6 @@
                 "stage3": {
                   "dps": 1500
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/baby-dragon/super/level-6.png"
               }
             },
             {
@@ -4532,9 +4467,6 @@
                 "stage3": {
                   "dps": 1580
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/baby-dragon/super/level-6.png"
               }
             },
             {
@@ -4551,9 +4483,6 @@
                 "stage3": {
                   "dps": 1660
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/baby-dragon/super/level-6.png"
               }
             },
             {
@@ -4570,9 +4499,6 @@
                 "stage3": {
                   "dps": 1700
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/baby-dragon/super/level-6.png"
               }
             },
             {
@@ -4589,9 +4515,6 @@
                 "stage3": {
                   "dps": 1740
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/baby-dragon/super/level-6.png"
               }
             },
             {
@@ -4608,9 +4531,6 @@
                 "stage3": {
                   "dps": 1780
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/baby-dragon/super/level-6.png"
               }
             },
             {
@@ -4627,9 +4547,6 @@
                 "stage3": {
                   "dps": 1820
                 }
-              },
-              "images": {
-                "normal": "images/home/troops/baby-dragon/super/level-6.png"
               }
             }
           ]
