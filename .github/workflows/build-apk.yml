@@ -4,6 +4,7 @@
 # Owner-requested build confirmation: 2026-11-24.
 # Build request: rebuild APK with the corrected Web OAuth Client ID and updater fixes.
 # Owner-requested build: 2026-11-24.
+# Owner-requested APK build trigger on 2026-12-06.
 # BUILD APK trigger marker: exact owner command received on 2026-11-24.
 # Owner-requested level-badge release build: 2026-11-28.
 # Update discovery is manual only; no periodic background polling.
