@@ -66,6 +66,17 @@ else:
         for data_id, asset_marker in expected_support_assets.items():
             if str(data_id) not in build_source or asset_marker not in build_source:
                 fail(f"Gradle build-time artwork bundle is missing dataId {data_id}.")
+        expected_resource_assets = {
+            "resource_capital_gold": "49530526075675",  # Capital Gold Mini
+        }
+        for asset_key, attachment_id in expected_resource_assets.items():
+            if asset_key not in build_source or attachment_id not in build_source:
+                fail(f"Gradle official resource artwork missing: {asset_key}.")
+        if "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675" not in build_source:
+            fail("Capital Gold icon must come from the official Supercell Support attachment URL.")
+        resource_icon_source = (APP / "CocGameIcons.kt").read_text(encoding="utf-8")
+        if "coc_official_resource_capital_gold" not in resource_icon_source:
+            fail("Capital Gold must use its verified official artwork when bundled.")
         for required_build_rule in (
             "downloadOfficialCocArtwork",
             "generated/officialCoc/res",
