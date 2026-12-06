@@ -56,7 +56,7 @@ OFFICIAL_SUPERCELL_IMAGES = {
     1000097: {
         "name": "Crafting Station",
         "source_type": "official_supercell_support",
-        "source_url": "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530591171739",
+        "source_url": "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530604643483",
     },
     73000017: {
         "name": "Greedy Raven",
