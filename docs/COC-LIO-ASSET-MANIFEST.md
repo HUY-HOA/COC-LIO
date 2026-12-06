@@ -16,15 +16,24 @@
 
 Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
 
-Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Đã xác minh và ánh xạ các ảnh gốc riêng lẻ trong bài viết Hỗ trợ chính thức “What's New?” và “Builder Base Heroes & Troops”: hai công trình B.O.B’s Hut và Hero Hall, năm mục TH19 (gồm Trại lính Tiểu đội), hai Anh hùng Builder Base và chín quân Builder Base. Các ảnh được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các nhóm chưa có ảnh đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ; không được gọi đó là ảnh Supercell.
+Hiện chưa truy xuất được danh sách tệp gốc từ danh mục Fan Kit vì cổng dùng nội dung động. Đã xác minh Capital Gold Mini từ bài Rewards và 18 ảnh game riêng lẻ: hai công trình B.O.B’s Hut và Hero Hall, năm mục TH19 (gồm Trại lính Tiểu đội), hai Anh hùng Builder Base và chín quân Builder Base. Các ảnh được tải trực tiếp từ tên miền hỗ trợ Supercell, không lấy từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm ảnh. Ảnh chỉ được co giãn vừa khung, không crop, đổi màu hoặc chỉnh sửa. Khi ngoại tuyến hoặc ảnh lỗi, app hiển thị vector nội bộ dự phòng. Các nhóm chưa có ảnh đúng đối tượng vẫn dùng vector trung tính do AILIO tự vẽ; không được gọi đó là ảnh Supercell.
 
 Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng, mở cho cả người ngoài chương trình Creators. Tuy nhiên, hiện chưa xác minh được trong cổng Fan Kit một gói tài sản đầy đủ ánh xạ cho từng ID/cấp của toàn bộ 246 mục trong danh mục COC-LIO. Không tự suy đoán URL ảnh hoặc gắn ảnh gần giống.
 
+| Biểu tượng Capital Gold Mini (Vàng Thủ đô) | `CocGameIcons.kt` + `app/build.gradle.kts` | Ảnh riêng lẻ từ bài “Rewards” trên cổng Hỗ trợ Clash of Clans chính thức: `sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675` | Đã cấu hình tải ở bước build, đóng gói thành `coc_official_resource_capital_gold`; ưu tiên ảnh gốc khi có trong APK, vector cũ làm dự phòng |
 | Hiệu ứng động cho tài nguyên, vector dự phòng và ảnh Supercell | `CocResourceAnimation.kt`, `AnimatedCocVillageIcon.kt`, `OfficialCocArtwork.kt` | Kotlin + Jetpack Compose Canvas/Animation; hiệu ứng được vẽ độc lập phía sau ảnh/vector | Giữ nguyên artwork gốc; hiệu ứng chỉ là lớp trang trí riêng |
 
 ## Tệp artwork chính thức đã xác minh và đang sử dụng
 
 Các URL sau là tệp ảnh gốc riêng lẻ được liên kết trực tiếp trong bài viết của cổng Hỗ trợ Clash of Clans chính thức. Ảnh được đối chiếu với đúng đối tượng trên bài viết trước khi ánh xạ:
+
+### Icon tài nguyên
+
+| Tên | URL tệp gốc | Trang nguồn | Cách dùng |
+|---|---|---|---|
+| Capital Gold Mini / Vàng Thủ đô | https://sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529090161563-Rewards | Tải ở build-time, đóng gói dưới tên `coc_official_resource_capital_gold`, hiển thị ảnh nguyên bản. |
+
+Chưa tìm được tệp icon riêng tương đương trên nguồn Supercell công khai cho Gold, Elixir, Dark Elixir, Builder Gold và Builder Elixir. Không dùng ảnh chụp giao diện chứa icon làm ảnh thay thế, không cắt/ghép ảnh chụp màn hình.
 
 | Data ID | Đối tượng | URL tệp gốc | Trang nguồn |
 |---:|---|---|---|
