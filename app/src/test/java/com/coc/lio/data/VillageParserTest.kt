@@ -214,6 +214,20 @@ class VillageParserTest {
     }
 
     @Test
+    fun countsAnUpgradingBuilderHutInAdditionToTheIdleCntCopies() {
+        val snapshot = VillageParser.parse(
+            """{"tag":"#BUILDER_HUT_TIMER","timestamp":1794320000,"buildings":[
+                {"data":1000015,"lvl":5,"cnt":4,"timer":3600}
+            ]}"""
+        )
+
+        assertEquals(5, snapshot.homeBuilderHutCount)
+        assertEquals(5, snapshot.homeBuilderTotal)
+        assertEquals(1, snapshot.homeBuildersBusyAt(1794320100L))
+        assertEquals(4, snapshot.homeBuilderTotal!! - snapshot.homeBuildersBusyAt(1794320100L))
+    }
+
+    @Test
     fun countsTheExactHomeVillageBuilderHutsAndUnlockedBob() {
         val twoBuilders = VillageParser.parse(
             """{"tag":"#BUILDERS_2","timestamp":1794320000,"buildings":[
