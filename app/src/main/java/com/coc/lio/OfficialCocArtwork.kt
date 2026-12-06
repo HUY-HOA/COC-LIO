@@ -40,6 +40,7 @@ internal object OfficialCocArtwork {
 
     private val villageItemImages = mapOf(
         // Town Hall 19 — individually published official assets.
+        1000064 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530518696731", // B.O.B's Hut
         1000105 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491", // Guardian Shrine
         1000107 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131", // Spiky Tower
         1000108 to "https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459", // Firecracker Tower
