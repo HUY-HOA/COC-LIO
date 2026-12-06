@@ -2897,7 +2897,7 @@ private fun VillageMaxPlanDialog(
             nowSeconds = nowSeconds
         )
     }
-    val remainingCopies = plan.lines.sumOf { it.quantity }
+    val remainingCopies = plan.remainingCopies
     val currentHallLabel = if (base == "builder") {
         snapshot.builderHallLevel?.let { "Nhà thợ xây cấp $it" } ?: "Cấp Nhà thợ xây chưa rõ"
     } else {
