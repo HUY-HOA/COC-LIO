@@ -11,7 +11,7 @@
 | Artwork công trình, quân đội, anh hùng từng tải từ kho mirror cộng đồng | `CocAssets.kt`, `CocAssetCache.kt` và các nhánh tải ảnh trong widget | Kho cộng đồng, không phải kênh phân phối chính thức của Supercell | Đã xóa ánh xạ URL, bộ tải, cache và worker khỏi ứng dụng |
 | Ảnh đại diện tài khoản Google trong giao diện quản lý/đăng nhập | `AppFeatures.kt` | Đã thay ảnh URL từ Google bằng biểu tượng tài khoản vector nội bộ | Không tải ảnh hồ sơ bên ngoài |
 | Huy hiệu Clan/League/Nhãn trong kết quả Tra cứu API | `CocApiLookupScreen.kt` | URL do payload Clash of Clans API trả về trên miền Supercell `api-assets.clashofclans.com` | Chỉ tải HTTPS, đúng miền và các path `/badges/`, `/leagues/`, `/labels/`; URL khác bị từ chối |
-| Đền Hộ vệ, Tháp Gai nhọn, Tháp Pháo hoa, Thần chú Anh hùng | `OfficialCocArtwork.kt` + `CategoryImage` | Tệp đính kèm gốc trên cổng Hỗ trợ Clash of Clans do Supercell vận hành: `sc-clashofclans.zendesk.com/hc/article_attachments/` | Đã ánh xạ chính xác theo dataId 1000105, 1000107, 1000108, 26000153; tải HTTPS, giữ nguyên ảnh, vừa khung bằng ContentScale.Fit; lỗi/mất mạng thì dùng vector dự phòng |
+| Đền Hộ vệ, Tháp Gai nhọn, Tháp Pháo hoa, Trại lính Tiểu đội, Thần chú Anh hùng | `OfficialCocArtwork.kt` + `CategoryImage` | Tệp đính kèm gốc trên cổng Hỗ trợ Clash of Clans do Supercell vận hành: `sc-clashofclans.zendesk.com/hc/article_attachments/` | Đã ánh xạ chính xác theo dataId 1000105, 1000106, 1000107, 1000108, 26000153; tải HTTPS, giữ nguyên ảnh, vừa khung bằng ContentScale.Fit; lỗi/mất mạng thì dùng vector dự phòng |
 | Battle Machine, Battle Copter và 8 quân Builder Base | `OfficialCocArtwork.kt` + `CategoryImage` | Ảnh cá thể được liên kết trong bài Hỗ trợ chính thức “Builder Base Heroes & Troops” | Đã ánh xạ theo dataId 28000003, 28000005, 4000033, 4000034, 4000035, 4000037, 4000041, 4000042, 4000070, 4000106; tải HTTPS, ảnh giữ nguyên, vector dự phòng khi lỗi |
 
 Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
@@ -29,6 +29,7 @@ Các URL sau là tệp ảnh gốc riêng lẻ được liên kết trực tiế
 | Data ID | Đối tượng | URL tệp gốc | Trang nguồn |
 |---:|---|---|---|
 | 1000105 | Guardian Shrine / Đền Hộ vệ | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139518491 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
+| 1000106 | Squad Barracks / Trại lính Tiểu đội | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611596200603 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611583748379-Squads |
 | 1000107 | Spiky Tower / Tháp Gai nhọn | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094815131 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
 | 1000108 | Firecracker Tower / Tháp Pháo hoa | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611094818459 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
 | 26000153 | Heroic Spell / Thần chú Anh hùng | https://sc-clashofclans.zendesk.com/hc/article_attachments/58611139520539 | https://sc-clashofclans.zendesk.com/hc/en-us/articles/58611139541915-What-s-New |
