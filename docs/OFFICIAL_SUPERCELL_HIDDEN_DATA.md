@@ -158,3 +158,13 @@ Spiky Tower lưu 60/90 ở SpikeDamagePermilHp, tương ứng 6%/9% max HP theo 
 **Lưu ý Smasher:** trong CSV, VisualLevel dừng ở 5 nhưng block thực thể có 10 dòng, HP tăng 1.000 và DPS tăng 50 mỗi dòng. Pipeline lưu entity_row_ordinal riêng, không ghi đè VisualLevel hoặc tự tuyên bố ordinal là cấp độ. Ghi chú Supercell xác nhận Smasher có thể nâng tới cấp 10 tại TH19.
 
 Đối chiếu snapshot với bài phát hành không chứng minh fingerprint này vẫn là bản client mới nhất đang cài trên thiết bị.
+## So sánh hai fingerprint chính thức
+
+Trong Run workflow có thể nhập thêm baseline_fingerprint (fingerprint cũ). Nếu có giá trị này, pipeline tải và xác minh cả hai snapshot Supercell, sau đó xuất:
+
+- snapshot-source-file-changes.csv: CSV gốc đổi SHA-1, được thêm hoặc không còn trong snapshot mới.
+- snapshot-field-changes.csv: từng trường raw thay đổi theo thực thể.
+- snapshot-added-records.csv / snapshot-removed-records.csv: bản ghi xuất hiện hoặc biến mất giữa hai asset snapshot.
+- snapshot-diff-summary.json và REPORT_SNAPSHOT_DIFF.md: thống kê hai bản.
+
+Nếu không nhập baseline_fingerprint, pipeline vẫn chạy self-test của công cụ so sánh. So sánh asset không đồng nghĩa so sánh trạng thái máy chủ; một bản ghi không còn trong CDN snapshot mới không tự chứng minh entity đã bị xóa khỏi gameplay.
