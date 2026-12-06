@@ -5,7 +5,9 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -28,7 +30,28 @@ internal fun CocResourceIcon(
     resource: String,
     modifier: Modifier = Modifier.size(18.dp)
 ) {
-    val iconRes = when (resource.trim().lowercase(Locale.ROOT)) {
+    val normalized = resource.trim().lowercase(Locale.ROOT)
+    val context = LocalContext.current
+    val officialAssetName = when (normalized) {
+        "capital gold" -> "coc_official_resource_capital_gold"
+        else -> null
+    }
+    val officialAssetRes = remember(officialAssetName) {
+        officialAssetName?.let {
+            context.resources.getIdentifier(it, "drawable", context.packageName)
+        } ?: 0
+    }
+
+    if (officialAssetRes != 0) {
+        Image(
+            painter = painterResource(officialAssetRes),
+            contentDescription = resource,
+            modifier = modifier
+        )
+        return
+    }
+
+    val iconRes = when (normalized) {
         "gold", "builder gold" -> R.drawable.ic_coc_gold
         "elixir", "builder elixir" -> R.drawable.ic_coc_elixir
         "dark elixir" -> R.drawable.ic_coc_dark_elixir
