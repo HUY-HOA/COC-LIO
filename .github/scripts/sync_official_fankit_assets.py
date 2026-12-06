@@ -337,6 +337,12 @@ def main() -> None:
     for stem in canonical_by_sha.values():
         shutil.copy2(temp_drawable_dir / f"{stem}.webp", DRAWABLE_DIR / f"{stem}.webp")
 
+    # Remove the old hand-made resource icons. CocGameIcons now resolves all nine
+    # resources from official FanKit drawables, so retaining these only adds APK bytes.
+    legacy_resource_images = sorted(DRAWABLE_DIR.glob("coc_resource_*.webp"))
+    for obsolete in legacy_resource_images:
+        obsolete.unlink()
+
     # XML aliases keep every dynamic resource name while avoiding duplicate bytes.
     aliases_by_name: dict[str, str] = dict(duplicate_aliases)
     # Entries with level-specific art also get a base alias to their lowest level.
