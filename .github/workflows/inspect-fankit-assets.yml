@@ -1,0 +1,122 @@
+name: Inspect official Supercell FanKit assets
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/inspect-fankit-assets.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Query the public Clash of Clans FanKit catalog
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures
+          import json
+          import time
+          import urllib.error
+          import urllib.request
+
+          BASE = "https://fankit.supercell.com"
+          DOCUMENT_ID = "324"
+          HEADERS = {
+              "User-Agent": "COC-LIO-Official-FanKit-Asset-Indexer/1.0",
+              "Accept": "application/json",
+          }
+
+          def get_json(url):
+              last_error = None
+              for attempt in range(5):
+                  try:
+                      req = urllib.request.Request(url, headers=HEADERS)
+                      with urllib.request.urlopen(req, timeout=30) as response:
+                          if response.status != 200:
+                              raise RuntimeError(f"HTTP {response.status}")
+                          return json.loads(response.read().decode("utf-8"))
+                  except Exception as exc:
+                      last_error = exc
+                      time.sleep(min(2 ** attempt, 12))
+              raise RuntimeError(f"Failed {url}: {last_error}")
+
+          first = get_json(f"{BASE}/api/assets/search/{DOCUMENT_ID}?limit=1")
+          total = int(first.get("total", 0))
+          if total <= 0 or total > 10000:
+              raise RuntimeError(f"Unexpected FanKit asset count: {total}")
+
+          search = get_json(f"{BASE}/api/assets/search/{DOCUMENT_ID}?limit={total}")
+          records = search.get("data", [])
+          if not records:
+              raise RuntimeError("FanKit search returned no assets")
+
+          def inspect(record):
+              token = record.get("token")
+              if not token:
+                  return None
+              url = f"{BASE}/api/viewer/data/{token}?document_id={DOCUMENT_ID}"
+              data = get_json(url)
+              asset = data.get("asset") or {}
+              return {
+                  "filename": asset.get("filename") or "",
+                  "token": token,
+                  "mime_type": asset.get("mime_type") or asset.get("mimeType") or "",
+                  "size": asset.get("size"),
+                  "folder": "game-assets",
+                  "source": "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets",
+              }
+
+          results = []
+          failures = []
+          with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+              futures = {pool.submit(inspect, row): row for row in records}
+              for future in concurrent.futures.as_completed(futures):
+                  try:
+                      result = future.result()
+                      if result and result["filename"]:
+                          results.append(result)
+                  except Exception as exc:
+                      failures.append(str(exc))
+
+          results.sort(key=lambda row: row["filename"].casefold())
+          image_rows = [
+              row for row in results
+              if row["filename"].lower().endswith((".png", ".webp", ".jpg", ".jpeg"))
+          ]
+          output = {
+              "source": "Official Supercell FanKit",
+              "source_url": "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets",
+              "document_id": DOCUMENT_ID,
+              "reported_total": total,
+              "metadata_records": len(results),
+              "image_records": len(image_rows),
+              "failed_records": len(failures),
+              "assets": image_rows,
+              "failures_sample": failures[:20],
+          }
+          with open("fankit-assets-index.json", "w", encoding="utf-8") as f:
+              json.dump(output, f, ensure_ascii=False, indent=2)
+          print(f"Official FanKit reported {total} assets.")
+          print(f"Retrieved metadata for {len(results)}; image files: {len(image_rows)}; failures: {len(failures)}.")
+          for row in image_rows:
+              name = row["filename"]
+              if name.lower().startswith(("icon_", "building_", "troop_", "spell_", "hero_")):
+                  print(name)
+          if len(results) < max(1, int(total * 0.9)):
+              raise RuntimeError("Too many FanKit metadata requests failed; refusing an incomplete inventory.")
+          PY
+
+      - name: Upload official FanKit asset index
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: official-supercell-fankit-index
+          path: fankit-assets-index.json
+          if-no-files-found: error
+          retention-days: 7
