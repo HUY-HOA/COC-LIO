@@ -8,7 +8,7 @@ The identifier-to-name mappings used by COC-LIO are informed by:
 - Repository: https://github.com/chiefpansancolt/clash-of-clans-data
 - License: MIT
 
-The dataset is used as a reference for game entity names and data identifiers. COC-LIO loads published PNG artwork directly from the repository's public images directory at runtime; the full Node.js package is not bundled in the APK. These images are cached by the Android image loader after retrieval.
+The dataset is used only as a reference for game entity names and data identifiers. COC-LIO does not bundle or load PNG artwork from this repository. All runtime downloads of third-party game artwork and the related Android image cache/prefetch workers have been removed. The MIT notice remains because the name/identifier mapping data is still referenced.
 
 MIT License
 
