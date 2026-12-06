@@ -70,6 +70,37 @@ def main() -> int:
                 errors.append(f"{name} projectile speed mismatch")
     if atlas.get("unresolved_reference_counts"):
         errors.append(f"Unresolved references: {atlas['unresolved_reference_counts']}")
+    normalized_dir = Path(args.atlas).parent
+    def load_index(filename):
+        path = normalized_dir / filename
+        if not path.is_file():
+            errors.append(f"Missing normalized index: {filename}")
+            return []
+        with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            import csv
+            return list(csv.DictReader(stream))
+    attack_index = load_index("attack-speed-index.csv")
+    projectile_index = load_index("projectile-speed-index.csv")
+    damage_index = load_index("damage-mechanics-index.csv")
+    if len(attack_index) < 1000:
+        errors.append(f"Attack speed index unexpectedly small: {len(attack_index)}")
+    if len(projectile_index) < 100:
+        errors.append(f"Projectile speed index unexpectedly small: {len(projectile_index)}")
+    if len(damage_index) < 500:
+        errors.append(f"Damage mechanics index unexpectedly small: {len(damage_index)}")
+    def has_speed(name, table, level, raw_value, mode="normal"):
+        return any(row.get("name") == name and row.get("table") == table and row.get("level") == str(level)
+                   and row.get("raw_value") == str(raw_value) and row.get("mode") == mode for row in attack_index)
+    for name, table, level, raw_value, mode in [
+        ("Archer Tower", "logic/buildings.csv", 1, 500, "normal"),
+        ("Archer Tower", "logic/buildings.csv", 1, 250, "alternate"),
+        ("AirBombsEffectAbility", "logic/special_abilities.csv", 1, 3400, "normal"),
+        ("RoasterAttackAbility", "logic/special_abilities.csv", 1, 1500, "normal"),
+        ("DebrisTowerTier3", "logic/special_abilities.csv", 1, 600, "normal"),
+        ("DebrisTowerTier4", "logic/special_abilities.csv", 1, 350, "normal"),
+    ]:
+        if not has_speed(name, table, level, raw_value, mode):
+            errors.append(f"Attack-speed index missing {name} level {level} raw {raw_value} mode {mode}")
     if len(entities) < 7000:
         errors.append(f"Expected at least 7,000 entity records, got {len(entities)}")
     if atlas.get("candidate_field_count", 0) < 400:
