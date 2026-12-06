@@ -7,13 +7,17 @@
 
 | Thành phần | Vị trí | Nguồn | Trạng thái |
 |---|---|---|---|
-| Biểu tượng trung tính cho công trình, bẫy, quân đội, anh hùng, thần chú, linh thú và tài nguyên | `app/src/main/res/drawable/ic_coc_*.xml` | Vector do AILIO tự vẽ cho giao diện; không phải artwork chính thức của Supercell | Được phép dùng làm placeholder |
+| Biểu tượng trung tính cho công trình, tường, bẫy, quân đội, anh hùng, thần chú, linh thú, trang bị và hộ vệ | `app/src/main/res/drawable/ic_coc_*.xml` và `CocAssets.placeholderIconBySection` | Vector do AILIO tự vẽ; ánh xạ theo nhóm JSON | Placeholder; không phải artwork chính thức |
 | Artwork công trình, quân đội, anh hùng từng tải từ URL trong `CocAssets.kt` | Không còn tải trong ứng dụng | Kho mirror cộng đồng, không phải kênh phân phối chính thức của Supercell | Đã vô hiệu hóa; không dùng trong bản phát hành |
 | Huy hiệu/ảnh được trả trực tiếp bởi Clash of Clans Developer API | Theo URL thực tế trong phản hồi API | API chính thức của Supercell | Chỉ dùng đúng trường URL API trả về; không tự suy đoán URL |
 
-Hiện chưa có tệp artwork Fan Kit chính thức nào được xác minh và đóng gói trong repository. Vì vậy ứng dụng dùng placeholder vector trung tính thay vì thay bằng ảnh từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm.
+Hiện chưa có tệp artwork Fan Kit chính thức nào được xác minh và đóng gói trong repository. Ứng dụng dùng placeholder vector theo từng nhóm JSON, không gọi placeholder là ảnh game gốc. Không dùng ảnh từ wiki, kho mirror, trang tổng hợp hoặc kết quả tìm kiếm.
+
+Supercell mô tả Fan Kit là bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng, mở cho cả người ngoài chương trình Creators. Tuy nhiên, hiện chưa xác minh được trong cổng Fan Kit một gói tài sản đầy đủ ánh xạ cho từng ID/cấp của toàn bộ 246 mục trong danh mục COC-LIO. Không tự suy đoán URL ảnh hoặc gắn ảnh gần giống.
 
 ## Nguồn chính thức để bổ sung sau
+
+- **Giới thiệu Fan Kit của Supercell Creators:** https://creators.supercell.com/en/features/fankit — Supercell xác nhận đây là kho asset chính thức gồm nhân vật, branding, illustrations và icons; điều kiện sử dụng vẫn theo Fan Content Policy.
 
 - **Supercell Fan Kit:** https://fankit.supercell.com/  
   Cổng Fan Kit chính thức có bộ sưu tập nhân vật, yếu tố thương hiệu, minh họa và biểu tượng. Cần lấy tệp gốc trực tiếp từ cổng này, lưu đường dẫn/tên tệp và ghi nhận điều khoản cụ thể trước khi thêm vào repository.
