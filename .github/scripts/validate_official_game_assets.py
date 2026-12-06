@@ -151,7 +151,10 @@ if not keep_file.is_file() or "@drawable/coc_official_*" not in keep_file.read_t
     fail("Release resource shrinker must keep all packaged official artwork drawables.")
 
 # Validate the full FanKit package when the asset-sync workflow has completed.
-manifest_file = ROOT / "app/src/main/assets/official_coc_artwork/manifest.json"
+manifest_file = ROOT / "artwork/official_coc_artwork/manifest.json"
+packaged_manifest_file = ROOT / "app/src/main/assets/official_coc_artwork/manifest.json"
+if packaged_manifest_file.exists():
+    fail("Artwork audit manifest must stay outside app assets and must not be packaged into the APK.")
 if manifest_file.is_file():
     try:
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
