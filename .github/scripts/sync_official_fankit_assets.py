@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COVERAGE_SCRIPT = ROOT / ".github/scripts/build_fankit_asset_coverage.py"
 DRAWABLE_DIR = ROOT / "app/src/main/res/drawable-nodpi"
 VALUES_DIR = ROOT / "app/src/main/res/values"
-MANIFEST_DIR = ROOT / "app/src/main/assets/official_coc_artwork"
+MANIFEST_DIR = ROOT / "artwork/official_coc_artwork"
 MANIFEST_PATH = MANIFEST_DIR / "manifest.json"
 COVERAGE_OUT = ROOT / "artwork-fankit-coverage.json"
 TEMP_DIR = ROOT / "build/fankit-sync"
@@ -494,6 +494,9 @@ def main() -> None:
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    legacy_manifest = ROOT / "app/src/main/assets/official_coc_artwork/manifest.json"
+    if legacy_manifest.exists():
+        legacy_manifest.unlink()
     COVERAGE_OUT.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
