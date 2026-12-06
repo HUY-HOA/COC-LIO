@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
-      - name: Resolve public FanKit documents using the share token
+      - name: Verify public Clash of Clans FanKit asset collection
         shell: bash
         run: |
           python3 - <<'PY'
@@ -31,23 +31,34 @@ jobs:
                            "Accept": "application/json"}
               )
               try:
-                  with urllib.request.urlopen(req, timeout=20) as r:
+                  with urllib.request.urlopen(req, timeout=18) as r:
                       body = r.read()
+                      data = json.loads(body.decode("utf-8", "replace"))
                       print("\\nHTTP", r.status, path, "BYTES", len(body))
-                      try:
-                          data = json.loads(body.decode("utf-8", "replace"))
-                          print(json.dumps(data, ensure_ascii=False)[:9000])
-                          return data
-                      except Exception:
-                          print(body[:4000].decode("utf-8", "replace"))
+                      return data
               except urllib.error.HTTPError as e:
-                  body = e.read()
-                  print("\\nHTTP_ERROR", e.code, path, body[:3000].decode("utf-8", "replace"))
+                  print("\\nHTTP_ERROR", e.code, path, e.read()[:1000].decode("utf-8", "replace"))
               return None
 
-          get(f"/api/document?library_project_id=158&portal_token={token}")
-          get(f"/api/custom-route/game-assets?portal_token={token}")
-          get(f"/api/document/65?portal_token={token}")
-          get(f"/api/document/158?portal_token={token}")
-          get(f"/api/portal/65?portal_token={token}")
+          for candidate in (158, 65, 324):
+              result = get(f"/api/assets/search/{candidate}?limit=1")
+              if not result:
+                  continue
+              rows = result.get("data") or []
+              print("CANDIDATE", candidate, "TOTAL", result.get("total"), "FACET_KEYS",
+                    [x.get("key") for x in (result.get("facettes") or [])])
+              for row in rows[:1]:
+                  tok = row.get("token")
+                  if tok:
+                      viewer = get(f"/api/viewer/data/{tok}?document_id={candidate}")
+                      asset = (viewer or {}).get("asset") or {}
+                      print("ASSET", candidate, {k: asset.get(k) for k in ("filename","title","project","brand_id","ext","width","height")})
+          for path in (
+              f"/api/document-page?document_id=65&portal_token={token}",
+              f"/api/document-page?document_id=158&portal_token={token}",
+              f"/api/document-page?portal_id=65&portal_token={token}",
+              f"/api/document?project_id=158&portal_token={token}",
+              f"/api/assets/search/158?portal_token={token}&limit=1",
+          ):
+              get(path)
           PY
