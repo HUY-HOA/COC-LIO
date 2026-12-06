@@ -23,6 +23,34 @@ else:
 if cache_file.exists():
     fail("CocAssetCache.kt must stay deleted; game artwork cannot be downloaded from third-party mirrors.")
 
+# Individually verified images from the official Clash of Clans Support Portal.
+official_artwork_file = APP / "OfficialCocArtwork.kt"
+if not official_artwork_file.is_file():
+    fail("Missing OfficialCocArtwork.kt.")
+else:
+    official_artwork_source = official_artwork_file.read_text(encoding="utf-8")
+    expected_support_assets = {
+        "1000105": "58611139518491",  # Guardian Shrine
+        "1000107": "58611094815131",  # Spiky Tower
+        "1000108": "58611094818459",  # Firecracker Tower
+        "26000153": "58611139520539", # Heroic Spell
+    }
+    for data_id, attachment_id in expected_support_assets.items():
+        if data_id not in official_artwork_source or attachment_id not in official_artwork_source:
+            fail(f"Official Supercell artwork mapping missing for dataId {data_id}.")
+    for line in official_artwork_source.splitlines():
+        if "https://" in line and "sc-clashofclans.zendesk.com/hc/article_attachments/" not in line:
+            fail("OfficialCocArtwork.kt contains an unapproved image URL.")
+    for required in (
+        'uri.scheme.equals("https", ignoreCase = true)',
+        'uri.host.equals(SUPPORT_HOST, ignoreCase = true)',
+        'uri.path.orEmpty().startsWith(ATTACHMENTS_PATH)',
+        "AsyncImage(",
+        "ContentScale.Fit",
+    ):
+        if required not in official_artwork_source:
+            fail(f"Official artwork safety/display rule missing: {required}")
+
 # Relative image paths from community data snapshots are not artwork assets.
 catalog_dir = ROOT / "app/src/main/assets/coc_upgrade"
 def find_image_metadata(node, location: str = "$") -> list[str]:
@@ -76,4 +104,4 @@ if ERRORS:
         print("ERROR:", error)
     raise SystemExit(1)
 
-print("Official artwork policy checks passed: no external game artwork loaders or catalogue image paths; API images are host/path allowlisted; local vector animations are present.")
+print("Official artwork checks passed: third-party image loaders and catalogue paths are blocked; verified Supercell Support images are host/path allowlisted; official API badge images are allowlisted; local vector animations remain available as fallbacks.")
