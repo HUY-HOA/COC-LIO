@@ -835,50 +835,6 @@ async function logout(request, env, session) {
   return { signedOut: true };
 }
 
-async function readAppUpdatePolicy(env) {
-  const row = await env.DB.prepare(
-    "SELECT mandatory, required_version, announced_manifest_json, updated_at FROM app_update_policy WHERE id = 1"
-  ).first();
-  let announcedManifest = null;
-  if (typeof row?.announced_manifest_json === "string" && row.announced_manifest_json.trim()) {
-    try {
-      const parsed = JSON.parse(row.announced_manifest_json);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) announcedManifest = parsed;
-    } catch { announcedManifest = null; }
-  }
-  return {
-    mandatory: false,
-    requiredVersion: typeof row?.required_version === "string" ? row.required_version : null,
-    announcedManifest,
-    updatedAt: Number(row?.updated_at || 0)
-  };
-}
-
-async function normalizeAnnouncedUpdateManifest(value, expectedVersion) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new HttpError(400, "update_manifest_required", "Manifest bản cập nhật được công bố không hợp lệ.");
-  }
-  const applicationId = typeof value.applicationId === "string" ? value.applicationId.trim() : "";
-  const versionName = typeof value.versionName === "string" ? value.versionName.trim() : "";
-  const downloadUrl = typeof value.downloadUrl === "string" ? value.downloadUrl.trim() : "";
-  const sha256 = typeof value.sha256 === "string" ? value.sha256.trim().toLowerCase() : "";
-  let parsedUrl;
-  try { parsedUrl = new URL(downloadUrl); } catch {}
-  if (applicationId !== "com.coc.lio" ||
-      !/^[0-9A-Za-z._+-]{1,40}$/.test(versionName) || versionName !== expectedVersion ||
-      !parsedUrl || parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "coc-lio-updates.coc-lio-huyhoahaikba.workers.dev" ||
-      !/^\/v1\/download\/[A-Za-z0-9._%+-]{1,180}$/.test(parsedUrl.pathname) ||
-      !/^[a-f0-9]{64}$/.test(sha256)) {
-    throw new HttpError(400, "update_manifest_invalid", "Manifest không khớp ứng dụng, phiên bản, đường tải hoặc SHA-256 hợp lệ.");
-  }
-  return {
-    applicationId, versionName,
-    tag: typeof value.tag === "string" ? value.tag.slice(0, 180) : "",
-    downloadUrl: parsedUrl.toString(), sha256,
-    releaseNotes: typeof value.releaseNotes === "string" ? value.releaseNotes.slice(0, 1200) : ""
-  };
-}
-
 async function publishUserNotifications(env, { type, title, body, payload = {}, targetUserId = null }) {
   const createdAt = Math.floor(Date.now() / 1000);
   const payloadJson = JSON.stringify(payload);
@@ -920,47 +876,6 @@ async function adminPublishNotification(request, env, session) {
   return { sent, targetUserId: targetUserId || null };
 }
 
-async function updateAppUpdatePolicy(request, env, session) {
-  requireOwner(session);
-  const body = await readBody(request, 12000);
-  if (body.announcement !== true) {
-    throw new HttpError(400, "update_announcement_required", "Chỉ chấp nhận lệnh thông báo cập nhật không bắt buộc.");
-  }
-  const version = typeof body.version === "string" ? body.version.trim() : "";
-  if (!/^[0-9A-Za-z._+-]{1,40}$/.test(version)) {
-    throw new HttpError(400, "update_version_invalid", "Phiên bản công bố không hợp lệ.");
-  }
-  const announcedManifest = await normalizeAnnouncedUpdateManifest(body.manifest, version);
-
-  // Publish to D1 first. Push delivery is optional and must never block activation.
-  const previous = await env.DB.prepare("SELECT updated_at FROM app_update_policy WHERE id = 1").bind().first();
-  const now = Math.max(Math.floor(Date.now() / 1000), Number(previous?.updated_at || 0) + 1);
-  await env.DB.prepare(
-    "INSERT INTO app_update_policy (id, mandatory, required_version, announced_manifest_json, updated_at, updated_by_user_id) " +
-    "VALUES (1, 0, ?, ?, ?, ?) " +
-    "ON CONFLICT(id) DO UPDATE SET mandatory = 0, required_version = excluded.required_version, " +
-    "announced_manifest_json = excluded.announced_manifest_json, updated_at = excluded.updated_at, " +
-    "updated_by_user_id = excluded.updated_by_user_id"
-  ).bind(version, JSON.stringify(announcedManifest), now, session.user_id).run();
-
-  const notificationsCreated = await publishUserNotifications(env, {
-    type: "update",
-    title: "Có bản cập nhật COC-LIO",
-    body: "Phiên bản " + version + " đã được công bố. Mở COC-LIO để kiểm tra cập nhật.",
-    payload: { version }
-  });
-
-  return {
-    updated: true,
-    announcementSent: true,
-    notificationsCreated,
-    version,
-    mandatory: false,
-    requiredVersion: version,
-    announcedManifest,
-    updatedAt: now
-  };
-}
 export default {
   async fetch(request, env) {
     try {
@@ -980,9 +895,6 @@ export default {
       if (request.method === "GET" && path === "/api/coc/lookup") {
         const session = await requireSession(request, env);
         return jsonResponse(request, await lookupCocApi(request, env, session), 200, env);
-      }
-      if (request.method === "GET" && path === "/api/app-update-policy") {
-        return jsonResponse(request, await readAppUpdatePolicy(env), 200, env);
       }
       if (request.method === "GET" && path === "/gps-lio") {
         return htmlResponse(GPS_LIO_HOME_HTML);
@@ -1051,10 +963,6 @@ export default {
         const session = await requireSession(request, env);
         const result = await adminPublishNotification(request, env, session);
         return jsonResponse(request, result, 201, env);
-      }
-      if (path === "/api/admin/app-update-policy" && request.method === "POST") {
-        const session = await requireSession(request, env);
-        return jsonResponse(request, await updateAppUpdatePolicy(request, env, session), 200, env);
       }
       if (path === "/api/admin/accounts" && request.method === "GET") {
         const session = await requireSession(request, env);
