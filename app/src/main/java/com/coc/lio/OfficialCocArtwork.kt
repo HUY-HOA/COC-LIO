@@ -12,8 +12,7 @@ import androidx.compose.ui.res.painterResource
 import com.coc.lio.data.VillageItem
 
 /**
- * Resolves only exact artwork downloaded from the official Supercell Clash of Clans FanKit
- * or the individually verified official Supercell Support images bundled at build time.
+ * Resolves only exact artwork downloaded from the official Supercell Clash of Clans FanKit.
  *
  * The FanKit image is selected for the exact village item and level first. No vector,
  * generated illustration, third-party image, or remote runtime fallback is used.
@@ -25,9 +24,6 @@ internal object OfficialCocArtwork {
                 add("coc_official_fankit_${item.dataId}_lvl$level")
             }
             add("coc_official_fankit_${item.dataId}")
-            // Previously verified official Support attachments remain a fallback
-            // for catalogue entries not represented by a FanKit level image.
-            add("coc_official_${item.dataId}")
         }
         return names.firstNotNullOfOrNull { name ->
             context.resources.getIdentifier(name, "drawable", context.packageName)
