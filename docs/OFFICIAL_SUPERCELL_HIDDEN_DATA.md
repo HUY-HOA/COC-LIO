@@ -14,10 +14,17 @@ Mỗi CSV được đối chiếu SHA-1 với manifest cùng fingerprint do CDN 
 
 ## Snapshot đã kiểm chứng — 06/12/2026
 
-- Fingerprint: 0f8af5ebc59dc7b88f884643c1fb8b57928113d6
+- Phiên bản dữ liệu trong manifest Supercell: **19.32.5**.
+- Fingerprint / `fingerprint.json.sha`: `0f8af5ebc59dc7b88f884643c1fb8b57928113d6` (đã kiểm tra trùng khớp).
+- SHA-256 của manifest: `2d8fdac99ff650710dbbaefeb5f623eac4bc8933bcf5788d1d3a6f4a8fcda1d6`.
+- Manifest ghi nhận 10.899 tài nguyên; pipeline chọn CSV thuộc `logic/` và `csv/`.
 - Tải và giải nén: 121/121 CSV.
 - Xác minh SHA-1: 121/121.
 - Tệp lỗi: 0.
+- Thời điểm lấy snapshot: `2026-12-06T19:43:37.840259+00:00`.
+- Metadata máy đọc được: [COC_CURRENT_VERIFIED_SUPERCELL_SNAPSHOT.json](COC_CURRENT_VERIFIED_SUPERCELL_SNAPSHOT.json).
+
+`version` trong fingerprint manifest là phiên bản dữ liệu/client nội bộ do Supercell ghi trong manifest. Workflow so sánh giá trị này với `expected_version`; nếu trường `sha` không trùng fingerprint URL hoặc version không đúng, quá trình dừng trước khi tải CSV.
 - Bảng được chuẩn hóa: 23 bảng chiến đấu và thành phần liên quan.
 - Atlas chiến đấu: 23 bảng, 9.324 bản ghi theo thực thể/cấp, 487 cặp bảng/trường và 62.184 giá trị trường.
 - Atlas toàn bộ cấu hình: cả 121 bảng, 51.876 bản ghi hàng hiệu lực và 3.886 định nghĩa trường theo bảng; 120 bảng có dữ liệu hàng.
@@ -94,9 +101,13 @@ Dòng Revenge Tower trong buildings.csv chứa danh sách bốn SpecialAbilities
 
 1. Mở Actions trong repository HUY-HOA/COC-LIO.
 2. Chọn workflow Extract official Supercell hidden game data.
-3. Chọn Run workflow; nhập fingerprint từ gói game Clash of Clans chính thức nếu cần phiên bản mới hơn.
+3. Chọn Run workflow. Mặc định workflow dùng snapshot đã xác minh ở trên và bắt buộc `fingerprint.json.version = 19.32.5`. Khi chuyển sang snapshot mới, cập nhật fingerprint và `expected_version` từ cùng một gói client; không ghép fingerprint của bản này với version của bản khác.
 4. Tải Artifact coc-lio-official-supercell-data.
 5. Mở thư mục normalized để xem atlas đã nối bảng và dữ liệu CSV phẳng.
+
+## Kiểm tra đúng phiên bản
+
+Workflow kiểm tra ba điều kiện trước khi xử lý CSV: fingerprint URL hợp lệ 40 ký tự hex; trường `sha` trong manifest phải trùng fingerprint; trường `version` phải khớp `expected_version`. Mỗi CSV tiếp tục được xác minh SHA-1 theo manifest Supercell. Snapshot cũ hoặc fingerprint nhập nhầm sẽ bị chặn thay vì được báo là đúng phiên bản.
 
 ## Nội dung Artifact
 

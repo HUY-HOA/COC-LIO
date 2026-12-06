@@ -7,10 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       fingerprint:
-        description: "Sample Supercell CDN fingerprint; manifest is fetched and verified from Supercell"
+        description: "Verified Supercell CDN fingerprint for the current known game-data snapshot"
         required: true
         type: string
         default: "0f8af5ebc59dc7b88f884643c1fb8b57928113d6"
+      expected_version:
+        description: "Expected version reported by Supercell fingerprint.json; mismatch stops extraction"
+        required: true
+        type: string
+        default: "19.32.5"
       baseline_fingerprint:
         description: "Optional older official CDN fingerprint to compare against"
         required: false
@@ -44,10 +49,12 @@ jobs:
       - name: Download from Supercell CDN and verify SHA-1
         env:
           FINGERPRINT: ${{ inputs.fingerprint || '0f8af5ebc59dc7b88f884643c1fb8b57928113d6' }}
+          EXPECTED_VERSION: ${{ inputs.expected_version || '19.32.5' }}
         run: |
           set -euo pipefail
           python .github/scripts/extract_official_supercell_data.py \
             --fingerprint "$FINGERPRINT" \
+            --expected-version "$EXPECTED_VERSION" \
             --output-dir artifacts/official-supercell-data
 
       - name: Build normalized mechanics atlas and linked references

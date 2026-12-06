@@ -202,6 +202,7 @@ def parse_csv(path: str, text: str) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--fingerprint", required=True)
+    ap.add_argument("--expected-version", default="", help="Fail unless fingerprint.json reports this exact game data version")
     ap.add_argument("--output-dir", default="artifacts/official-supercell-data")
     args = ap.parse_args()
     fingerprint = args.fingerprint.strip().lower()
@@ -217,6 +218,19 @@ def main() -> int:
     manifest = json.loads(manifest_bytes.decode("utf-8"))
     if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), list):
         raise RuntimeError("Unexpected Supercell fingerprint manifest schema")
+    manifest_version = str(manifest.get("version", "")).strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", manifest_version):
+        raise RuntimeError(f"Invalid or missing game data version in fingerprint.json: {manifest_version!r}")
+    manifest_content_hash = str(manifest.get("sha", "")).strip().lower()
+    if manifest_content_hash != fingerprint:
+        raise RuntimeError(
+            f"Fingerprint/contentHash mismatch: URL uses {fingerprint}, manifest sha is {manifest_content_hash!r}"
+        )
+    expected_version = args.expected_version.strip()
+    if expected_version and manifest_version != expected_version:
+        raise RuntimeError(
+            f"Game data version mismatch: expected {expected_version}, manifest reports {manifest_version}"
+        )
     (out / "fingerprint.json").write_bytes(manifest_bytes)
 
     files = []
@@ -225,6 +239,8 @@ def main() -> int:
             continue
         path, sha = item.get("file"), item.get("sha")
         if isinstance(path, str) and isinstance(sha, str) and path.endswith(".csv") and path.startswith(("logic/", "csv/")):
+            if not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
+                raise ValueError(f"Invalid SHA-1 in fingerprint manifest for {path}: {sha!r}")
             rel = Path(path)
             if rel.is_absolute() or ".." in rel.parts:
                 raise ValueError(f"Unsafe manifest path: {path}")
@@ -267,7 +283,9 @@ def main() -> int:
                for item in inventories for record in item["records"]]
     report = {
         "source": "Supercell official game asset CDN",
-        "fingerprint": fingerprint, "manifest_url": manifest_url,
+        "game_data_version": manifest_version,
+        "fingerprint": fingerprint, "manifest_content_hash": manifest_content_hash,
+        "expected_version": expected_version or None, "manifest_url": manifest_url,
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         "manifest_file_count": len(manifest["files"]),
@@ -281,13 +299,16 @@ def main() -> int:
     (out / "hidden-field-inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "combat-values.json").write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "provenance.json").write_text(json.dumps({
-        "source": "Supercell official game asset CDN", "fingerprint": fingerprint,
+        "source": "Supercell official game asset CDN", "game_data_version": manifest_version,
+        "fingerprint": fingerprint, "manifest_content_hash": manifest_content_hash,
+        "expected_version": expected_version or None,
         "manifest_url": manifest_url, "manifest_sha256": report["manifest_sha256"],
         "files": provenance, "failures": failures,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     lines = ["# COC-LIO — Official Supercell technical data extraction", "",
-             f"- Fingerprint: {fingerprint}", f"- Manifest: {manifest_url}",
+             f"- Game data version: {manifest_version}",
+             f"- Fingerprint/contentHash: {fingerprint}", f"- Manifest: {manifest_url}",
              f"- Retrieved: {report['retrieved_at_utc']}",
              f"- CSV selected: {len(files)}; verified and decoded: {len(provenance)}; failed: {len(failures)}",
              f"- Non-empty candidate fields: {len(fields)}",
