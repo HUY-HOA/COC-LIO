@@ -39,8 +39,7 @@ jobs:
             const failedRequests = [];
             page.on('request', request => {
               const url = request.url();
-              if (/fankit\\.supercell\\.com\\/api\\//i.test(url) ||
-                  /media\\.ffycdn\\.net|cdn-assets-eu\\.frontify\\.com/i.test(url)) {
+              if (url.includes('fankit.supercell.com/api/') || url.includes('media.ffycdn.net') || url.includes('cdn-assets-eu.frontify.com')) {
                 apiRequests.push({ method: request.method(), url });
               }
             });
@@ -49,7 +48,7 @@ jobs:
             });
             page.on('response', response => {
               const url = response.url();
-              if (/fankit\\.supercell\\.com\\/api\\//i.test(url)) {
+              if (url.includes('fankit.supercell.com/api/')) {
                 console.log('API_RESPONSE', response.status(), url);
               }
             });
