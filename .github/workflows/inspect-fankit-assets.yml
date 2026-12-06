@@ -14,66 +14,32 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-22.04
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Install Playwright Chromium
-        run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
-
-      - name: Inspect the public FanKit page as a browser
+      - name: Query the exact public Clash of Clans FanKit document
         shell: bash
         run: |
-          node <<'JS'
-          const { chromium } = require('playwright');
+          python3 - <<'PY'
+          import json, urllib.request
+          base = "https://fankit.supercell.com"
+          headers = {"User-Agent": "Mozilla/5.0 COC-LIO official asset audit", "Accept": "application/json"}
+          def get(path):
+              req = urllib.request.Request(base + path, headers=headers)
+              with urllib.request.urlopen(req, timeout=25) as r:
+                  raw = r.read()
+                  data = json.loads(raw.decode("utf-8", "replace"))
+                  print("\\nENDPOINT", path, "HTTP", r.status, "bytes", len(raw))
+                  return data
 
-          (async () => {
-            const browser = await chromium.launch({ headless: true });
-            const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-            const apiRequests = [];
-            const failedRequests = [];
-            page.on('request', request => {
-              const url = request.url();
-              if (url.includes('fankit.supercell.com/api/') || url.includes('media.ffycdn.net') || url.includes('cdn-assets-eu.frontify.com')) {
-                apiRequests.push({ method: request.method(), url });
-              }
-            });
-            page.on('requestfailed', request => {
-              failedRequests.push({ url: request.url(), error: request.failure()?.errorText });
-            });
-            page.on('response', response => {
-              const url = response.url();
-              if (url.includes('fankit.supercell.com/api/')) {
-                console.log('API_RESPONSE', response.status(), url);
-              }
-            });
-
-            const url = 'https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets';
-            await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
-            await page.waitForTimeout(12000);
-            console.log('TITLE', await page.title());
-            console.log('FINAL_URL', page.url());
-            console.log('BODY_TEXT', (await page.locator('body').innerText()).slice(0, 20000));
-            const details = await page.evaluate(() => ({
-              images: Array.from(document.images).map(i => ({
-                alt: i.alt, src: i.currentSrc || i.src, width: i.naturalWidth, height: i.naturalHeight
-              })).filter(i => i.src),
-              links: Array.from(document.querySelectorAll('a')).map(a => ({
-                text: (a.innerText || '').trim(), href: a.href
-              })).filter(a => a.href),
-              dataAttrs: Array.from(document.querySelectorAll('[data-document-id],[data-portal-id],[data-project-id]')).slice(0,100).map(e => ({
-                tag: e.tagName, documentId: e.getAttribute('data-document-id'),
-                portalId: e.getAttribute('data-portal-id'), projectId: e.getAttribute('data-project-id')
-              }))
-            }));
-            console.log('PAGE_DETAILS', JSON.stringify(details, null, 2).slice(0, 30000));
-            console.log('API_REQUESTS', JSON.stringify(apiRequests, null, 2).slice(0, 30000));
-            console.log('FAILED_REQUESTS', JSON.stringify(failedRequests, null, 2).slice(0, 10000));
-            await browser.close();
-          })().catch(error => { console.error(error); process.exit(1); });
-          JS
+          document = get("/api/document/338?language=en")
+          print("DOCUMENT", json.dumps(document, ensure_ascii=False)[:6000])
+          project = get("/api/project?document_id=338")
+          print("PROJECT", json.dumps(project, ensure_ascii=False)[:5000])
+          assets = get("/api/assets/search/338?limit=100&page=1&order=NEWEST")
+          print("ASSETS_TOP_KEYS", list(assets.keys()))
+          print("ASSET_TOTAL", assets.get("total"), "DATA_COUNT", len(assets.get("data") or []))
+          for row in (assets.get("data") or [])[:60]:
+              print("ROW", json.dumps(row, ensure_ascii=False)[:1400])
+          facets = get("/api/facette/list/338")
+          print("FACETS", json.dumps(facets, ensure_ascii=False)[:10000])
+          PY
