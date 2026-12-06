@@ -9,6 +9,7 @@
 |---|---|---|---|
 | Biểu tượng trung tính cho công trình, tường, bẫy, quân đội, anh hùng, thần chú, linh thú, trang bị và hộ vệ | `app/src/main/res/drawable/ic_coc_*.xml` và `CocAssets.placeholderIconBySection` | Vector do AILIO tự vẽ; ánh xạ theo nhóm JSON | Placeholder; không phải artwork chính thức |
 | Artwork công trình, quân đội, anh hùng từng tải từ kho mirror cộng đồng | `CocAssets.kt`, `CocAssetCache.kt` và các nhánh tải ảnh trong widget | Kho cộng đồng, không phải kênh phân phối chính thức của Supercell | Đã xóa ánh xạ URL, bộ tải, cache và worker khỏi ứng dụng |
+| Ảnh đại diện tài khoản Google trong giao diện quản lý/đăng nhập | `AppFeatures.kt` | Đã thay ảnh URL từ Google bằng biểu tượng tài khoản vector nội bộ | Không tải ảnh hồ sơ bên ngoài |
 | Huy hiệu Clan/League/Nhãn trong kết quả Tra cứu API | `CocApiLookupScreen.kt` | URL do payload Clash of Clans API trả về trên miền Supercell `api-assets.clashofclans.com` | Chỉ tải HTTPS, đúng miền và các path `/badges/`, `/leagues/`, `/labels/`; URL khác bị từ chối |
 
 Các trường `images` chứa đường dẫn ảnh tương đối từ dữ liệu cộng đồng đã được xóa khỏi `part-14.json`, `part-15.json` và `part-16.json` (133 trường); chi phí, thời gian, cấp độ và chỉ số không bị thay đổi. CI hiện kiểm tra để ngăn các trường ảnh này quay trở lại.
