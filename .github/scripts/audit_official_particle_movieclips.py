@@ -16,8 +16,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PIL import Image, ImageDraw
 from PyQt6.QtWidgets import QApplication
+from PyQt6.QtGui import QColor, QImage
 from sc_studio.document import Document
 from sc_studio.rendering import Renderer
+from sc_studio.textures import texture_bytes
 
 
 def read_manifest(path: Path) -> dict[str, dict]:
@@ -121,7 +123,75 @@ def make_contact_sheet(images: list[Image.Image], destination: Path, title: str)
     }
 
 
-def render_movieclip(document: Document, renderer: Renderer, resource_id: int, out_dir: Path, name: str) -> dict:
+def install_safe_atlas_fallback(renderer: Renderer, document: Document):
+    """Keep rendering geometry when a referenced SWF atlas has a short pixel buffer."""
+    fallbacks = []
+    original = renderer.atlas
+
+    def safe_atlas(index: int):
+        try:
+            return original(index)
+        except Exception as exc:
+            textures = document.tables.get("Textures", {}).get("textures", [])
+            texture = textures[index] if 0 <= index < len(textures) else {}
+            source = texture.get("highres") or texture.get("lowres") or {}
+            width = int(source.get("width", 1) or 1)
+            height = int(source.get("height", 1) or 1)
+            # A 1x1 neutral atlas preserves mesh/shape placement and UV sampling
+            # without pretending the broken original texels were recovered.
+            fallback = QImage(1, 1, QImage.Format.Format_RGBA8888)
+            fallback.fill(QColor(255, 255, 255, 255))
+            renderer.atlases[index] = fallback
+            fallbacks.append({
+                "texture_index": index,
+                "texture_name": texture.get("name"),
+                "declared_size": [width, height],
+                "pixel_type": source.get("pixel_type"),
+                "texture_format": source.get("texture_format"),
+                "error": f"{type(exc).__name__}: {exc}",
+                "fallback": "1x1 opaque white atlas; shape geometry retained, original texture omitted",
+            })
+            return fallback
+
+    renderer.atlas = safe_atlas
+    return fallbacks
+
+
+def probe_scene_textures(document: Document) -> list[dict]:
+    """Report raw atlas sizes to separate bad metadata from unsupported decoder paths."""
+    probes = []
+    bytes_per_pixel = {0: 4, 1: 4, 2: 2, 3: 2, 4: 2, 6: 2, 10: 1}
+    for index, texture in enumerate(document.tables.get("Textures", {}).get("textures", [])):
+        source = texture.get("highres") or texture.get("lowres") or {}
+        try:
+            raw = texture_bytes(source, document.path.parent if document.path else Path("."))
+            width = int(source.get("width", 0) or 0)
+            height = int(source.get("height", 0) or 0)
+            pixel_type = source.get("pixel_type")
+            expected = width * height * bytes_per_pixel.get(pixel_type, 0)
+            ktx = raw.startswith(b"\xabKTX 11\xbb\r\n\x1a\n")
+            probes.append({
+                "texture_index": index,
+                "texture_name": texture.get("name"),
+                "width": width, "height": height,
+                "pixel_type": pixel_type,
+                "texture_format": source.get("texture_format"),
+                "raw_bytes_after_zstd": len(raw),
+                "expected_uncompressed_bytes_for_pixel_type": expected or None,
+                "is_ktx": ktx,
+                "raw_size_short_for_declared_pixel_type": bool(expected and not ktx and len(raw) < expected),
+            })
+        except Exception as exc:
+            probes.append({
+                "texture_index": index,
+                "texture_name": texture.get("name"),
+                "status": "PROBE_FAILED",
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+    return probes
+
+
+def render_movieclip(document: Document, renderer: Renderer, resource_id: int, out_dir: Path, name: str, texture_fallbacks: list[dict]) -> dict:
     total_frames = resource_frames(document, resource_id)
     selected = sample_frames(total_frames)
     full_bounds = None
@@ -161,7 +231,8 @@ def render_movieclip(document: Document, renderer: Renderer, resource_id: int, o
     sheet_path = out_dir / "contact_sheets" / f"{name}_frames.png"
     sheet = make_contact_sheet(frames, sheet_path, name)
     return {
-        "status": "RENDERED",
+        "status": "RENDERED_WITH_TEXTURE_FALLBACK" if texture_fallbacks else "RENDERED",
+        "texture_fallbacks": list(texture_fallbacks),
         "resource_id": resource_id,
         "frame_count": total_frames,
         "sampled_frame_indices": selected,
@@ -222,8 +293,12 @@ def main() -> int:
         try:
             if swf not in scene_cache:
                 document = Document.load(source_path)
-                scene_cache[swf] = (document, export_map(document), Renderer(document))
-            document, exports, renderer = scene_cache[swf]
+                renderer = Renderer(document)
+                texture_probes = probe_scene_textures(document)
+                fallbacks = install_safe_atlas_fallback(renderer, document)
+                scene_cache[swf] = (document, export_map(document), renderer, texture_probes, fallbacks)
+            document, exports, renderer, texture_probes, fallbacks = scene_cache[swf]
+            row["scene_texture_probe"] = texture_probes
             resource_id = exports.get(movieclip)
             if resource_id is None:
                 row["status"] = "EXPORT_NOT_FOUND"
@@ -231,8 +306,8 @@ def main() -> int:
                 row["nearby_exports"] = [name for name in exports if movieclip.casefold() in name.casefold()][:30]
                 results.append(row)
                 continue
-            row["render"] = render_movieclip(document, renderer, resource_id, out_dir, movieclip)
-            row["status"] = "RENDERED"
+            row["render"] = render_movieclip(document, renderer, resource_id, out_dir, movieclip, fallbacks)
+            row["status"] = "RENDERED_WITH_TEXTURE_FALLBACK" if fallbacks else "RENDERED"
         except Exception as exc:
             row["error"] = f"{type(exc).__name__}: {exc}"
             row["exception_type"] = type(exc).__name__
@@ -261,7 +336,7 @@ def main() -> int:
             "source_scene_count": len(source_records),
             "source_scenes_verified": sum(x.get("status") == "VERIFIED" for x in source_records.values()),
         },
-        "status": "RENDERED" if references and rendered == len(references) else "PARTIAL",
+        "status": "RENDERED" if references and rendered == len(references) and not any(x.get("render", {}).get("texture_fallbacks") for x in results) else "PARTIAL",
         "limitations": [
             "This renders authored SWF movieclip assets as reference frames.",
             "It does not simulate emitter spawning, particle motion, collision, depth, or runtime attachment.",
