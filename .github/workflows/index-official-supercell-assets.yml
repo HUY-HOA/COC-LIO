@@ -145,6 +145,7 @@ jobs:
             --particle-effects-csv artifacts/official-supercell-visual-assets/config/decoded/csv/particle_effects_3d.csv \
             --exports-list artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt \
             --scene-compat-report artifacts/official-supercell-visual-assets/scene-info/sc-v6-compatibility.json \
+            --texture-decode-report artifacts/official-supercell-visual-assets/scene-info/sctx-render-report.json \
             --raw-root artifacts/official-supercell-visual-assets/raw \
             --renders-dir artifacts/official-supercell-visual-assets/renders \
             --output artifacts/official-supercell-visual-assets/building-visual-manifest.json \
