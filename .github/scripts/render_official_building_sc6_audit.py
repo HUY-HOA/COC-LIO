@@ -578,31 +578,9 @@ def main() -> int:
         overlay_frames = resource_frame_count(main_doc, overlay_id)
         base_frames = resource_frame_count(base_doc, base_id)
         chosen_frame = overlay_frames - 1 if stop_to_last else 0
-        overlay_frames_to_render = list(range(overlay_frames)) if args.all_frames else [chosen_frame]
-
         # One common coordinate rectangle ensures the base and building use
         # the same in-game origin and scale. Bounds are calculated with the
         # decoded SC6 matrices and resolved frame placements.
-        full_bounds = base_renderer.bounds(base_id, 0)
-        for frame_index in range(overlay_frames):
-            full_bounds = full_bounds.united(main_renderer.bounds(overlay_id, frame_index))
-
-        frame_images = []
-        frame_details = []
-        for frame_index in overlay_frames_to_render:
-            combined, details = render_composite(
-                base_renderer,
-                base_id,
-                main_renderer,
-                overlay_id,
-                frame_index,
-                1.0,
-            )
-            frame_images.append(combined)
-            frame_details.append(details)
-
-        # Re-render selected frame with the full animation union bounds so
-        # contact sheets and the final image do not jump/crop between frames.
         base_qimage, _ = base_renderer.render(base_id, 0, bounds=full_bounds, scale=1.0)
         base_image = pil_image(base_qimage)
         all_frame_images = []
