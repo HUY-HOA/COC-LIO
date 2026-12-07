@@ -206,18 +206,31 @@ def main() -> None:
     # Compact runtime metadata only. No image content is placed in source or APK.
     runtime_items = {}
     for item in item_records:
-        if not item["images"]:
-            continue
+        runtime_images = []
+        for image in item["images"]:
+            is_entity_icon = image["level"] is None
+            runtime_images.append({
+                "level": image["level"],
+                "assetType": "ENTITY_ICON" if is_entity_icon else "LEVEL_ARTWORK",
+                "assetId": image["asset_id"],
+                "title": image["title"],
+                "sourceProvider": "Supercell",
+                "sourceType": image["source_type"],
+                "sourceUrl": image["source_url"],
+                "url": image["url"],
+                "verificationStatus": "VERIFIED",
+            })
         runtime_items[str(item["dataId"])] = {
             "name": item["name"],
-            "images": [
-                {"level": image["level"], "url": image["url"]}
-                for image in item["images"]
-            ],
+            "category": item["category"],
+            "base": item["base"],
+            "availability": "AVAILABLE" if runtime_images else "NOT_AVAILABLE",
+            "verificationStatus": "VERIFIED" if runtime_images else "NOT_AVAILABLE",
+            "images": runtime_images,
         }
 
     runtime_manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "source": "Supercell official Clash of Clans FanKit and Support/News",
         "game_version": fingerprint_meta["version"],
         "game_fingerprint_sha1": fingerprint_meta["sha1"],
