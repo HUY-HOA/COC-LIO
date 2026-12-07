@@ -119,6 +119,32 @@ if audit.get("image_width_parameter") != 384:
 
 items = audit.get("items", [])
 runtime_items = runtime.get("items", {})
+
+# Validate artwork levels against the actual game-data records, not only against
+# the image manifest. Official artwork for a real object can still be mapped
+# to the wrong upgrade level.
+catalog_dir = ROOT / "app/src/main/assets/coc_upgrade"
+catalog_records = {}
+catalog_part_files = sorted(catalog_dir.glob("part-*.json"))
+expected_catalog_part_names = [f"part-{index:02d}.json" for index in range(1, len(catalog_part_files) + 1)]
+if [path.name for path in catalog_part_files] != expected_catalog_part_names or len(catalog_part_files) != 19:
+    fail("Upgrade catalog must contain the 19 contiguous part-XX.json files.")
+for catalog_part in catalog_part_files:
+    try:
+        catalog_doc = json.loads(catalog_part.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        fail(f"Cannot read upgrade catalog {catalog_part.name}: {error}")
+        continue
+    for game_item in catalog_doc.get("items", []):
+        if not isinstance(game_item, dict) or not isinstance(game_item.get("dataId"), int):
+            fail(f"Invalid catalog entry in {catalog_part.name}.")
+            continue
+        game_id = str(game_item["dataId"])
+        if game_id in catalog_records:
+            fail(f"Duplicate catalog dataId while validating artwork: {game_id}")
+            continue
+        catalog_records[game_id] = game_item
+
 if not isinstance(items, list) or not isinstance(runtime_items, dict):
     fail("Artwork catalogue and runtime item index must be valid list/object values.")
     items = []
@@ -140,7 +166,20 @@ for item in items:
     if not isinstance(images, list):
         fail(f"Artwork catalogue item {data_id} has an invalid images list.")
         continue
-    expected_runtime_ids.add(str(data_id))
+    data_id_key = str(data_id)
+    expected_runtime_ids.add(data_id_key)
+    game_item = catalog_records.get(data_id_key)
+    if game_item is None:
+        fail(f"Artwork manifest contains dataId {data_id} that is missing from the game catalog.")
+    else:
+        for field in ("name", "category", "base"):
+            if item.get(field) != game_item.get(field):
+                fail(f"Artwork metadata for dataId {data_id} does not match catalog field {field}.")
+        valid_game_levels = {
+            row.get("level")
+            for row in game_item.get("levels", [])
+            if isinstance(row, dict) and isinstance(row.get("level"), int)
+        }
     if images:
         matched_count += 1
 
@@ -174,6 +213,12 @@ for item in items:
         if source_type in {"official_supercell_support", "official_supercell_blog"}:
             fallback_count += 1
         asset_type = "ENTITY_ICON" if image.get("level") is None else "LEVEL_ARTWORK"
+        image_level = image.get("level")
+        if image_level is not None:
+            if not isinstance(image_level, int):
+                fail(f"Artwork dataId {data_id} has a non-integer level.")
+            elif game_item is not None and image_level not in valid_game_levels:
+                fail(f"Artwork dataId {data_id} maps level {image_level}, which does not exist in the game catalog.")
         expected_runtime_images.append({
             "level": image.get("level"),
             "assetType": asset_type,
