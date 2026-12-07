@@ -732,6 +732,7 @@ private fun CocLioApp(
     var jsonSection by rememberSaveable { mutableStateOf(0) }
     val navigationItems = listOf(
         AppNavigationItem("history", "JSON", 2),
+        AppNavigationItem("mechanics", "Cơ chế", 6),
         AppNavigationItem("lookup", "Tra cứu", 5),
         AppNavigationItem("settings", "Cài đặt", 4)
     )
@@ -1072,6 +1073,7 @@ private fun CocLioApp(
                         "buildings" -> Icons.Outlined.AccountBalanceWallet
                         "history" -> Icons.Outlined.Code
                         "lookup" -> Icons.Outlined.MilitaryTech
+                        "mechanics" -> Icons.Outlined.Info
                         else -> Icons.Outlined.Settings
                     }
                     NavigationBarItem(
@@ -1288,6 +1290,7 @@ private fun CocLioApp(
                         }
                     )
                     5 -> CocApiLookupScreen()
+                    6 -> SupercellMechanicsScreen()
                     }
 
             }
