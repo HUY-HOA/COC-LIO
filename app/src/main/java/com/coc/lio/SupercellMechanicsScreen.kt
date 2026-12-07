@@ -315,6 +315,26 @@ private fun derivedMechanicLabel(field: String): String = when (field) {
     else -> field
 }
 
+
+internal fun mechanicsLinkStatus(
+    resolved: Boolean,
+    hasLevelMatch: Boolean,
+    levelMatch: Boolean
+): String = when {
+    !resolved -> "chưa nối"
+    hasLevelMatch && !levelMatch -> "đã nối tham chiếu • cấp dự phòng"
+    hasLevelMatch -> "đã nối đúng cấp"
+    else -> "đã nối"
+}
+
+private fun mechanicsLevelMappingLabel(value: String): String = when (value) {
+    "exact" -> "khớp chính xác"
+    "matched_by_fallback_search" -> "khớp qua dò dự phòng"
+    "highest_available_level_at_or_below_requested" -> "lấy cấp cao nhất không vượt cấp yêu cầu"
+    "lowest_available_level_fallback" -> "lấy cấp thấp nhất làm dự phòng"
+    else -> value
+}
+
 private fun linkedMechanicsDisplayLines(linksJson: String): List<String> {
     val root = runCatching { JSONObject(linksJson) }.getOrNull() ?: return emptyList()
     val output = mutableListOf<String>()
@@ -323,9 +343,18 @@ private fun linkedMechanicsDisplayLines(linksJson: String): List<String> {
         val name = entry.optString("name").ifBlank {
             entry.optString("field").ifBlank { entry.optString("source_field").ifBlank { "Không rõ" } }
         }
-        val status = if (entry.optBoolean("resolved", true)) "đã nối" else "chưa nối"
+        val hasLevelMatch = entry.has("level_match")
+        val levelMatch = entry.optBoolean("level_match", false)
+        val status = mechanicsLinkStatus(
+            resolved = entry.optBoolean("resolved", true),
+            hasLevelMatch = hasLevelMatch,
+            levelMatch = levelMatch
+        )
         val metadata = buildList {
             entry.optString("field").takeIf { it.isNotBlank() }?.let { add("trường " + it) }
+            entry.optString("level_mapping").takeIf { it.isNotBlank() }?.let {
+                add("cách nối " + mechanicsLevelMappingLabel(it))
+            }
             entry.optString("source_field").takeIf { it.isNotBlank() }?.let { add("nguồn " + it) }
             entry.optString("requested_level").takeIf { it.isNotBlank() }?.let { add("cấp yêu cầu " + it) }
             entry.optString("resolved_level").takeIf { it.isNotBlank() }?.let { add("cấp khớp " + it) }
