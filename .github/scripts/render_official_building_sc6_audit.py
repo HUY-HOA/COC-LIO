@@ -164,27 +164,50 @@ def check_source_file(
     safe = PurePosixPath(embedded_path)
     if safe.is_absolute() or ".." in safe.parts:
         raise ValueError(f"Unsafe asset path {embedded_path}")
-    local = raw_root.joinpath(*safe.parts)
     row = download_rows.get(embedded_path)
     if row is None:
         raise RuntimeError(f"Source path not present in verified download manifest: {embedded_path}")
+
+    saved_path = row.get("saved_path") or embedded_path
+    saved_safe = PurePosixPath(saved_path)
+    if saved_safe.is_absolute() or ".." in saved_safe.parts:
+        raise ValueError(f"Unsafe saved asset path {saved_path}")
+    local = raw_root.joinpath(*saved_safe.parts)
     if not local.is_file():
         raise FileNotFoundError(local)
-    actual = sha1(local)
-    expected = str(row.get("verified_sha1") or row.get("expected_sha1") or "").lower()
-    if not expected or actual != expected:
+
+    expected_remote_sha1 = str(row.get("expected_sha1") or "").lower()
+    verified_remote_sha1 = str(row.get("verified_sha1") or "").lower()
+    if not expected_remote_sha1 or expected_remote_sha1 != verified_remote_sha1:
+        raise RuntimeError(f"Remote asset SHA-1 was not verified for {embedded_path}")
+
+    actual_payload_sha256 = hashlib.sha256(local.read_bytes()).hexdigest()
+    expected_payload_sha256 = str(row.get("payload_sha256") or "").lower()
+    if not expected_payload_sha256 or actual_payload_sha256 != expected_payload_sha256:
         raise RuntimeError(
-            f"SHA-1 mismatch for {embedded_path}: expected {expected}, got {actual}"
+            f"Extracted payload SHA-256 mismatch for {embedded_path}: "
+            f"expected {expected_payload_sha256}, got {actual_payload_sha256}"
+        )
+
+    wrapper_bytes = int(row.get("wrapper_header_bytes") or 0)
+    local_payload_sha1 = sha1(local)
+    if wrapper_bytes == 0 and local_payload_sha1 != expected_remote_sha1:
+        raise RuntimeError(
+            f"Unwrapped source SHA-1 mismatch for {embedded_path}: "
+            f"expected {expected_remote_sha1}, got {local_payload_sha1}"
         )
     return {
         "embedded_path": embedded_path,
+        "saved_path": saved_path,
         "local_path": str(local),
-        "expected_sha1": expected,
-        "actual_sha1": actual,
-        "sha1_verified": True,
+        "remote_sha1": expected_remote_sha1,
+        "remote_sha1_verified_by_downloader": True,
+        "wrapper_header_bytes_removed": wrapper_bytes,
+        "saved_payload_sha1": local_payload_sha1,
+        "saved_payload_sha256": actual_payload_sha256,
+        "saved_payload_sha256_verified": True,
         "bytes": local.stat().st_size,
     }
-
 
 def resource_frame_count(doc: Document, resource_id: int) -> int:
     kind, _raw = doc.index[resource_id]
@@ -620,8 +643,12 @@ def main() -> int:
             "selected_animation_state": selected_state,
             "overlay_scene": main_rel,
             "base_scene": base_rel,
-            "overlay_scene_sha1": main_source["actual_sha1"],
-            "base_scene_sha1": base_source["actual_sha1"],
+            "overlay_scene_sha1": main_source["remote_sha1"],
+            "base_scene_sha1": base_source["remote_sha1"],
+            "overlay_scene_payload_sha256": main_source["saved_payload_sha256"],
+            "base_scene_payload_sha256": base_source["saved_payload_sha256"],
+            "overlay_scene_wrapper_header_bytes_removed": main_source["wrapper_header_bytes_removed"],
+            "base_scene_wrapper_header_bytes_removed": base_source["wrapper_header_bytes_removed"],
             "overlay_textures": main_textures,
             "base_textures": base_textures,
             "overlay_frame_count": overlay_frames,
