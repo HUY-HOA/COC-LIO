@@ -8,6 +8,10 @@ on:
       - "app/src/main/**/*.kt"
       - "app/src/main/res/**/*.xml"
       - "app/src/main/assets/coc_upgrade/*.json"
+      - "app/src/main/assets/supercell-mechanics/*.b64"
+      - "docs/COC_CURRENT_VERIFIED_SUPERCELL_SNAPSHOT.json"
+      - ".github/scripts/validate_bundled_mechanics_assets.py"
+      - ".github/scripts/package_android_mechanics_catalog.py"
       - "app/src/test/**/*.kt"
       - "app/build.gradle.kts"
       - "build.gradle.kts"
@@ -21,10 +25,15 @@ on:
   push:
     branches:
       - main
+      - feat/official-supercell-hidden-data-extraction
     paths:
       - "app/src/main/**/*.kt"
       - "app/src/main/res/**/*.xml"
       - "app/src/main/assets/coc_upgrade/*.json"
+      - "app/src/main/assets/supercell-mechanics/*.b64"
+      - "docs/COC_CURRENT_VERIFIED_SUPERCELL_SNAPSHOT.json"
+      - ".github/scripts/validate_bundled_mechanics_assets.py"
+      - ".github/scripts/package_android_mechanics_catalog.py"
       - "app/src/test/**/*.kt"
       - "app/build.gradle.kts"
       - "build.gradle.kts"
@@ -52,6 +61,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Verify bundled Supercell mechanics against the verified official snapshot
+        run: python3 .github/scripts/validate_bundled_mechanics_assets.py
 
       - name: Install image validation dependency
         run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0

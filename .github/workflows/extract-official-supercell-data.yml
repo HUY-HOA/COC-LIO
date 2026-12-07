@@ -1,0 +1,178 @@
+name: Extract official Supercell hidden game data
+
+on:
+  push:
+    branches:
+      - feat/official-supercell-hidden-data-extraction
+  workflow_dispatch:
+    inputs:
+      fingerprint:
+        description: "Verified Supercell CDN fingerprint for the current known game-data snapshot"
+        required: true
+        type: string
+        default: "0f8af5ebc59dc7b88f884643c1fb8b57928113d6"
+      expected_version:
+        description: "Expected version reported by Supercell fingerprint.json; mismatch stops extraction"
+        required: true
+        type: string
+        default: "19.32.5"
+      baseline_fingerprint:
+        description: "Optional older official CDN fingerprint to compare against"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout COC-LIO
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install optional decoders
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install zstandard
+          python -m pip install pylzham || echo "pylzham unavailable; extraction will fail only if an SCLZ file is encountered"
+
+      - name: Download from Supercell CDN and verify SHA-1
+        env:
+          FINGERPRINT: ${{ inputs.fingerprint || '0f8af5ebc59dc7b88f884643c1fb8b57928113d6' }}
+          EXPECTED_VERSION: ${{ inputs.expected_version || '19.32.5' }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/extract_official_supercell_data.py \
+            --fingerprint "$FINGERPRINT" \
+            --expected-version "$EXPECTED_VERSION" \
+            --output-dir artifacts/official-supercell-data
+
+      - name: Build normalized mechanics atlas and linked references
+        env:
+          FINGERPRINT: ${{ inputs.fingerprint || '0f8af5ebc59dc7b88f884643c1fb8b57928113d6' }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_mechanics_atlas.py \
+            --decoded-dir artifacts/official-supercell-data/decoded \
+            --output-dir artifacts/official-supercell-data/normalized \
+            --fingerprint "$FINGERPRINT" \
+            --retrieved-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python .github/scripts/validate_official_mechanics_atlas.py \
+            --atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \
+            --provenance artifacts/official-supercell-data/provenance.json
+
+      - name: Build full catalog for all official CSV tables
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_full_official_config_catalog.py \
+            --decoded-dir artifacts/official-supercell-data/decoded \
+            --output-dir artifacts/official-supercell-data/normalized/full-catalog \
+            --provenance artifacts/official-supercell-data/provenance.json
+          python .github/scripts/validate_full_official_config_catalog.py \
+            --catalog-dir artifacts/official-supercell-data/normalized/full-catalog \
+            --provenance artifacts/official-supercell-data/provenance.json
+
+      - name: Build data-confidence and lifecycle audit
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_data_audit.py \
+            --catalog-dir artifacts/official-supercell-data/normalized/full-catalog \
+            --mechanics-atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \
+            --provenance artifacts/official-supercell-data/provenance.json \
+            --output-dir artifacts/official-supercell-data/normalized/data-confidence
+
+      - name: Cross-check extracted values against official Supercell balance notes
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_balance_crosscheck.py \
+            --records artifacts/official-supercell-data/normalized/full-catalog/all-config-records.jsonl \
+            --provenance artifacts/official-supercell-data/provenance.json \
+            --output-dir artifacts/official-supercell-data/normalized/data-confidence
+
+      - name: Cross-check Town Hall 19 configuration against official Clash of Titans notes
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_update_crosscheck.py \
+            --records artifacts/official-supercell-data/normalized/full-catalog/all-config-records.jsonl \
+            --provenance artifacts/official-supercell-data/provenance.json \
+            --output-dir artifacts/official-supercell-data/normalized/data-confidence
+
+      - name: Self-test official snapshot comparison
+        run: python .github/scripts/compare_official_snapshots.py --self-test
+
+      - name: Compare against an optional older official snapshot
+        if: ${{ inputs.baseline_fingerprint != '' }}
+        env:
+          BASELINE_FINGERPRINT: ${{ inputs.baseline_fingerprint }}
+          CURRENT_FINGERPRINT: ${{ inputs.fingerprint || '0f8af5ebc59dc7b88f884643c1fb8b57928113d6' }}
+        run: |
+          set -euo pipefail
+          if [ "$BASELINE_FINGERPRINT" = "$CURRENT_FINGERPRINT" ]; then
+            echo "Baseline and current fingerprints are identical; no diff requested."
+            exit 1
+          fi
+          python .github/scripts/extract_official_supercell_data.py \
+            --fingerprint "$BASELINE_FINGERPRINT" \
+            --output-dir artifacts/baseline-official-supercell-data
+          python .github/scripts/build_full_official_config_catalog.py \
+            --decoded-dir artifacts/baseline-official-supercell-data/decoded \
+            --output-dir artifacts/baseline-official-supercell-data/normalized/full-catalog \
+            --provenance artifacts/baseline-official-supercell-data/provenance.json
+          python .github/scripts/validate_full_official_config_catalog.py \
+            --catalog-dir artifacts/baseline-official-supercell-data/normalized/full-catalog \
+            --provenance artifacts/baseline-official-supercell-data/provenance.json
+          python .github/scripts/compare_official_snapshots.py \
+            --old-catalog-dir artifacts/baseline-official-supercell-data/normalized/full-catalog \
+            --new-catalog-dir artifacts/official-supercell-data/normalized/full-catalog \
+            --old-provenance artifacts/baseline-official-supercell-data/provenance.json \
+            --new-provenance artifacts/official-supercell-data/provenance.json \
+            --output-dir artifacts/official-supercell-data/normalized/data-confidence/snapshot-diff
+
+      - name: Package offline Android mechanics catalogue
+        run: |
+          set -euo pipefail
+          python .github/scripts/package_android_mechanics_catalog.py \
+            --atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \
+            --manifest artifacts/official-supercell-data/fingerprint.json \
+            --output-dir app/src/main/assets/supercell-mechanics
+
+      - name: Validate bundled Android mechanics before publishing
+        run: python .github/scripts/validate_bundled_mechanics_assets.py
+
+      - name: Publish verified Android mechanics assets to the PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app/src/main/assets/supercell-mechanics
+          if git diff --cached --quiet; then
+            echo "Android mechanics assets are already up to date."
+            exit 0
+          fi
+          git commit -m "chore: refresh bundled Supercell mechanics catalogue"
+          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" push origin "HEAD:refs/heads/feat/official-supercell-hidden-data-extraction"
+
+      - name: Upload extraction report and source snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coc-lio-official-supercell-data
+          path: |
+            artifacts/official-supercell-data/
+            artifacts/baseline-official-supercell-data/
+            app/src/main/assets/supercell-mechanics/
+          if-no-files-found: warn
+          retention-days: 7

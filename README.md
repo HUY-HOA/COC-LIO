@@ -2,6 +2,11 @@
 
 AILIO là thương hiệu phát triển dự án Android COC-LIO, ứng dụng theo dõi tiến trình làng Clash of Clans từ JSON do chính game xuất ra.
 
+
+## Official Supercell hidden data and visual audit
+
+The PR also includes a provenance-first audit of the official 19.32.5 asset fingerprint, skin-to-model/texture/animation references, selected GLB conversions and reference renders. See [the full 3D and visual audit](docs/COC-LIO-OFFICIAL-3D-VISUAL-AUDIT.md). The CI artifact contains the downloaded official sources, SHA-1/SHA-256 manifests, converted sample GLBs, preview renders, particle movieclip sheets and SC6 Town Hall reference renders.
+
 ## Quy chuẩn tài sản dùng chung
 
 Mọi ứng dụng AILIO phải tuân thủ [Quy chuẩn nguồn tài sản hình ảnh và thương hiệu](https://github.com/HUY-HOA/COC-LIO/blob/main/docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md). Đối với COC-LIO, hình ảnh Clash of Clans chỉ được dùng từ nguồn Supercell chính thức và trong phạm vi Fan Content Policy cho phép. Không lấy artwork từ kho cộng đồng, wiki, fandom, Pinterest hoặc nguồn re-upload. Tài liệu này là nguồn quy chuẩn chuẩn dùng chung cho cả hệ sinh thái.
@@ -59,6 +64,15 @@ COC-LIO có tab **Tra cứu** riêng trong Android, sử dụng API công khai �
 GitHub Actions tạo APK Release có chữ ký khi quy trình build được kích hoạt theo yêu cầu. APK được lưu dưới dạng artifact của lần chạy trong 1 ngày. Dùng cùng khóa ký Release cho các bản cập nhật để có thể cài đè phiên bản cũ.
 
 ## Nguồn dữ liệu và giới hạn
+
+### Rà soát thông số kỹ thuật trực tiếp từ Supercell
+
+Repository có workflow **Extract official Supercell hidden game data** tại tab Actions. Workflow tải manifest và CSV trực tiếp từ game-assets.clashofclans.com, xác minh SHA-1 từng tệp theo manifest, giải nén, khôi phục ô trống kế thừa theo cấp và chuẩn hóa các bảng chiến đấu thành atlas có liên kết giữa công trình, quân, kỹ năng, đạn, vũ khí, phép, bẫy, Squad và Guardian.
+
+Bản snapshot Supercell được kiểm chứng ngày 06/12/2026 có `fingerprint.json.version = 19.32.5`, fingerprint `0f8af5ebc59dc7b88f884643c1fb8b57928113d6`; trường `sha` của manifest khớp fingerprint. Pipeline xác minh SHA-1 thành công 121/121 CSV, không có tệp lỗi. Workflow bắt buộc phiên bản manifest khớp `expected_version` trước khi tiếp tục. Metadata snapshot: [COC_CURRENT_VERIFIED_SUPERCELL_SNAPSHOT.json](docs/COC_CURRENT_VERIFIED_SUPERCELL_SNAPSHOT.json). Xem [hướng dẫn và giới hạn dữ liệu Supercell](docs/OFFICIAL_SUPERCELL_HIDDEN_DATA.md). Artifact còn có chỉ mục chuyên biệt: 3.559 dòng AttackSpeed/AltAttackSpeed, 609 tốc độ đạn và 2.239 giá trị sát thương/cơ chế sát thương. Danh mục tổng thể lập chỉ mục đủ 121 CSV với 51.876 bản ghi hàng hiệu lực, 3.886 định nghĩa trường theo bảng, chỉ mục chi phí/nâng cấp và chỉ mục cấu hình chiến đấu.
+
+Pipeline này chỉ tạo Artifact kiểm toán, không tự động ghi đè danh mục nâng cấp hoặc thay đổi dữ liệu đang dùng trong APK. Giá trị RAW, dữ liệu DERIVED và trường chưa xác minh phải được tách riêng trước khi tích hợp UI.
+
 
 - Quy tắc đọc JSON tham khảo hướng dẫn nhập/xuất làng và tài liệu dữ liệu cộng đồng; các tham chiếu cộng đồng về ID/tên chỉ là dữ liệu đối chiếu, không phải nguồn được phép cho artwork.
 - Tên theo ID hiện dùng bảng đối chiếu; ID chưa biết vẫn được giữ lại và hiển thị dưới dạng mã số.

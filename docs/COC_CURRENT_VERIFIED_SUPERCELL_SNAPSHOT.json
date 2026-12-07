@@ -1,0 +1,16 @@
+{
+  "game": "Clash of Clans",
+  "source": "Supercell official game asset CDN",
+  "asset_version": "19.32.5",
+  "fingerprint": "0f8af5ebc59dc7b88f884643c1fb8b57928113d6",
+  "manifest_url": "https://game-assets.clashofclans.com/0f8af5ebc59dc7b88f884643c1fb8b57928113d6/fingerprint.json",
+  "manifest_sha256": "2d8fdac99ff650710dbbaefeb5f623eac4bc8933bcf5788d1d3a6f4a8fcda1d6",
+  "manifest_declared_sha": "0f8af5ebc59dc7b88f884643c1fb8b57928113d6",
+  "manifest_file_count": 10899,
+  "csv_files_selected": 121,
+  "csv_files_sha1_verified": 121,
+  "csv_failures": 0,
+  "verified_at_utc": "2026-12-06T19:43:37.840259+00:00",
+  "verification": "PASS",
+  "scope_note": "Latest verified Supercell asset snapshot in this COC-LIO pipeline as of verified_at_utc. This pointer is not a live latest-version discovery endpoint; any newer client snapshot must be read from that exact official client fingerprint.json and re-verified."
+}
