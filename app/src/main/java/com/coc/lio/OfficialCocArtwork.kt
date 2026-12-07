@@ -7,8 +7,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.disk.DiskCache
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.coc.lio.data.VillageItem
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -54,6 +59,24 @@ internal object OfficialCocArtwork {
 
     @Volatile
     private var cachedManifest: JSONObject? = null
+
+    @Volatile
+    private var cachedImageLoader: ImageLoader? = null
+
+    fun imageLoader(context: Context): ImageLoader {
+        cachedImageLoader?.let { return it }
+        return synchronized(this) {
+            cachedImageLoader ?: ImageLoader.Builder(context.applicationContext)
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(File(context.cacheDir, "official-coc-artwork"))
+                        .maxSizeBytes(128L * 1024L * 1024L)
+                        .build()
+                }
+                .build()
+                .also { cachedImageLoader = it }
+        }
+    }
 
     private fun manifest(context: Context): JSONObject? {
         cachedManifest?.let { return it }
@@ -185,8 +208,17 @@ internal fun CocCatalogArtwork(
     }
 
     if (resolution.isVerified && resolution.url != null) {
+        val imageRequest = remember(resolution.url) {
+            ImageRequest.Builder(context)
+                .data(resolution.url)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
         AsyncImage(
-            model = resolution.url,
+            model = imageRequest,
+            imageLoader = OfficialCocArtwork.imageLoader(context),
             contentDescription = buildString {
                 append(item.name)
                 item.level?.let { append(" — cấp $it") }
