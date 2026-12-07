@@ -95,7 +95,50 @@ def main():
 
     effect_names = {r.get("Name", "") for r in effects if r.get("Name")}
     effect_emitters = sorted({r.get("Emitter", "") for r in effects if r.get("Emitter")})
+    effect_rows_by_emitter = {}
+    for row in effects:
+        emitter_name = row.get("Emitter", "")
+        if emitter_name:
+            effect_rows_by_emitter.setdefault(emitter_name, []).append(row)
     emitter_presence = [{"emitter": name, "present_in_flexbuffers_root": name in emitter_defs} for name in effect_emitters]
+    emitter_catalog = []
+    emitter_summary_rows = []
+    for emitter_name in effect_emitters:
+        definition = emitter_defs.get(emitter_name)
+        definition = definition if isinstance(definition, dict) else None
+        emitter_block = (definition or {}).get("emitter", {}) or {}
+        render_block = (definition or {}).get("render", {}) or {}
+        components = emitter_block.get("components", []) or []
+        spawn_rate = next((x for x in components if x.get("__class") == "SpawnRate"), {})
+        spawn_burst = next((x for x in components if x.get("__class") == "SpawnBurst"), {})
+        movieclips = (definition or {}).get("movieclip", []) or []
+        linked_effects = effect_rows_by_emitter.get(emitter_name, [])
+        emitter_catalog.append({
+            "emitter_name": emitter_name,
+            "present_in_flexbuffers_root": definition is not None,
+            "effect_rows": linked_effects,
+            "definition": definition,
+        })
+        emitter_summary_rows.append({
+            "emitter_name": emitter_name,
+            "present_in_flexbuffers_root": definition is not None,
+            "effect_row_count": len(linked_effects),
+            "effect_names": json.dumps(sorted({x.get("Name", "") for x in linked_effects if x.get("Name")}), ensure_ascii=False),
+            "global_ids": json.dumps(sorted({x.get("GlobalID", "") for x in linked_effects if x.get("GlobalID")}), ensure_ascii=False),
+            "emitter_data_version": (definition or {}).get("emitterDataVersion"),
+            "max_particle_count": emitter_block.get("maxParticleCount"),
+            "lifetime": emitter_block.get("lifetime"),
+            "gravity": json.dumps(emitter_block.get("gravity"), ensure_ascii=False),
+            "follow_emitter": emitter_block.get("followEmitter"),
+            "emitter_loop": emitter_block.get("emitterLoop"),
+            "spawn_rate": spawn_rate.get("spawnRate"),
+            "spawn_rate_duration": spawn_rate.get("duration"),
+            "spawn_rate_infinite": spawn_rate.get("infinite"),
+            "spawn_burst": json.dumps(spawn_burst, ensure_ascii=False),
+            "component_classes": json.dumps([x.get("__class") for x in components], ensure_ascii=False),
+            "movieclips": json.dumps(movieclips, ensure_ascii=False),
+            "render": json.dumps(render_block, ensure_ascii=False),
+        })
 
     env_assets = []
     for row in environments:
@@ -149,6 +192,25 @@ def main():
             "Only the separate sample audit records actual verified conversion and preview rendering.",
         ],
     }
+    emitter_json_path = output_dir / "official-particle-emitter-catalog.json"
+    emitter_json_path.write_text(json.dumps({
+        "source": "Supercell official Clash of Clans CDN snapshot",
+        "game_data_version": a.game_data_version,
+        "fingerprint_sha1": a.fingerprint,
+        "effect_row_count": len(effects),
+        "unique_emitter_count": len(effect_emitters),
+        "referenced_emitters_found": sum(x["present_in_flexbuffers_root"] for x in emitter_presence),
+        "emitters": emitter_catalog,
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    emitter_csv_path = output_dir / "official-particle-emitter-summary.csv"
+    emitter_fields = list(emitter_summary_rows[0].keys()) if emitter_summary_rows else ["emitter_name"]
+    with emitter_csv_path.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=emitter_fields)
+        writer.writeheader()
+        writer.writerows(emitter_summary_rows)
+
+    report["particle_effect_catalog"]["emitter_catalog_json"] = str(emitter_json_path)
+    report["particle_effect_catalog"]["emitter_summary_csv"] = str(emitter_csv_path)
     json_path = output_dir / "official-odin-glb-inventory.json"
     json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
@@ -158,6 +220,8 @@ def main():
         "unique_emitters": len(effect_emitters),
         "emitters_found": report["particle_effect_catalog"]["emitters_present_in_flexbuffers"],
         "emitter_defs": len(emitter_defs),
+        "emitter_catalog_json": str(emitter_json_path),
+        "emitter_summary_csv": str(emitter_csv_path),
     }, ensure_ascii=False, indent=2))
     return 0
 
