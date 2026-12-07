@@ -181,7 +181,6 @@ def main() -> int:
     references = emitter_report.get("movieclip_swf_references", [])
 
     app = QApplication.instance() or QApplication([])
-    del app
     scene_cache: dict[str, tuple[Document, dict[str, int], Renderer]] = {}
     source_records: dict[str, dict] = {}
     results = []
