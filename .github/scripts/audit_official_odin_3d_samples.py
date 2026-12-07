@@ -193,8 +193,15 @@ def main():
     skin_entries=skin_manifest.get("skins", [])
     skins_by_geometry={}
     for skin in skin_entries:
-        if skin.get("is_default_skin") is True and skin.get("geometry"):
-            skins_by_geometry.setdefault(skin["geometry"], []).append(skin)
+        media_refs = skin.get("asset_references", [])
+        geometry = skin.get("geometry") or next(
+            (item.get("path") for item in media_refs if item.get("role") == "geometry"),
+            None,
+        )
+        if skin.get("is_default_skin") is True and geometry:
+            normalized_skin = dict(skin)
+            normalized_skin["geometry"] = geometry
+            skins_by_geometry.setdefault(geometry, []).append(normalized_skin)
     sample_skin_ids={
         "sc3d/apprenticebuilder_default_geo.glb": "52000140",
         "sc3d/dragonduke_default_geo.glb": "52000342",
