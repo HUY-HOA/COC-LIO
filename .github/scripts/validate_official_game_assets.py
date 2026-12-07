@@ -180,27 +180,14 @@ for item in items:
             for row in game_item.get("levels", [])
             if isinstance(row, dict) and isinstance(row.get("level"), int)
         }
-    if images:
-        matched_count += 1
-
     runtime_item = runtime_items.get(str(data_id))
     if not isinstance(runtime_item, dict):
         fail(f"Runtime manifest is missing catalogue item metadata for {data_id}.")
         runtime_item = {}
 
-    expected_availability = "AVAILABLE" if images else "NOT_AVAILABLE"
-    if runtime_item.get("availability") != expected_availability:
-        fail(f"Runtime availability is incorrect for catalogue item {data_id}.")
-    expected_verification = "VERIFIED" if images else "NOT_AVAILABLE"
-    if runtime_item.get("verificationStatus") != expected_verification:
-        fail(f"Runtime verification status is incorrect for catalogue item {data_id}.")
-
-    runtime_images = runtime_item.get("images", [])
-    if not isinstance(runtime_images, list):
-        fail(f"Runtime images are not a list for catalogue item {data_id}.")
-        runtime_images = []
-
     expected_runtime_images = []
+    verified_image_count = 0
+    unresolved_image_count = 0
     for image in images:
         if not isinstance(image, dict):
             fail(f"Catalogue item {data_id} contains an invalid image record.")
@@ -212,24 +199,72 @@ for item in items:
         validate_url(remote_url, source_type, f"Catalogue URL {data_id}", optimized=source_type == "official_fankit")
         if source_type in {"official_supercell_support", "official_supercell_blog"}:
             fallback_count += 1
-        asset_type = "ENTITY_ICON" if image.get("level") is None else "LEVEL_ARTWORK"
+
         image_level = image.get("level")
-        if image_level is not None:
-            if not isinstance(image_level, int):
-                fail(f"Artwork dataId {data_id} has a non-integer level.")
-            elif game_item is not None and image_level not in valid_game_levels:
-                fail(f"Artwork dataId {data_id} maps level {image_level}, which does not exist in the game catalog.")
-        expected_runtime_images.append({
-            "level": image.get("level"),
-            "assetType": asset_type,
+        if image_level is None:
+            expected_type = "ENTITY_ICON"
+            expected_status = "VERIFIED"
+        elif not isinstance(image_level, int):
+            expected_type = "UNRESOLVED"
+            expected_status = "UNRESOLVED"
+            fail(f"Artwork dataId {data_id} has a non-integer level mapping.")
+        elif game_item is not None and image_level in valid_game_levels:
+            expected_type = "LEVEL_ARTWORK"
+            expected_status = "VERIFIED"
+        else:
+            expected_type = "UNRESOLVED"
+            expected_status = "UNRESOLVED"
+
+        if image.get("asset_type") != expected_type:
+            fail(f"Artwork dataId {data_id} level {image_level}: incorrect asset_type; expected {expected_type}.")
+        if image.get("verification_status") != expected_status:
+            fail(f"Artwork dataId {data_id} level {image_level}: incorrect verification_status; expected {expected_status}.")
+        if expected_status == "UNRESOLVED":
+            unresolved_image_count += 1
+            if image.get("unresolved_reason") != "FANKIT_LEVEL_NOT_PRESENT_IN_GAME_CATALOG":
+                fail(f"Artwork dataId {data_id} level {image_level}: unresolved reason is missing.")
+        else:
+            verified_image_count += 1
+
+        runtime_image = {
+            "level": image_level,
+            "assetType": expected_type,
             "assetId": image.get("asset_id"),
             "title": image.get("title", ""),
             "sourceProvider": "Supercell",
             "sourceType": source_type,
             "sourceUrl": source_url,
             "url": remote_url,
-            "verificationStatus": "VERIFIED",
-        })
+            "verificationStatus": expected_status,
+        }
+        if image.get("unresolved_reason"):
+            runtime_image["unresolvedReason"] = image["unresolved_reason"]
+        expected_runtime_images.append(runtime_image)
+
+    expected_availability = "AVAILABLE" if verified_image_count else "NOT_AVAILABLE"
+    if verified_image_count and unresolved_image_count:
+        expected_verification = "PARTIALLY_VERIFIED"
+    elif verified_image_count:
+        expected_verification = "VERIFIED"
+    elif unresolved_image_count:
+        expected_verification = "UNRESOLVED"
+    else:
+        expected_verification = "NOT_AVAILABLE"
+    if runtime_item.get("availability") != expected_availability:
+        fail(f"Runtime availability is incorrect for catalogue item {data_id}.")
+    if runtime_item.get("verificationStatus") != expected_verification:
+        fail(f"Runtime verification status is incorrect for catalogue item {data_id}.")
+    if runtime_item.get("verifiedImageCount") != verified_image_count:
+        fail(f"Runtime verified image count is incorrect for catalogue item {data_id}.")
+    if runtime_item.get("unresolvedImageCount") != unresolved_image_count:
+        fail(f"Runtime unresolved image count is incorrect for catalogue item {data_id}.")
+    if verified_image_count:
+        matched_count += 1
+
+    runtime_images = runtime_item.get("images", [])
+    if not isinstance(runtime_images, list):
+        fail(f"Runtime images are not a list for catalogue item {data_id}.")
+        runtime_images = []
 
     expected_runtime_item = {
         "name": item.get("name"),
@@ -237,6 +272,8 @@ for item in items:
         "base": item.get("base"),
         "availability": expected_availability,
         "verificationStatus": expected_verification,
+        "verifiedImageCount": verified_image_count,
+        "unresolvedImageCount": unresolved_image_count,
         "images": expected_runtime_images,
     }
     if runtime_item != expected_runtime_item:
@@ -246,6 +283,21 @@ if audit.get("catalog_item_count") != len(items):
     fail("Audit catalogue item count does not match the item list.")
 if audit.get("catalog_items_matched") != matched_count:
     fail("Audit catalogue matched count does not match verified image records.")
+expected_verified_count = sum(
+    1 for item in items for image in item.get("images", [])
+    if isinstance(image, dict) and image.get("verification_status") == "VERIFIED"
+)
+expected_unresolved_count = sum(
+    1 for item in items for image in item.get("images", [])
+    if isinstance(image, dict) and image.get("verification_status") == "UNRESOLVED"
+)
+if audit.get("verified_catalog_images") != expected_verified_count:
+    fail("Audit verified image count does not match per-image verification states.")
+if audit.get("unresolved_catalog_images") != expected_unresolved_count:
+    fail("Audit unresolved image count does not match per-image verification states.")
+unresolved_mappings = audit.get("unresolved_mappings", [])
+if not isinstance(unresolved_mappings, list) or len(unresolved_mappings) != expected_unresolved_count:
+    fail("Audit unresolved_mappings list does not match unresolved image count.")
 if audit.get("official_supercell_fallback_images") != fallback_count:
     fail("Official Support/Blog fallback count does not match the audit records.")
 if set(runtime_items) != expected_runtime_ids:
