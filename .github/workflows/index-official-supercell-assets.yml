@@ -11,6 +11,7 @@ on:
       - .github/scripts/compare_official_fingerprints.py
       - .github/scripts/render_official_building_sc6_audit.py
       - .github/scripts/audit_official_odin_3d_samples.py
+      - .github/scripts/audit_official_particle_movieclips.py
       - .github/scripts/render_official_glb_preview.py
       - .github/workflows/index-official-supercell-assets.yml
   workflow_dispatch:
@@ -106,6 +107,15 @@ jobs:
             --particle-effects-csv artifacts/official-supercell-visual-assets/config/decoded/csv/particle_effects_3d.csv \
             --output-dir artifacts/official-supercell-visual-assets/odin-reference \
             --blender-script .github/scripts/render_official_glb_preview.py
+
+      - name: Resolve and render official particle movieclips from SC scenes
+        run: |
+          set -euo pipefail
+          python .github/scripts/audit_official_particle_movieclips.py \
+            --raw-root artifacts/official-supercell-visual-assets/raw \
+            --download-manifest artifacts/official-supercell-visual-assets/raw/download-manifest.csv \
+            --emitter-report artifacts/official-supercell-visual-assets/odin-reference/emitters/emitter-detail-audit.json \
+            --output-dir artifacts/official-supercell-visual-assets/particle-movieclips
 
       - name: Compare uploaded APK fingerprint with the CDN snapshot file by file
         run: |
