@@ -188,3 +188,15 @@ Trong Run workflow có thể nhập thêm baseline_fingerprint (fingerprint cũ)
 - snapshot-diff-summary.json và REPORT_SNAPSHOT_DIFF.md: thống kê hai bản.
 
 Nếu không nhập baseline_fingerprint, pipeline vẫn chạy self-test của công cụ so sánh. So sánh asset không đồng nghĩa so sánh trạng thái máy chủ; một bản ghi không còn trong CDN snapshot mới không tự chứng minh entity đã bị xóa khỏi gameplay.
+
+## Tích hợp tra cứu cơ chế trong ứng dụng COC-LIO
+
+Ứng dụng bổ sung mục **Cơ chế** trên thanh điều hướng. Màn hình đọc dữ liệu ngoại tuyến từ `app/src/main/assets/supercell-mechanics/`, cho phép tìm theo tên nội bộ, tên bản địa hóa, GlobalID, TID, tên bảng, tên trường và giá trị; có bộ lọc Công trình, Quân, Anh hùng, Kỹ năng, Đạn và Thần chú. Chọn một bản ghi sẽ hiển thị các trường gốc, loại bảng, trường/cấp độ dùng trong CSV, GlobalID/TID và source_row.
+
+- Gói Android được tạo trực tiếp từ `normalized/mechanics-atlas.json` sau khi pipeline đã xác minh fingerprint và CSV SHA-1.
+- Dữ liệu JSON được nén GZIP, mã hóa Base64 và chia thành các tệp asset nhỏ; màn hình ghép, giải nén và đọc trực tiếp trên thiết bị, không cần gọi API mạng.
+- Mỗi gói có version và fingerprint; bộ đóng gói kiểm tra hai giá trị này phải khớp manifest chính thức, đồng thời kiểm tra tối thiểu 9.000 bản ghi và 800 cặp bảng/trường trước khi phát hành asset.
+- Gói hiện tại: 19.32.5; 9.525 bản ghi; 102.640 giá trị cơ chế; 20 phần asset Base64 (tổng 236.456 ký tự, chưa tính newline).
+- Dữ liệu hiển thị là raw config candidate. Màn hình giữ nguyên giá trị gốc và source_row, không khẳng định mọi trường đang hoạt động trong trận hoặc có cùng đơn vị giữa các bảng.
+
+Thao tác **Package offline Android mechanics catalogue** trong workflow tự sinh asset và chỉ cập nhật nhánh PR sau khi các bước kiểm tra dữ liệu hoàn tất. Điều này giúp các asset trong ứng dụng luôn khớp atlas đã kiểm chứng; không tự tạo APK và không thay đổi catalog nâng cấp hiện có.
