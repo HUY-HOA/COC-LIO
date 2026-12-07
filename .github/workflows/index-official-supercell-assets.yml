@@ -112,9 +112,10 @@ jobs:
             --sctx-dir artifacts/official-supercell-visual-assets/raw/sc \
             --output-dir artifacts/official-supercell-visual-assets/renders \
             --report artifacts/official-supercell-visual-assets/scene-info/sctx-render-report.json \
-            --export town_hall_lvl1 --base-export townhall_base \
-            --export town_hall_lvl10 --base-export townhall_lvl10_base \
-            --export town_hall_lvl19_default --base-export townhall_base_th12
+            --export town_hall_lvl1 --base-export townhall_base --frame-index 0 \
+            --export town_hall_lvl10 --base-export townhall_lvl10_base --frame-index 0 \
+            --export town_hall_lvl19_default --base-export townhall_base_th12 --frame-index 0 \
+            --export town_hall_lvl19_default_closing --base-export townhall_base_th12 --frame-index -1
 
       - name: Verify rendered PNG output and source SHA-1 records
         run: |
@@ -125,7 +126,12 @@ jobs:
           from PIL import Image
 
           root = Path("artifacts/official-supercell-visual-assets")
-          expected = ["town_hall_lvl1", "town_hall_lvl10", "town_hall_lvl19_default"]
+          expected = [
+              "town_hall_lvl1",
+              "town_hall_lvl10",
+              "town_hall_lvl19_default",
+              "town_hall_lvl19_default_closing",
+          ]
           for name in expected:
               path = root / "renders" / f"{name}.png"
               if not path.is_file():
