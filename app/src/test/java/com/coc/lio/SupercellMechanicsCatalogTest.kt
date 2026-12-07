@@ -10,6 +10,8 @@ class SupercellMechanicsCatalogTest {
         globalId: String = "",
         table: String = "logic/buildings.csv",
         fields: Map<String, String> = mapOf("AttackSpeed" to "1000"),
+        linksJson: String = "{}",
+        derived: Map<String, String> = emptyMap(),
         sourceRow: Int = 1
     ) = SupercellMechanicsRecord(
         table = table,
@@ -20,8 +22,8 @@ class SupercellMechanicsCatalogTest {
         level = "1",
         sourceRow = sourceRow,
         fields = fields,
-        linksJson = "{}",
-        derived = emptyMap()
+        linksJson = linksJson,
+        derived = derived
     )
 
     @Test
@@ -73,6 +75,37 @@ class SupercellMechanicsCatalogTest {
         assertEquals("modifiers", SupercellMechanicsCatalog.categoryForTable("logic/battle_modifiers.csv"))
         assertEquals("items", SupercellMechanicsCatalog.categoryForTable("logic/expendable_combat_items.csv"))
         assertEquals("items", SupercellMechanicsCatalog.categoryForTable("logic/character_items.csv"))
+    }
+
+
+    @Test
+    fun searchFindsLinkedProjectilesAndDerivedMechanics() {
+        val linked = record(
+            name = "Archer Tower",
+            globalId = "1000009",
+            linksJson = """{"projectiles":[{"field":"Projectile","name":"ArrowProjectile","resolved":true}]}"""
+        )
+        val derived = record(
+            name = "Cannon",
+            globalId = "1000010",
+            derived = mapOf(
+                "attack_interval_seconds_assuming_ms" to "0.8",
+                "attacks_per_second_assuming_ms" to "1.25"
+            )
+        )
+
+        assertEquals(
+            listOf(linked),
+            SupercellMechanicsCatalog.search(listOf(linked, derived), "ArrowProjectile", "all", emptyMap())
+        )
+        assertEquals(
+            listOf(derived),
+            SupercellMechanicsCatalog.search(listOf(linked, derived), "attack interval", "all", emptyMap())
+        )
+        assertEquals(
+            listOf(derived),
+            SupercellMechanicsCatalog.search(listOf(linked, derived), "1.25", "all", emptyMap())
+        )
     }
 
     @Test
