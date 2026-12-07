@@ -23,7 +23,7 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   extract:
@@ -138,6 +138,30 @@ jobs:
             --new-provenance artifacts/official-supercell-data/provenance.json \
             --output-dir artifacts/official-supercell-data/normalized/data-confidence/snapshot-diff
 
+      - name: Package offline Android mechanics catalogue
+        run: |
+          set -euo pipefail
+          python .github/scripts/package_android_mechanics_catalog.py \\
+            --atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \\
+            --manifest artifacts/official-supercell-data/fingerprint.json \\
+            --output-dir app/src/main/assets/supercell-mechanics
+
+      - name: Publish verified Android mechanics assets to the PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app/src/main/assets/supercell-mechanics
+          if git diff --cached --quiet; then
+            echo "Android mechanics assets are already up to date."
+            exit 0
+          fi
+          git commit -m "chore: refresh bundled Supercell mechanics catalogue"
+          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" push origin "HEAD:refs/heads/feat/official-supercell-hidden-data-extraction"
+
       - name: Upload extraction report and source snapshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -146,5 +170,6 @@ jobs:
           path: |
             artifacts/official-supercell-data/
             artifacts/baseline-official-supercell-data/
+            app/src/main/assets/supercell-mechanics/
           if-no-files-found: warn
           retention-days: 7
