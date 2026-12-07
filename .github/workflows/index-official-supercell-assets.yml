@@ -98,8 +98,8 @@ jobs:
             --raw-root artifacts/official-supercell-visual-assets/raw \
             --asset-index artifacts/official-supercell-asset-index/asset-index.csv \
             --download-manifest artifacts/official-supercell-visual-assets/raw/download-manifest.csv \
-            --3d-csv artifacts/official-supercell-visual-assets/raw/csv/3d.csv \
-            --particle-effects-csv artifacts/official-supercell-visual-assets/raw/csv/particle_effects_3d.csv \
+            --3d-csv artifacts/official-supercell-visual-assets/config/decoded/csv/3d.csv \
+            --particle-effects-csv artifacts/official-supercell-visual-assets/config/decoded/csv/particle_effects_3d.csv \
             --output-dir artifacts/official-supercell-visual-assets/odin-reference \
             --blender-script .github/scripts/render_official_glb_preview.py
 
