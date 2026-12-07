@@ -120,6 +120,7 @@ internal object OfficialCocArtwork {
         val verificationStatus = selected.optString("verificationStatus")
 
         if (sourceProvider != "Supercell" ||
+            sourceType == null ||
             sourceType !in allowedSourceTypes ||
             sourceUrl == null ||
             url == null ||
