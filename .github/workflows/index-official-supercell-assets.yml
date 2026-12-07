@@ -115,7 +115,10 @@ jobs:
             --export town_hall_lvl1 --base-export townhall_base --frame-index 0 \
             --export town_hall_lvl10 --base-export townhall_lvl10_base --frame-index 0 \
             --export town_hall_lvl19_default --base-export townhall_base_th12 --frame-index 0 \
-            --export town_hall_lvl19_default_closing --base-export townhall_base_th12 --frame-index -1
+            --export town_hall_lvl19_default_closing --base-export townhall_base_th12 --frame-index -1 \
+            --frame-sweep-export town_hall_lvl1 \
+            --frame-sweep-export town_hall_lvl10 \
+            --frame-sweep-export town_hall_lvl19_default_closing
 
       - name: Verify rendered PNG output and source SHA-1 records
         run: |
@@ -154,6 +157,12 @@ jobs:
               raise SystemExit("No referenced official SCTX texture was decoded")
           if len(texture_report.get("renders", [])) != len(expected):
               raise SystemExit("The exact requested Town Hall exports were not all rendered")
+          sweeps = texture_report.get("frame_sweeps", [])
+          sweep_names = {row.get("export_name") for row in sweeps}
+          if sweep_names != {"town_hall_lvl1", "town_hall_lvl10", "town_hall_lvl19_default_closing"}:
+              raise SystemExit("Missing Town Hall animation frame contact sheets")
+          if any(not (root / row["contact_sheet"]).is_file() for row in sweeps):
+              raise SystemExit("A Town Hall frame contact sheet is missing")
           print(json.dumps(downloaded, indent=2))
           print(json.dumps(texture_report, indent=2))
           PY
