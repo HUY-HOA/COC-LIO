@@ -30,7 +30,7 @@ def main():
     scene.render.film_transparent = True
     scene.view_settings.view_transform = "Standard"
     looks = [x.identifier for x in scene.view_settings.bl_rna.properties["look"].enum_items]
-    for look in ("Medium High Contrast", "None"):
+    for look in ("None", "Medium High Contrast"):
         if look in looks:
             scene.view_settings.look = look
             break
@@ -40,7 +40,7 @@ def main():
     cam.location = center + Vector((2.5, -3.2, 2.4)) * radius
     cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam_data.type = "ORTHO"
-    cam_data.ortho_scale = max(size.x, size.y, size.z, 1.0) * 1.55
+    cam_data.ortho_scale = max(size.x, size.y, size.z, 1.0) * 1.32
     scene.camera = cam
     def light(name, pos, energy, light_size):
         data = bpy.data.lights.new(name, "AREA")
@@ -49,14 +49,14 @@ def main():
         scene.collection.objects.link(obj)
         obj.location = center + Vector(pos) * radius
         obj.rotation_euler = (center - obj.location).to_track_quat("-Z", "Y").to_euler()
-    light("Key", (3, -4, 5), 1800, radius * 3)
-    light("Fill", (-4, -2, 2), 950, radius * 2.6)
-    light("Rim", (1, 4, 3), 1400, radius * 2)
+    light("Key", (3, -4, 5), 4200, radius * 3)
+    light("Fill", (-4, -2, 2), 3200, radius * 2.6)
+    light("Rim", (1, 4, 3), 2400, radius * 2)
     world = bpy.data.worlds[0] if bpy.data.worlds else bpy.data.worlds.new("COC-LIO_Audit_World")
     scene.world = world
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.16, 0.18, 0.22, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.25
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.70
     scene.render.filepath = os.path.abspath(args.output)
     bpy.ops.render.render(write_still=True)
     print(f"Rendered {args.input} -> {args.output}; mesh_objects={len(meshes)}")
