@@ -146,6 +146,9 @@ jobs:
             --manifest artifacts/official-supercell-data/fingerprint.json \
             --output-dir app/src/main/assets/supercell-mechanics
 
+      - name: Validate bundled Android mechanics before publishing
+        run: python .github/scripts/validate_bundled_mechanics_assets.py
+
       - name: Publish verified Android mechanics assets to the PR branch
         env:
           GH_TOKEN: ${{ github.token }}
