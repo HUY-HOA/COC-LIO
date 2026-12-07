@@ -100,35 +100,53 @@ def parse_sparse_buildings(path: Path) -> dict[int, dict]:
 
 
 def parse_animation_rows(path: Path) -> dict[str, list[dict]]:
-    """animations.csv uses a group row followed by a separate field header."""
+    """animations.csv contains many independent tables with their own headers."""
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         rows = list(csv.reader(stream))
-    if len(rows) < 3:
-        raise ValueError("csv/animations.csv is incomplete")
-    headers = [x.strip() for x in rows[1]]
+
     result: dict[str, list[dict]] = {}
-    group = None
-    for raw in rows[2:]:
+    group: str | None = None
+    headers: list[str] | None = None
+    type_row_pending = False
+
+    for raw in rows:
         if not raw:
             continue
-        first = raw[0].strip() if raw else ""
-        if first and "=" in first:
-            group = first.split("=", 1)[1].strip()
-        elif first and not group:
-            group = first
-        if not group:
+        row = [value.strip() for value in raw]
+        nonempty = [value for value in row if value]
+
+        # A one-cell row starts a new animation table, e.g. "TownHall19".
+        if row[0] and len(nonempty) == 1:
+            group = row[0]
+            headers = None
+            type_row_pending = False
             continue
+
+        # Each group has a fresh header row and a following type row.
+        if group and headers is None and "Name" in row and "ExportName" in row:
+            headers = row
+            type_row_pending = True
+            continue
+
+        if not group or headers is None:
+            continue
+
+        if type_row_pending:
+            type_row_pending = False
+            if any(value in {"String", "int", "boolean", "bool"} for value in row):
+                continue
+
         values = {
-            headers[i]: raw[i].strip()
-            for i in range(min(len(headers), len(raw)))
-            if headers[i] and raw[i].strip() not in {"", "-", "NULL", "null"}
+            headers[i]: row[i]
+            for i in range(min(len(headers), len(row)))
+            if headers[i] and row[i] not in {"", "-", "NULL", "null"}
         }
         state = values.get("Name")
         export = values.get("ExportName")
         if state and export:
             result.setdefault(group, []).append(values)
-    return result
 
+    return result
 
 def build_export_map(doc: Document) -> dict[str, int]:
     result = {}
@@ -294,7 +312,7 @@ def main() -> int:
     ap.add_argument("--base-scene", required=True)
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--entity-id", type=int, default=1000001)
-    ap.add_argument("--sample-level", type=int, action="append", default=[1, 10, 19])
+    ap.add_argument("--sample-level", type=int, action="append", default=[])
     ap.add_argument("--all-frames", action="store_true")
     args = ap.parse_args()
 
@@ -321,7 +339,7 @@ def main() -> int:
     main_source = check_source_file(main_rel, raw_root, download_rows)
     base_source = check_source_file(base_rel, raw_root, download_rows)
 
-    QApplication.instance() or QApplication([])
+    qt_app = QApplication.instance() or QApplication([])
     main_doc = Document.load(main_scene_path)
     base_doc = Document.load(base_scene_path)
     if main_doc.version != 6 or base_doc.version != 6:
@@ -338,7 +356,7 @@ def main() -> int:
         raise RuntimeError(f"GlobalID {args.entity_id} not found in official buildings.csv")
 
     animations = parse_animation_rows(Path(args.animations_csv))
-    selected_levels = sorted(set(args.sample_level))
+    selected_levels = sorted(set(args.sample_level or [1, 10, 19]))
     output_dir = Path(args.output_dir)
     renders_dir = output_dir / "renders"
     diagnostics_dir = output_dir / "diagnostics"
