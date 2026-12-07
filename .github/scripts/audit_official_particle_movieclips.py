@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import time
+import traceback
 from pathlib import Path
 
 import os
@@ -235,6 +236,14 @@ def main() -> int:
         except Exception as exc:
             row["error"] = f"{type(exc).__name__}: {exc}"
             row["exception_type"] = type(exc).__name__
+            row["traceback"] = traceback.format_exc()
+            if "render" not in row:
+                row["render_diagnostics"] = {
+                    "scene_loaded": swf in scene_cache,
+                    "movieclip_export_found": movieclip in scene_cache[swf][1] if swf in scene_cache else False,
+                    "source_path": str(source_path),
+                    "source_bytes": source_path.stat().st_size if source_path.is_file() else None,
+                }
         results.append(row)
 
     rendered = sum(x.get("status") == "RENDERED" for x in results)
