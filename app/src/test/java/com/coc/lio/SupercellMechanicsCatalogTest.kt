@@ -108,6 +108,15 @@ class SupercellMechanicsCatalogTest {
         )
     }
 
+
+    @Test
+    fun linkStatusDistinguishesExactMatchFromFallback() {
+        assertEquals("đã nối đúng cấp", mechanicsLinkStatus(true, true, true))
+        assertEquals("đã nối tham chiếu • cấp dự phòng", mechanicsLinkStatus(true, true, false))
+        assertEquals("đã nối", mechanicsLinkStatus(true, false, false))
+        assertEquals("chưa nối", mechanicsLinkStatus(false, false, false))
+    }
+
     @Test
     fun categoryFilterDoesNotLeakOtherTables() {
         val building = record("Archer Tower")
