@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import json
 import math
+import tempfile
 import time
 import traceback
 from pathlib import Path
@@ -18,7 +20,7 @@ from PIL import Image, ImageDraw
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QColor, QImage
 from sc_studio.document import Document
-from sc_studio.rendering import Renderer
+from sc_studio.rendering import Renderer, qt_image
 from sc_studio.textures import texture_bytes
 
 
@@ -121,6 +123,74 @@ def make_contact_sheet(images: list[Image.Image], destination: Path, title: str)
         "sha256": sha256(destination),
         "title": title,
     }
+
+
+_SCTX_DECODER_MODULE = None
+
+
+def load_official_sctx_decoder():
+    """Load the already-audited strict SCTX decoder used by the Town Hall renderer."""
+    global _SCTX_DECODER_MODULE
+    if _SCTX_DECODER_MODULE is not None:
+        return _SCTX_DECODER_MODULE
+    decoder_path = Path(__file__).with_name("render_official_building_sc6_audit.py")
+    spec = importlib.util.spec_from_file_location("coc_lio_official_sctx_decoder", decoder_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load official SCTX decoder at {decoder_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _SCTX_DECODER_MODULE = module
+    return module
+
+
+def decode_scene_sctx_textures(document: Document, renderer: Renderer) -> list[dict]:
+    """Decode SCTX stream bytes embedded in SC scene texture descriptors into RGBA."""
+    reports = []
+    texture_sets = document.tables.get("Textures", {}).get("textures", [])
+    decoder = load_official_sctx_decoder()
+    for index, texture in enumerate(texture_sets):
+        selected = texture.get("highres") or texture.get("lowres")
+        if not selected:
+            reports.append({"texture_index": index, "status": "NO_TEXTURE_DESCRIPTOR"})
+            continue
+        try:
+            raw = texture_bytes(selected, document.path.parent if document.path else Path("."))
+            if not raw.startswith(b"\x00") and b"SCTX" not in raw[:64]:
+                raise ValueError(f"texture {index} does not contain an SCTX header")
+            with tempfile.NamedTemporaryFile(prefix=f"coc-lio-sctx-{index}-", suffix=".sctx", delete=False) as temp:
+                temp.write(raw)
+                temp_path = Path(temp.name)
+            try:
+                image, decoded = decoder.decode_sctx(temp_path)
+            finally:
+                temp_path.unlink(missing_ok=True)
+
+            # SC-Studio's renderer expects an uncompressed RGBA texture buffer.
+            # Keep the original SC scene immutable on disk; hydrate only its in-memory descriptor.
+            selected["data"] = image.tobytes()
+            selected["width"] = image.width
+            selected["height"] = image.height
+            selected["pixel_type"] = 0
+            selected["texture_format"] = 0
+            selected["external_texture"] = None
+            renderer.atlases[index] = qt_image(image)
+            reports.append({
+                "texture_index": index,
+                "texture_name": texture.get("name"),
+                "status": "DECODED_SCTX_TO_RGBA8",
+                "source_bytes": len(raw),
+                "source_sha256": hashlib.sha256(raw).hexdigest(),
+                "decode": decoded,
+                "renderer_input": "RGBA8",
+            })
+        except Exception as exc:
+            reports.append({
+                "texture_index": index,
+                "texture_name": texture.get("name"),
+                "status": "DECODE_FAILED",
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+    return reports
 
 
 def install_safe_atlas_fallback(renderer: Renderer, document: Document):
@@ -297,10 +367,12 @@ def main() -> int:
                 document = Document.load(source_path)
                 renderer = Renderer(document)
                 texture_probes = probe_scene_textures(document)
+                texture_decodes = decode_scene_sctx_textures(document, renderer)
                 fallbacks = install_safe_atlas_fallback(renderer, document)
-                scene_cache[swf] = (document, export_map(document), renderer, texture_probes, fallbacks)
-            document, exports, renderer, texture_probes, fallbacks = scene_cache[swf]
+                scene_cache[swf] = (document, export_map(document), renderer, texture_probes, texture_decodes, fallbacks)
+            document, exports, renderer, texture_probes, texture_decodes, fallbacks = scene_cache[swf]
             row["scene_texture_probe"] = texture_probes
+            row["scene_texture_decode"] = texture_decodes
             resource_id = exports.get(movieclip)
             if resource_id is None:
                 row["status"] = "EXPORT_NOT_FOUND"
