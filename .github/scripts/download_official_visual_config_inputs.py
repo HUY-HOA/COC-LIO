@@ -59,6 +59,8 @@ def main() -> int:
         if isinstance(row, dict) and isinstance(row.get("file"), str)
     }
     output = Path(args.output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "fingerprint.json").write_bytes(manifest_bytes)
     raw_root = output / "raw"
     decoded_root = output / "decoded"
     raw_root.mkdir(parents=True, exist_ok=True)
