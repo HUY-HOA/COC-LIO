@@ -58,6 +58,8 @@ def main() -> int:
             "l": "" if entity.get("level") is None else str(entity.get("level")),
             "r": int(entity.get("source_row", -1)),
             "m": mechanics,
+            "k": entity.get("links") or {},
+            "d": entity.get("derived") or {},
         })
         field_value_count += len(mechanics)
 
@@ -66,15 +68,33 @@ def main() -> int:
     if field_value_count < 100000:
         raise RuntimeError(f"Mechanics field-value count unexpectedly low: {field_value_count}")
 
+    field_metadata = atlas.get("field_metadata")
+    if not isinstance(field_metadata, list) or len(field_metadata) < 800:
+        raise RuntimeError("Official mechanics field metadata is incomplete")
+    linked_record_count = sum(bool(record["k"]) for record in records)
+    derived_record_count = sum(bool(record["d"]) for record in records)
     payload = {
         "version": version,
         "fingerprint": fingerprint,
         "source": atlas.get("source", "Supercell official Clash of Clans game asset CDN"),
+        "record_count": len(records),
+        "mechanics_field_value_count": field_value_count,
+        "field_metadata": field_metadata,
         "records": records,
     }
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     compressed = gzip.compress(raw, compresslevel=9, mtime=0)
     encoded = base64.b64encode(compressed).decode("ascii")
+    round_trip = json.loads(gzip.decompress(base64.b64decode(encoded)))
+    if round_trip.get("record_count") != len(records):
+        raise RuntimeError("Android mechanics payload failed its record-count round trip")
+    round_trip_records = round_trip.get("records", [])
+    if len(round_trip_records) != len(records):
+        raise RuntimeError("Android mechanics payload lost records during compression")
+    if sum(len(record.get("m") or {}) for record in round_trip_records) != field_value_count:
+        raise RuntimeError("Android mechanics payload lost raw field values")
+    if not all(isinstance(record.get("k"), dict) and isinstance(record.get("d"), dict) for record in round_trip_records):
+        raise RuntimeError("Android mechanics payload lost linked or derived mechanics data")
 
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -95,6 +115,9 @@ def main() -> int:
         "fingerprint": fingerprint,
         "record_count": len(records),
         "mechanics_field_value_count": field_value_count,
+        "field_metadata_count": len(field_metadata),
+        "linked_record_count": linked_record_count,
+        "derived_record_count": derived_record_count,
         "json_bytes": len(raw),
         "gzip_bytes": len(compressed),
         "gzip_sha256": hashlib.sha256(compressed).hexdigest(),

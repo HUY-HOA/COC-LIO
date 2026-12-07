@@ -59,7 +59,9 @@ internal data class SupercellMechanicsRecord(
     val levelField: String,
     val level: String,
     val sourceRow: Int,
-    val fields: Map<String, String>
+    val fields: Map<String, String>,
+    val linksJson: String,
+    val derived: Map<String, String>
 ) {
     val categoryKey: String
         get() = SupercellMechanicsCatalog.categoryForTable(table)
@@ -68,16 +70,23 @@ internal data class SupercellMechanicsRecord(
         get() = SupercellMechanicsCatalog.categoryLabel(categoryKey)
 }
 
+internal data class SupercellMechanicsFieldMetadata(
+    val declaredType: String,
+    val category: String,
+    val effectiveRecordCount: Int
+)
+
 internal data class SupercellMechanicsSnapshot(
     val version: String,
     val fingerprint: String,
     val source: String,
-    val records: List<SupercellMechanicsRecord>
+    val records: List<SupercellMechanicsRecord>,
+    val fieldMetadata: Map<String, SupercellMechanicsFieldMetadata>
 )
 
 internal object SupercellMechanicsCatalog {
     private const val ASSET_DIRECTORY = "supercell-mechanics"
-    private val PART_PATTERN = Regex("mechanics-v\\d+\\.\\d+\\.\\d+\\.part-\\d{2}\\.b64")
+    private val PART_PATTERN = Regex("mechanics-v(\\d+\\.\\d+\\.\\d+)\\.part-(\\d{2})\\.b64")
 
     @Volatile
     private var cached: SupercellMechanicsSnapshot? = null
@@ -96,6 +105,19 @@ internal object SupercellMechanicsCatalog {
         if (parts.isEmpty()) {
             throw IOException("Thiếu dữ liệu cơ chế Supercell được đóng gói trong ứng dụng.")
         }
+        val partMatches = parts.mapNotNull(PART_PATTERN::matchEntire)
+        if (partMatches.size != parts.size) {
+            throw IOException("Tên các phần dữ liệu cơ chế Supercell không hợp lệ.")
+        }
+        val assetVersions = partMatches.map { it.groupValues[1] }.distinct()
+        if (assetVersions.size != 1) {
+            throw IOException("Các phần dữ liệu cơ chế Supercell không cùng phiên bản.")
+        }
+        val partIndexes = partMatches.map { it.groupValues[2].toInt() }
+        if (partIndexes != partIndexes.indices.toList()) {
+            throw IOException("Gói dữ liệu cơ chế Supercell bị thiếu hoặc sai thứ tự phần.")
+        }
+        val assetVersion = assetVersions.single()
 
         val encoded = buildString {
             parts.forEach { part ->
@@ -113,22 +135,27 @@ internal object SupercellMechanicsCatalog {
             it.readText()
         }
         val root = JSONObject(jsonText)
+        val version = root.optString("version")
+        if (version != assetVersion) {
+            throw IOException("Phiên bản dữ liệu bên trong không khớp tên gói asset.")
+        }
+        val fingerprint = root.optString("fingerprint").lowercase(Locale.ROOT)
+        if (!Regex("[0-9a-f]{40}").matches(fingerprint)) {
+            throw IOException("Fingerprint Supercell trong gói dữ liệu không hợp lệ.")
+        }
         val array = root.optJSONArray("records")
             ?: throw IOException("Gói dữ liệu cơ chế Supercell thiếu danh sách bản ghi.")
+        if (array.length() < 9000 || root.optInt("record_count", array.length()) != array.length()) {
+            throw IOException("Số lượng bản ghi trong gói dữ liệu cơ chế Supercell không hợp lệ.")
+        }
         val records = ArrayList<SupercellMechanicsRecord>(array.length())
 
         for (index in 0 until array.length()) {
             val row = array.optJSONObject(index) ?: continue
             val mechanics = row.optJSONObject("m") ?: JSONObject()
-            val fields = buildMap {
-                val keys = mechanics.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    val value = mechanics.opt(key)
-                    if (value != null && value != JSONObject.NULL) put(key, value.toString())
-                }
-            }
+            val fields = mechanics.toStringMap()
             if (fields.isEmpty()) continue
+            val derived = (row.optJSONObject("d") ?: JSONObject()).toStringMap()
             records += SupercellMechanicsRecord(
                 table = row.optString("t"),
                 name = row.optString("n"),
@@ -137,15 +164,47 @@ internal object SupercellMechanicsCatalog {
                 levelField = row.optString("lf"),
                 level = row.optString("l"),
                 sourceRow = row.optInt("r", -1),
-                fields = fields
+                fields = fields,
+                linksJson = (row.optJSONObject("k") ?: JSONObject()).toString(),
+                derived = derived
             )
         }
-        if (records.isEmpty()) throw IOException("Gói dữ liệu cơ chế Supercell không có bản ghi hợp lệ.")
+        if (records.size != array.length()) {
+            throw IOException("Có bản ghi cơ chế bị rỗng hoặc không thể giải mã.")
+        }
+        val fieldValueCount = records.sumOf { it.fields.size }
+        if (fieldValueCount < 100000 ||
+            root.optInt("mechanics_field_value_count", fieldValueCount) != fieldValueCount
+        ) {
+            throw IOException("Số lượng giá trị cơ chế trong gói dữ liệu không khớp.")
+        }
+        val metadataArray = root.optJSONArray("field_metadata")
+            ?: throw IOException("Gói dữ liệu thiếu metadata của các trường cơ chế.")
+        val fieldMetadata = buildMap {
+            for (index in 0 until metadataArray.length()) {
+                val item = metadataArray.optJSONObject(index) ?: continue
+                val table = item.optString("table")
+                val field = item.optString("field")
+                if (table.isBlank() || field.isBlank()) continue
+                put(
+                    "$table::$field",
+                    SupercellMechanicsFieldMetadata(
+                        declaredType = item.optString("declared_type"),
+                        category = item.optString("category"),
+                        effectiveRecordCount = item.optInt("effective_record_count")
+                    )
+                )
+            }
+        }
+        if (fieldMetadata.size < 800) {
+            throw IOException("Metadata trường cơ chế không đầy đủ.")
+        }
         return SupercellMechanicsSnapshot(
-            version = root.optString("version"),
-            fingerprint = root.optString("fingerprint"),
+            version = version,
+            fingerprint = fingerprint,
             source = root.optString("source"),
-            records = records
+            records = records,
+            fieldMetadata = fieldMetadata
         )
     }
 
@@ -176,8 +235,7 @@ internal object SupercellMechanicsCatalog {
         records: List<SupercellMechanicsRecord>,
         query: String,
         category: String,
-        localizedNames: Map<String, String>,
-        limit: Int = 100
+        localizedNames: Map<String, String>
     ): List<SupercellMechanicsRecord> {
         val normalized = normalize(query)
         return records.asSequence()
@@ -207,7 +265,6 @@ internal object SupercellMechanicsCatalog {
                 }.thenBy { it.name.lowercase(Locale.ROOT) }
                     .thenBy { it.level.toIntOrNull() ?: Int.MAX_VALUE }
             )
-            .take(limit.coerceIn(1, 200))
             .toList()
     }
 
@@ -216,6 +273,88 @@ internal object SupercellMechanicsCatalog {
             .replace(Regex("\\p{M}+"), "")
             .replace(Regex("[^a-z0-9]+"), " ")
             .trim()
+}
+
+private fun JSONObject.toStringMap(): Map<String, String> = buildMap {
+    val keys = keys()
+    while (keys.hasNext()) {
+        val key = keys.next()
+        val value = opt(key)
+        if (value != null && value != JSONObject.NULL) put(key, value.toString())
+    }
+}
+
+private fun mechanicDisplayName(record: SupercellMechanicsRecord, localizedNames: Map<String, String>): String =
+    localizedNames[record.globalId]?.takeIf {
+        it.isNotBlank() && !it.equals(record.name, ignoreCase = true)
+    } ?: record.name.ifBlank {
+        record.globalId.ifBlank { record.tid.ifBlank { "Bản ghi #" + record.sourceRow } }
+    }
+
+private fun derivedMechanicLabel(field: String): String = when (field) {
+    "attack_interval_seconds_assuming_ms" -> "Chu kỳ tấn công ước tính (giả định AttackSpeed tính bằng ms)"
+    "attacks_per_second_assuming_ms" -> "Số lần tấn công/giây ước tính (giả định ms)"
+    "alt_attack_interval_seconds_assuming_ms" -> "Chu kỳ tấn công phụ ước tính (giả định ms)"
+    "alt_attacks_per_second_assuming_ms" -> "Số lần tấn công phụ/giây ước tính (giả định ms)"
+    "damage_per_hit_estimate_assuming_attack_speed_ms" -> "Sát thương mỗi lần đánh ước tính"
+    "damage_per_hit_estimate_formula" -> "Công thức ước tính"
+    else -> field
+}
+
+private fun linkedMechanicsDisplayLines(linksJson: String): List<String> {
+    val root = runCatching { JSONObject(linksJson) }.getOrNull() ?: return emptyList()
+    val output = mutableListOf<String>()
+
+    fun appendEntry(entry: JSONObject, label: String, indent: String = "") {
+        val name = entry.optString("name").ifBlank {
+            entry.optString("field").ifBlank { entry.optString("source_field").ifBlank { "Không rõ" } }
+        }
+        val status = if (entry.optBoolean("resolved", true)) "đã nối" else "chưa nối"
+        val metadata = buildList {
+            entry.optString("field").takeIf { it.isNotBlank() }?.let { add("trường " + it) }
+            entry.optString("source_field").takeIf { it.isNotBlank() }?.let { add("nguồn " + it) }
+            entry.optString("requested_level").takeIf { it.isNotBlank() }?.let { add("cấp yêu cầu " + it) }
+            entry.optString("resolved_level").takeIf { it.isNotBlank() }?.let { add("cấp khớp " + it) }
+            entry.optString("table").takeIf { it.isNotBlank() }?.let { add(it.substringAfterLast('/')) }
+            if (entry.has("source_row")) add("dòng " + entry.optInt("source_row"))
+        }
+        output += indent + label + ": " + name + " • " + status +
+            if (metadata.isNotEmpty()) " • " + metadata.joinToString(" • ") else ""
+
+        fun appendObjectValues(title: String, value: JSONObject?) {
+            if (value == null) return
+            val keys = value.keys().asSequence().toList().sorted()
+            keys.forEach { key ->
+                val raw = value.opt(key)
+                if (raw != null && raw != JSONObject.NULL) output += indent + "  " + title + key + ": " + raw
+            }
+        }
+        appendObjectValues("Dữ liệu gốc ", entry.optJSONObject("data"))
+        appendObjectValues("Giá trị suy dẫn ", entry.optJSONObject("derived"))
+        val nested = entry.optJSONArray("projectiles")
+        if (nested != null) {
+            for (index in 0 until nested.length()) {
+                nested.optJSONObject(index)?.let { appendEntry(it, "Đạn trong kỹ năng", indent + "  ") }
+            }
+        }
+    }
+
+    val sections = listOf(
+        "projectiles" to "Đạn liên kết",
+        "special_abilities" to "Kỹ năng liên kết",
+        "summoned_units" to "Đơn vị triệu hồi",
+        "spells" to "Thần chú liên kết",
+        "modules" to "Module phòng thủ",
+        "archetypes" to "Kiểu phòng thủ"
+    )
+    sections.forEach { (key, label) ->
+        val entries = root.optJSONArray(key) ?: return@forEach
+        for (index in 0 until entries.length()) {
+            entries.optJSONObject(index)?.let { appendEntry(it, label) }
+        }
+    }
+    root.optJSONObject("weapon")?.let { appendEntry(it, "Vũ khí liên kết") }
+    return output.take(100)
 }
 
 @Composable
@@ -283,8 +422,9 @@ internal fun SupercellMechanicsScreen() {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    snapshot?.let { "Nguồn Supercell • Dữ liệu ${it.version} • ${it.records.size} bản ghi" }
-                        ?: "Đang nạp dữ liệu cấu hình chính thức…",
+                    snapshot?.let {
+                        "Supercell CDN • ${it.version} • ${it.records.size} bản ghi • SHA1 ${it.fingerprint.take(12)}…"
+                    } ?: "Đang nạp dữ liệu cấu hình chính thức…",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 10.sp
                 )
@@ -343,7 +483,7 @@ internal fun SupercellMechanicsScreen() {
             }
             else -> {
                 Text(
-                    "KẾT QUẢ • ${results.size} mục hiển thị (tối đa 100)",
+                    "KẾT QUẢ • ${results.size} mục khớp",
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp
@@ -353,9 +493,7 @@ internal fun SupercellMechanicsScreen() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(results, key = { "${it.table}:${it.globalId}:${it.level}:${it.sourceRow}" }) { record ->
-                        val displayName = localizedNames[record.globalId]?.takeIf {
-                            it.isNotBlank() && !it.equals(record.name, ignoreCase = true)
-                        } ?: record.name
+                        val displayName = mechanicDisplayName(record, localizedNames)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { selectedRecord = record },
@@ -409,9 +547,7 @@ internal fun SupercellMechanicsScreen() {
     }
 
     selectedRecord?.let { record ->
-        val displayName = localizedNames[record.globalId]?.takeIf {
-            it.isNotBlank() && !it.equals(record.name, ignoreCase = true)
-        } ?: record.name
+        val displayName = mechanicDisplayName(record, localizedNames)
         AlertDialog(
             onDismissRequest = { selectedRecord = null },
             title = {
@@ -447,6 +583,13 @@ internal fun SupercellMechanicsScreen() {
                                     if (mechanicFieldLabel(field) != field) {
                                         Text(field, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
                                     }
+                                    snapshot?.fieldMetadata?.get("${record.table}::$field")?.let { metadata ->
+                                        Text(
+                                            "${metadata.declaredType.ifBlank { "kiểu chưa khai báo" }} • ${metadata.category} • ${metadata.effectiveRecordCount} dòng",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 8.sp
+                                        )
+                                    }
                                 }
                                 Text(
                                     value,
@@ -456,6 +599,37 @@ internal fun SupercellMechanicsScreen() {
                                 )
                             }
                         }
+                    if (record.derived.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "GIÁ TRỊ SUY DẪN • CÓ GIẢ ĐỊNH",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        record.derived.toList()
+                            .sortedWith(compareBy<Pair<String, String>> { if (it.first.contains("interval")) 0 else if (it.first.contains("per_hit")) 1 else 2 }.thenBy { it.first })
+                            .forEach { (field, value) ->
+                                Text(
+                                    "${derivedMechanicLabel(field)}: $value",
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 10.sp
+                                )
+                            }
+                    }
+                    val linkedLines = remember(record.linksJson) { linkedMechanicsDisplayLines(record.linksJson) }
+                    if (linkedLines.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "LIÊN KẾT CẤU HÌNH",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        linkedLines.forEach { line ->
+                            Text(line, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, lineHeight = 13.sp)
+                        }
+                    }
                     Spacer(Modifier.height(2.dp))
                     Text("GlobalID: ${record.globalId.ifBlank { "—" }}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("TID: ${record.tid.ifBlank { "—" }}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
