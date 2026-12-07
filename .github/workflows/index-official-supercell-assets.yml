@@ -1,4 +1,4 @@
-name: Index official Supercell visual assets
+name: Index and verify official Supercell building visuals
 
 on:
   push:
@@ -6,6 +6,9 @@ on:
       - feat/official-supercell-hidden-data-extraction
     paths:
       - .github/scripts/build_official_asset_resource_index.py
+      - .github/scripts/download_official_visual_assets.py
+      - .github/scripts/download_official_visual_config_inputs.py
+      - .github/scripts/build_official_building_visual_manifest.py
       - .github/workflows/index-official-supercell-assets.yml
   workflow_dispatch:
 
@@ -13,11 +16,11 @@ permissions:
   contents: read
 
 jobs:
-  index:
+  index-and-test-building:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - name: Checkout COC-LIO
+      - name: Checkout feature branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -27,7 +30,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Index official manifest and SC attachment headers
+      - name: Install pinned SC v5 scene and sprite decoder
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check "git+https://github.com/obus-globus/sc5-parser.git@9108080256a0df6cd772d81afdbc26047d79d78d"
+
+      - name: Index complete official fingerprint and validate attachment headers
         run: |
           set -euo pipefail
           python .github/scripts/build_official_asset_resource_index.py \
@@ -35,11 +43,98 @@ jobs:
             --output-dir artifacts/official-supercell-asset-index \
             --workers 24
 
-      - name: Upload asset index report
+      - name: Download Town Hall scene and all matching building texture atlases
+        run: |
+          set -euo pipefail
+          python .github/scripts/download_official_visual_assets.py \
+            --fingerprint 0f8af5ebc59dc7b88f884643c1fb8b57928113d6 \
+            --asset-index artifacts/official-supercell-asset-index/asset-index.csv \
+            --output-dir artifacts/official-supercell-visual-assets/raw \
+            --include-path sc/buildings.sc \
+            --include-prefix sc/buildings_ \
+            --workers 16
+
+      - name: Download exact official building-level and particle-effect CSV inputs
+        run: |
+          set -euo pipefail
+          python .github/scripts/download_official_visual_config_inputs.py \
+            --fingerprint 0f8af5ebc59dc7b88f884643c1fb8b57928113d6 \
+            --expected-version 19.32.5 \
+            --output-dir artifacts/official-supercell-visual-assets/config
+
+      - name: Parse scene and list exact named building exports
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/official-supercell-visual-assets/scene-info
+          sc5-parser artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+            --info | tee artifacts/official-supercell-visual-assets/scene-info/buildings-sc-info.txt
+          sc5-parser artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+            --list | tee artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
+          grep -F "town_hall_lvl1  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
+          grep -F "town_hall_lvl10  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
+          grep -F "town_hall_lvl19_default  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
+
+      - name: Render Town Hall level 1, 10 and 19 from official scene and textures
+        run: |
+          set -euo pipefail
+          sc5-parser artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+            --sctx-dir artifacts/official-supercell-visual-assets/raw/sc \
+            --extract town_hall_lvl1 town_hall_lvl10 town_hall_lvl19_default \
+            --output-dir artifacts/official-supercell-visual-assets/renders
+
+      - name: Verify rendered PNG output and source SHA-1 records
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          from PIL import Image
+
+          root = Path("artifacts/official-supercell-visual-assets")
+          expected = ["town_hall_lvl1", "town_hall_lvl10", "town_hall_lvl19_default"]
+          for name in expected:
+              path = root / "renders" / f"{name}.png"
+              if not path.is_file():
+                  raise SystemExit(f"Missing rendered PNG: {path}")
+              with Image.open(path) as image:
+                  image.verify()
+              with Image.open(path) as image:
+                  if image.format != "PNG" or image.width < 1 or image.height < 1:
+                      raise SystemExit(f"Invalid rendered PNG: {path}")
+                  print(f"RENDERED {name}: {image.width}x{image.height}, {path.stat().st_size} bytes")
+
+          downloaded = json.loads((root / "raw" / "download-summary.json").read_text())
+          if downloaded["failures"] != 0:
+              raise SystemExit(f"Official source download failures: {downloaded['failures']}")
+          scene_manifest = root / "raw" / "download-manifest.csv"
+          if not scene_manifest.is_file():
+              raise SystemExit("Missing visual asset download manifest")
+          print(json.dumps(downloaded, indent=2))
+          PY
+
+      - name: Build per-level Town Hall visual provenance and verification report
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_official_building_visual_manifest.py \
+            --fingerprint-json artifacts/official-supercell-visual-assets/config/fingerprint.json \
+            --asset-index artifacts/official-supercell-asset-index/asset-index.csv \
+            --download-manifest artifacts/official-supercell-visual-assets/raw/download-manifest.csv \
+            --buildings-csv artifacts/official-supercell-visual-assets/config/decoded/logic/buildings.csv \
+            --particle-effects-csv artifacts/official-supercell-visual-assets/config/decoded/csv/particle_effects_3d.csv \
+            --exports-list artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt \
+            --raw-root artifacts/official-supercell-visual-assets/raw \
+            --renders-dir artifacts/official-supercell-visual-assets/renders \
+            --output artifacts/official-supercell-visual-assets/building-visual-manifest.json \
+            --entity-id 1000001 \
+            --sample-level 1 --sample-level 10 --sample-level 19
+
+      - name: Upload original visual payloads, rendered sample and audit reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: coc-lio-official-asset-index
-          path: artifacts/official-supercell-asset-index/
+          name: coc-lio-official-building-visual-sample
+          path: |
+            artifacts/official-supercell-asset-index/
+            artifacts/official-supercell-visual-assets/
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 14
