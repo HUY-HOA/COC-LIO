@@ -2,6 +2,11 @@
 
 AILIO là thương hiệu phát triển dự án Android COC-LIO, ứng dụng theo dõi tiến trình làng Clash of Clans từ JSON do chính game xuất ra.
 
+
+## Official Supercell hidden data and visual audit
+
+The PR also includes a provenance-first audit of the official 19.32.5 asset fingerprint, skin-to-model/texture/animation references, selected GLB conversions and reference renders. See [the full 3D and visual audit](docs/COC-LIO-OFFICIAL-3D-VISUAL-AUDIT.md). The CI artifact contains the downloaded official sources, SHA-1/SHA-256 manifests, converted sample GLBs, preview renders, particle movieclip sheets and SC6 Town Hall reference renders.
+
 ## Quy chuẩn tài sản dùng chung
 
 Mọi ứng dụng AILIO phải tuân thủ [Quy chuẩn nguồn tài sản hình ảnh và thương hiệu](https://github.com/HUY-HOA/COC-LIO/blob/main/docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md). Đối với COC-LIO, hình ảnh Clash of Clans chỉ được dùng từ nguồn Supercell chính thức và trong phạm vi Fan Content Policy cho phép. Không lấy artwork từ kho cộng đồng, wiki, fandom, Pinterest hoặc nguồn re-upload. Tài liệu này là nguồn quy chuẩn chuẩn dùng chung cho cả hệ sinh thái.
