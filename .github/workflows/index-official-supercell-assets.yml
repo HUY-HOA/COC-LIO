@@ -8,9 +8,7 @@ on:
       - .github/scripts/build_official_asset_resource_index.py
       - .github/scripts/download_official_visual_assets.py
       - .github/scripts/download_official_visual_config_inputs.py
-      - .github/scripts/build_official_building_visual_manifest.py
-      - .github/scripts/prepare_sc_scene_for_parser.py
-      - .github/scripts/render_official_building_sprites.py
+      - .github/scripts/render_official_building_sc6_audit.py
       - .github/workflows/index-official-supercell-assets.yml
   workflow_dispatch:
 
@@ -32,14 +30,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install pinned SC v5 scene and sprite decoder
+      - name: Install pinned native SC v5/v6 reference renderer
         run: |
           python -m pip install --disable-pip-version-check --upgrade pip
-          python -m pip install --disable-pip-version-check "git+https://github.com/obus-globus/sc5-parser.git@9108080256a0df6cd772d81afdbc26047d79d78d"
-          python -m pip install --disable-pip-version-check zstandard
-          python -m pip install --disable-pip-version-check pylzham || echo "pylzham unavailable; the selected CSV decoder will report an explicit error if SCLZ is used"
+          python -m pip install --disable-pip-version-check "git+https://github.com/rawnullbyte/SC-Studio.git@be656dcd12ac88d1ca7986c8985dacb812bf9506"
 
-      - name: Index complete official fingerprint and validate attachment headers
+      - name: Index official fingerprint and verify attachment headers
         run: |
           set -euo pipefail
           python .github/scripts/build_official_asset_resource_index.py \
@@ -47,7 +43,7 @@ jobs:
             --output-dir artifacts/official-supercell-asset-index \
             --workers 24
 
-      - name: Download Town Hall scene and all matching building texture atlases
+      - name: Download official Town Hall scenes and every referenced building atlas
         run: |
           set -euo pipefail
           python .github/scripts/download_official_visual_assets.py \
@@ -58,11 +54,9 @@ jobs:
             --include-prefix sc/buildings_ \
             --include-path sc/building_bases.sc \
             --include-prefix sc/building_bases_ \
-            --include-path sc/buildings2.sc \
-            --include-prefix sc/buildings2_ \
             --workers 16
 
-      - name: Download exact official building-level and particle-effect CSV inputs
+      - name: Download and SHA-1 verify building, animation, variant and particle CSVs
         run: |
           set -euo pipefail
           python .github/scripts/download_official_visual_config_inputs.py \
@@ -70,126 +64,84 @@ jobs:
             --expected-version 19.32.5 \
             --output-dir artifacts/official-supercell-visual-assets/config
 
-      - name: Prepare a guarded SC v6 header compatibility view for parser testing
+      - name: Render Town Hall levels with native SC v6 matrices, frames and SCTX
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: |
           set -euo pipefail
-          python .github/scripts/prepare_sc_scene_for_parser.py \
-            --input artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
-            --output artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
-            --report artifacts/official-supercell-visual-assets/scene-info/sc-v6-compatibility.json
+          python .github/scripts/render_official_building_sc6_audit.py \
+            --fingerprint-json artifacts/official-supercell-visual-assets/config/fingerprint.json \
+            --fingerprint-sha1 0f8af5ebc59dc7b88f884643c1fb8b57928113d6 \
+            --expected-version 19.32.5 \
+            --asset-download-manifest artifacts/official-supercell-visual-assets/raw/download-manifest.csv \
+            --raw-root artifacts/official-supercell-visual-assets/raw \
+            --buildings-csv artifacts/official-supercell-visual-assets/config/decoded/logic/buildings.csv \
+            --animations-csv artifacts/official-supercell-visual-assets/config/decoded/csv/animations.csv \
+            --main-scene artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+            --base-scene artifacts/official-supercell-visual-assets/raw/sc/building_bases.sc \
+            --output-dir artifacts/official-supercell-visual-assets/sc6-reference \
+            --sample-level 1 --sample-level 10 --sample-level 19 \
+            --all-frames
 
-      - name: Prepare additional official building/base scenes
-        run: |
-          set -euo pipefail
-          for scene in building_bases buildings2; do
-            python .github/scripts/prepare_sc_scene_for_parser.py \
-              --input "artifacts/official-supercell-visual-assets/raw/sc/${scene}.sc" \
-              --output "artifacts/official-supercell-visual-assets/parser-input/sc/${scene}.sc" \
-              --report "artifacts/official-supercell-visual-assets/scene-info/${scene}-v6-compatibility.json"
-            sc5-parser "artifacts/official-supercell-visual-assets/parser-input/sc/${scene}.sc" \
-              --list | tee "artifacts/official-supercell-visual-assets/scene-info/${scene}-exports.txt"
-          done
-
-      - name: Parse main building scene and list exact Town Hall exports
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/official-supercell-visual-assets/scene-info
-          sc5-parser artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
-            --info | tee artifacts/official-supercell-visual-assets/scene-info/buildings-sc-info.txt
-          sc5-parser artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
-            --list | tee artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
-          grep -F "town_hall_lvl1  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
-          grep -F "town_hall_lvl10  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
-          grep -F "town_hall_lvl19_default  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
-
-      - name: Decode current Supercell SCTX ASTC payloads and render three Town Hall levels
-        run: |
-          set -euo pipefail
-          python .github/scripts/render_official_building_sprites.py \
-            --scene artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
-            --aux-scene artifacts/official-supercell-visual-assets/parser-input/sc/building_bases.sc \
-            --aux-scene artifacts/official-supercell-visual-assets/parser-input/sc/buildings2.sc \
-            --sctx-dir artifacts/official-supercell-visual-assets/raw/sc \
-            --output-dir artifacts/official-supercell-visual-assets/renders \
-            --report artifacts/official-supercell-visual-assets/scene-info/sctx-render-report.json \
-            --export town_hall_lvl1 --base-export townhall_base --frame-index 0 \
-            --export town_hall_lvl10 --base-export townhall_lvl10_base --frame-index 0 \
-            --export town_hall_lvl19_default --base-export townhall_base_th12 --frame-index 0 \
-            --export town_hall_lvl19_default_closing --base-export townhall_base_th12 --frame-index -1 \
-            --frame-sweep-export town_hall_lvl1 \
-            --frame-sweep-export town_hall_lvl10 \
-            --frame-sweep-export town_hall_lvl19_default_closing
-
-      - name: Verify rendered PNG output and source SHA-1 records
+      - name: Verify rendered output, source SHA-1 and native SC6 report
         run: |
           set -euo pipefail
           python - <<'PY'
-          import hashlib, json
+          import json
           from pathlib import Path
           from PIL import Image
 
           root = Path("artifacts/official-supercell-visual-assets")
-          expected = [
-              "town_hall_lvl1",
-              "town_hall_lvl10",
-              "town_hall_lvl19_default",
-              "town_hall_lvl19_default_closing",
-          ]
-          for name in expected:
-              path = root / "renders" / f"{name}.png"
-              if not path.is_file():
-                  raise SystemExit(f"Missing rendered PNG: {path}")
-              with Image.open(path) as image:
+          report_path = root / "sc6-reference" / "sc6-building-visual-audit.json"
+          if not report_path.is_file():
+              raise SystemExit("Missing native SC6 visual audit report")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          if report.get("fingerprint") != "0f8af5ebc59dc7b88f884643c1fb8b57928113d6":
+              raise SystemExit("Audit report fingerprint mismatch")
+          if report.get("game_data_version") != "19.32.5":
+              raise SystemExit("Audit report game-data version mismatch")
+          rows = {row.get("level"): row for row in report.get("sample_levels", [])}
+          for level in (1, 10, 19):
+              row = rows.get(level)
+              if not row:
+                  raise SystemExit(f"Missing Town Hall level {level} in audit report")
+              for field in ("overlay_scene_sha1", "base_scene_sha1"):
+                  if not row.get(field):
+                      raise SystemExit(f"Missing {field} for Town Hall level {level}")
+              if row.get("verification", {}).get("native_sc6_scene_parse") != "VERIFIED":
+                  raise SystemExit(f"Native SC6 parsing not verified for level {level}")
+              if row.get("verification", {}).get("source_texture_sha1") != "VERIFIED":
+                  raise SystemExit(f"SCTX source hashes not verified for level {level}")
+              image_path = Path(row["render"]["path"])
+              if not image_path.is_file():
+                  raise SystemExit(f"Missing rendered image: {image_path}")
+              with Image.open(image_path) as image:
                   image.verify()
-              with Image.open(path) as image:
-                  if image.format != "PNG" or image.width < 1 or image.height < 1:
-                      raise SystemExit(f"Invalid rendered PNG: {path}")
-                  print(f"RENDERED {name}: {image.width}x{image.height}, {path.stat().st_size} bytes")
-
-          downloaded = json.loads((root / "raw" / "download-summary.json").read_text())
-          if downloaded["failures"] != 0:
-              raise SystemExit(f"Official source download failures: {downloaded['failures']}")
-          scene_manifest = root / "raw" / "download-manifest.csv"
-          if not scene_manifest.is_file():
-              raise SystemExit("Missing visual asset download manifest")
-          texture_report = json.loads((root / "scene-info" / "sctx-render-report.json").read_text())
-          if not texture_report.get("textures_decoded"):
-              raise SystemExit("No referenced official SCTX texture was decoded")
-          if len(texture_report.get("renders", [])) != len(expected):
-              raise SystemExit("The exact requested Town Hall exports were not all rendered")
-          sweeps = texture_report.get("frame_sweeps", [])
-          sweep_names = {row.get("export_name") for row in sweeps}
-          if sweep_names != {"town_hall_lvl1", "town_hall_lvl10", "town_hall_lvl19_default_closing"}:
-              raise SystemExit("Missing Town Hall animation frame contact sheets")
-          if any(not (root / "renders" / row["contact_sheet"]).is_file() for row in sweeps):
-              raise SystemExit("A Town Hall frame contact sheet is missing")
-          print(json.dumps(downloaded, indent=2))
-          print(json.dumps(texture_report, indent=2))
+              with Image.open(image_path) as image:
+                  if image.format != "PNG" or min(image.size) < 40:
+                      raise SystemExit(f"Suspicious render dimensions for level {level}: {image.size}")
+                  print(f"LEVEL {level}: {image.width}x{image.height}, {image_path.stat().st_size} bytes, status={row['status']}")
+              if row.get("status") != "PARTIAL":
+                  raise SystemExit(f"Expected PARTIAL pending live-client comparison for level {level}")
+          if report.get("renderer", {}).get("commit") != "be656dcd12ac88d1ca7986c8985dacb812bf9506":
+              raise SystemExit("Renderer commit is not pinned as expected")
+          print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
 
-      - name: Build per-level Town Hall visual provenance and verification report
-        run: |
-          set -euo pipefail
-          python .github/scripts/build_official_building_visual_manifest.py \
-            --fingerprint-json artifacts/official-supercell-visual-assets/config/fingerprint.json \
-            --asset-index artifacts/official-supercell-asset-index/asset-index.csv \
-            --download-manifest artifacts/official-supercell-visual-assets/raw/download-manifest.csv \
-            --buildings-csv artifacts/official-supercell-visual-assets/config/decoded/logic/buildings.csv \
-            --particle-effects-csv artifacts/official-supercell-visual-assets/config/decoded/csv/particle_effects_3d.csv \
-            --exports-list artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt \
-            --scene-compat-report artifacts/official-supercell-visual-assets/scene-info/sc-v6-compatibility.json \
-            --texture-decode-report artifacts/official-supercell-visual-assets/scene-info/sctx-render-report.json \
-            --raw-root artifacts/official-supercell-visual-assets/raw \
-            --renders-dir artifacts/official-supercell-visual-assets/renders \
-            --output artifacts/official-supercell-visual-assets/building-visual-manifest.json \
-            --entity-id 1000001 \
-            --sample-level 1 --sample-level 10 --sample-level 19
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("artifacts/official-supercell-visual-assets/raw/download-summary.json").read_text())
+          if summary.get("failures") != 0:
+              raise SystemExit(f"Official visual download failures: {summary.get('failures')}")
+          print(json.dumps(summary, indent=2))
+          PY
 
-      - name: Upload original visual payloads, rendered sample and audit reports
+      - name: Upload original official sources, decoded renders and audit report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: coc-lio-official-building-visual-sample
+          name: coc-lio-official-building-sc6-visual-audit
           path: |
             artifacts/official-supercell-asset-index/
             artifacts/official-supercell-visual-assets/
