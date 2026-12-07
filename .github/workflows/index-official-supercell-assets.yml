@@ -94,9 +94,9 @@ jobs:
             --sctx-dir artifacts/official-supercell-visual-assets/raw/sc \
             --output-dir artifacts/official-supercell-visual-assets/renders \
             --report artifacts/official-supercell-visual-assets/scene-info/sctx-render-report.json \
-            --export town_hall_lvl1 \
-            --export town_hall_lvl10 \
-            --export town_hall_lvl19_default
+            --export town_hall_lvl1 --base-export townhall_base \
+            --export town_hall_lvl10 --base-export townhall_lvl10_base \
+            --export town_hall_lvl19_default --base-export townhall_base_th12
 
       - name: Verify rendered PNG output and source SHA-1 records
         run: |
