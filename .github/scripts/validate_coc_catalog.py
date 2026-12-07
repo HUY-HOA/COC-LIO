@@ -449,22 +449,60 @@ else:
                 if not isinstance(images, list):
                     fail(f"Runtime artwork {data_id}: images phải là mảng")
                     continue
-                expected_status = "AVAILABLE" if images else "NOT_AVAILABLE"
-                if record.get("availability") != expected_status:
-                    fail(f"Runtime artwork {data_id}: sai availability")
-                if record.get("verificationStatus") != ("VERIFIED" if images else "NOT_AVAILABLE"):
-                    fail(f"Runtime artwork {data_id}: sai verificationStatus")
+                game_record = catalog.get(int(data_id), {}).get("item", {})
+                valid_levels = {
+                    row.get("level")
+                    for row in game_record.get("levels", [])
+                    if isinstance(row, dict) and isinstance(row.get("level"), int)
+                }
+                verified_count = 0
+                unresolved_count = 0
                 for image in images:
                     if not isinstance(image, dict):
                         fail(f"Runtime artwork {data_id}: bản ghi ảnh không hợp lệ")
                         continue
-                    expected_type = "ENTITY_ICON" if image.get("level") is None else "LEVEL_ARTWORK"
+                    level = image.get("level")
+                    if level is None:
+                        expected_type = "ENTITY_ICON"
+                        expected_image_status = "VERIFIED"
+                    elif not isinstance(level, int) or level not in valid_levels:
+                        expected_type = "UNRESOLVED"
+                        expected_image_status = "UNRESOLVED"
+                    else:
+                        expected_type = "LEVEL_ARTWORK"
+                        expected_image_status = "VERIFIED"
                     if image.get("assetType") != expected_type:
-                        fail(f"Runtime artwork {data_id}: assetType không khớp level")
-                    if image.get("sourceProvider") != "Supercell" or image.get("verificationStatus") != "VERIFIED":
-                        fail(f"Runtime artwork {data_id}: thiếu provenance Supercell VERIFIED")
+                        fail(f"Runtime artwork {data_id}: assetType không khớp level {level}")
+                    if image.get("verificationStatus") != expected_image_status:
+                        fail(f"Runtime artwork {data_id}: verificationStatus không khớp level {level}")
+                    if image.get("sourceProvider") != "Supercell":
+                        fail(f"Runtime artwork {data_id}: provider phải là Supercell")
+                    if expected_image_status == "UNRESOLVED":
+                        unresolved_count += 1
+                        if image.get("unresolvedReason") != "FANKIT_LEVEL_NOT_PRESENT_IN_GAME_CATALOG":
+                            fail(f"Runtime artwork {data_id}: thiếu unresolvedReason cho level {level}")
+                    else:
+                        verified_count += 1
                     if not image.get("sourceType") or not image.get("sourceUrl") or not image.get("url"):
                         fail(f"Runtime artwork {data_id}: thiếu metadata nguồn hoặc URL")
+
+                expected_availability = "AVAILABLE" if verified_count else "NOT_AVAILABLE"
+                if record.get("availability") != expected_availability:
+                    fail(f"Runtime artwork {data_id}: sai availability")
+                if verified_count and unresolved_count:
+                    expected_item_status = "PARTIALLY_VERIFIED"
+                elif verified_count:
+                    expected_item_status = "VERIFIED"
+                elif unresolved_count:
+                    expected_item_status = "UNRESOLVED"
+                else:
+                    expected_item_status = "NOT_AVAILABLE"
+                if record.get("verificationStatus") != expected_item_status:
+                    fail(f"Runtime artwork {data_id}: sai verificationStatus")
+                if record.get("verifiedImageCount") != verified_count:
+                    fail(f"Runtime artwork {data_id}: sai verifiedImageCount")
+                if record.get("unresolvedImageCount") != unresolved_count:
+                    fail(f"Runtime artwork {data_id}: sai unresolvedImageCount")
     except (OSError, json.JSONDecodeError) as error:
         fail(f"Không đọc được runtime artwork manifest: {error}")
 
