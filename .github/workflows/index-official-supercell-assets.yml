@@ -94,9 +94,9 @@ jobs:
             --include-prefix sc3d/archerqueen_default_ \
             --include-prefix sc3d/barbking_default_ \
             --include-prefix sc3d/barbking_default2_ \
-            --include-prefix sc3d/grandwarden_anim_ \
-            --include-prefix sc3d/grandwarden_default_geo \
-            --include-prefix sc3d/grandwarden_default_01 \
+            --include-prefix sc3d/rig_gw_default_26_ig \
+            --include-prefix sc3d/tex_gw_default_26_ig_ \
+            --include-prefix sc3d/anm_gw_default_26_ig_ \
             --include-prefix sc3d/royalchampion_default_ \
             --include-prefix sc3d/princeminion_default_ \
             --include-prefix sc3d/mortar_rocket_01 \
