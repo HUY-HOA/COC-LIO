@@ -160,15 +160,35 @@ def main() -> int:
     required_texture_indices: set[int] = set()
     layers_by_building = {}
     for export_name, base_export_name in zip(args.export, args.base_export):
+        base_available = base_export_name in sc.exports
         for layer_name in (base_export_name, export_name):
             if layer_name not in sc.exports:
-                raise RuntimeError(f"Named scene export missing from verified scene: {layer_name}")
+                if layer_name == base_export_name:
+                    exports[layer_name] = {
+                        "shape_indexes": [],
+                        "shape_count": 0,
+                        "available": False,
+                        "status": "UNRESOLVED",
+                    }
+                    continue
+                raise RuntimeError(f"Required overlay export missing from verified scene: {layer_name}")
             shape_indexes = sc.find_shapes_for_export(layer_name)
             if not shape_indexes:
+                if layer_name == base_export_name:
+                    base_available = False
+                    exports[layer_name] = {
+                        "shape_indexes": [],
+                        "shape_count": 0,
+                        "available": True,
+                        "status": "UNRESOLVED",
+                    }
+                    continue
                 raise RuntimeError(f"Export has no visible shapes: {layer_name}")
             exports[layer_name] = {
                 "shape_indexes": shape_indexes,
                 "shape_count": len(shape_indexes),
+                "available": True,
+                "status": "PARTIAL",
             }
             for shape_index in shape_indexes:
                 for command in sc.shapes[shape_index].get("commands", []):
@@ -178,6 +198,7 @@ def main() -> int:
         layers_by_building[export_name] = {
             "overlay": export_name,
             "base": base_export_name,
+            "base_available_in_scene": base_available,
         }
 
     texture_images: list[Image.Image | None] = [None] * len(sc.textures)
@@ -209,14 +230,24 @@ def main() -> int:
     for export_name, base_export_name in zip(args.export, args.base_export):
         out = output_dir / f"{export_name}.png"
         layers = []
-        for layer_name in (base_export_name, export_name):
-            layer = sc.extract_sprite_with_offset(layer_name, texture_images)
+        base_available = base_export_name in sc.exports and bool(exports[base_export_name].get("shape_count"))
+        if base_available:
+            layer = sc.extract_sprite_with_offset(base_export_name, texture_images)
             if layer is None:
-                raise RuntimeError(
-                    f"Renderer returned no image for {layer_name}, required by BuildingLevel export {export_name}"
-                )
+                base_available = False
+        else:
+            layer = None
+        if layer is not None:
             layer_image, x_offset, y_offset = layer
             layers.append((layer_image, x_offset, y_offset, 0))
+
+        overlay_layer = sc.extract_sprite_with_offset(export_name, texture_images)
+        if overlay_layer is None:
+            raise RuntimeError(
+                f"Renderer returned no image for required overlay {export_name}"
+            )
+        overlay_image, overlay_x, overlay_y = overlay_layer
+        layers.append((overlay_image, overlay_x, overlay_y, 0))
         combined = composite_parts(layers)
         if combined is None:
             raise RuntimeError(f"Base + overlay composition returned no image for {export_name}")
@@ -231,7 +262,9 @@ def main() -> int:
                 {
                     "export_name": export_name,
                     "base_export_name": base_export_name,
-                    "composition_order": [base_export_name, export_name],
+                    "base_export_resolved": base_available,
+                    "base_export_status": "VERIFIED_IN_SCENE" if base_available else "UNRESOLVED_NOT_FOUND_IN_SCENE",
+                    "composition_order": ([base_export_name] if base_available else []) + [export_name],
                     "composition_origin": {"x": composition_x, "y": composition_y},
                     "image": out.name,
                     "width": check.width,
@@ -240,8 +273,12 @@ def main() -> int:
                     "sha256": sha256(out.read_bytes()),
                     "base_shape_count": exports[base_export_name]["shape_count"],
                     "overlay_shape_count": exports[export_name]["shape_count"],
-                    "status": "PARTIAL",
-                    "verification_note": "Base and overlay are composed at scene-provided offsets; source SHA-1 is verified, but pixel-accurate comparison to the live client is not yet done.",
+                    "status": "PARTIAL" if base_available else "UNRESOLVED",
+                    "verification_note": (
+                        "Base and overlay are composed at scene-provided offsets; source SHA-1 is verified, but pixel-accurate comparison to the live client is not yet done."
+                        if base_available
+                        else "Base ExportNameBase is absent from this scene; the overlay-only image is diagnostic evidence, not a complete building image."
+                    ),
                 }
             )
         print(
