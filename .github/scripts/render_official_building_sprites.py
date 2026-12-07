@@ -57,24 +57,39 @@ def decode_sctx(path: Path) -> tuple[Image.Image, dict]:
     metadata_end = pos + metadata_length
     if metadata_end > len(raw):
         raise ValueError(f"{path.name}: texture metadata block exceeds file size")
-    texture_data = raw[metadata_end:metadata_end + texture_data_length]
-    if len(texture_data) != texture_data_length:
-        raise ValueError(f"{path.name}: texture payload truncated ({len(texture_data)} != {texture_data_length})")
+    stored_payload = raw[metadata_end:]
+    if not stored_payload:
+        raise ValueError(f"{path.name}: empty texture payload")
 
-    decoded_payload = texture_data
+    # Current SCTX stores the expected decoded byte length in its header.
+    # Some atlases store raw ASTC blocks; others store one Zstandard frame.
+    # Always preserve/hash the stored bytes and require exact decoded length.
     source_compression = "raw"
+    if stored_payload.startswith(ZSTD_MAGIC):
+        decoded_payload = zstandard.ZstdDecompressor().decompress(
+            stored_payload,
+            max_output_size=texture_data_length,
+        )
+        source_compression = "zstd"
+    else:
+        decoded_payload = stored_payload
+
+    if len(decoded_payload) != texture_data_length:
+        raise ValueError(
+            f"{path.name}: decoded texture payload length mismatch "
+            f"({len(decoded_payload)} != declared {texture_data_length})"
+        )
+
+    texture_data = stored_payload
     block = ASTC_BLOCKS.get(pixel_type)
     if block:
         bw, bh = block
         expected = math.ceil(width / bw) * math.ceil(height / bh) * 16
-        if len(decoded_payload) != expected:
-            if decoded_payload.startswith(ZSTD_MAGIC):
-                decoded_payload = zstandard.ZstdDecompressor().decompress(decoded_payload, max_output_size=expected)
-                source_compression = "zstd"
-            if len(decoded_payload) != expected:
-                raise ValueError(
-                    f"{path.name}: ASTC payload size mismatch (expected {expected}, got {len(decoded_payload)})"
-                )
+        if expected != texture_data_length or len(decoded_payload) != expected:
+            raise ValueError(
+                f"{path.name}: ASTC payload size mismatch for pixel type {pixel_type} "
+                f"(blocks expect {expected}, header declares {texture_data_length}, decoded {len(decoded_payload)})"
+            )
         pixels = texture2ddecoder.decode_astc(decoded_payload, width, height, bw, bh)
         if len(pixels) != width * height * 4:
             raise ValueError(f"{path.name}: ASTC decoder returned {len(pixels)} bytes")
@@ -82,19 +97,13 @@ def decode_sctx(path: Path) -> tuple[Image.Image, dict]:
         fmt = f"ASTC_RGBA8_{bw}x{bh}"
     elif pixel_type in (70, 305, 306, 325):
         expected = width * height * 4
-        if len(decoded_payload) != expected and decoded_payload.startswith(ZSTD_MAGIC):
-            decoded_payload = zstandard.ZstdDecompressor().decompress(decoded_payload, max_output_size=expected)
-            source_compression = "zstd"
-        if len(decoded_payload) != expected:
+        if expected != texture_data_length or len(decoded_payload) != expected:
             raise ValueError(f"{path.name}: BGRA8 payload size mismatch")
         image = Image.frombytes("RGBA", (width, height), decoded_payload, "raw", "BGRA")
         fmt = "BGRA8"
     elif pixel_type in (298, 319, 320):
         expected = width * height * 4
-        if len(decoded_payload) != expected and decoded_payload.startswith(ZSTD_MAGIC):
-            decoded_payload = zstandard.ZstdDecompressor().decompress(decoded_payload, max_output_size=expected)
-            source_compression = "zstd"
-        if len(decoded_payload) != expected:
+        if expected != texture_data_length or len(decoded_payload) != expected:
             raise ValueError(f"{path.name}: RGBA8 payload size mismatch")
         image = Image.frombytes("RGBA", (width, height), decoded_payload)
         fmt = "RGBA8"
@@ -110,6 +119,8 @@ def decode_sctx(path: Path) -> tuple[Image.Image, dict]:
         "height": height,
         "texture_data_length": texture_data_length,
         "payload_sha256": sha256(texture_data),
+        "decoded_payload_sha256": sha256(decoded_payload),
+        "stored_payload_bytes": len(texture_data),
         "decoded_payload_bytes": len(decoded_payload),
         "source_compression": source_compression,
     }
