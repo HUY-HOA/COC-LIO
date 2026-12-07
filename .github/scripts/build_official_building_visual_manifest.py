@@ -136,6 +136,7 @@ def main() -> int:
     parser.add_argument("--particle-effects-csv", required=True)
     parser.add_argument("--exports-list", required=True)
     parser.add_argument("--scene-compat-report", required=True)
+    parser.add_argument("--texture-decode-report", required=True)
     parser.add_argument("--raw-root", required=True)
     parser.add_argument("--renders-dir", required=True)
     parser.add_argument("--output", required=True)
@@ -170,6 +171,7 @@ def main() -> int:
         if "  (id=" in line
     }
     scene_compatibility = read_json(Path(args.scene_compat_report))
+    texture_decode_report = read_json(Path(args.texture_decode_report))
 
     raw_root = Path(args.raw_root)
     renders_dir = Path(args.renders_dir)
@@ -215,6 +217,7 @@ def main() -> int:
         )
         export_exists = bool(export_name and export_name in exports)
 
+        tiny_render = bool(png_valid and (width < 40 or height < 40))
         effects = {
             key: value
             for key, value in record.items()
@@ -257,18 +260,19 @@ def main() -> int:
                 "render_valid_png": png_valid,
                 "render_width": width,
                 "render_height": height,
+                "render_dimension_check": "SUSPICIOUS_TINY_EXPORT" if tiny_render else ("VALID_DIMENSIONS" if png_valid else "NO_RENDER"),
                 "effect_and_animation_fields": effects,
                 "exact_particle_effect_matches": linked_particles,
                 "verification": {
                     "source_mapping": "VERIFIED" if scene_path and export_name and record.get("BuildingLevel") else "UNRESOLVED",
                     "download_integrity": "VERIFIED" if scene_download_valid else "UNRESOLVED",
                     "scene_export": "VERIFIED" if export_exists else "UNRESOLVED",
-                    "render_output": "VERIFIED" if png_valid else "UNRESOLVED",
+                    "render_output": "UNRESOLVED" if (not png_valid or tiny_render) else "PARTIAL",
                     "visual_comparison_to_live_client": "NOT_CHECKED",
                 },
                 "status": (
                     "PARTIAL"
-                    if scene_download_valid and export_exists and png_valid
+                    if scene_download_valid and export_exists and png_valid and not tiny_render
                     else "UNRESOLVED"
                 ),
             }
@@ -345,6 +349,7 @@ def main() -> int:
         "visual_assets": {
             "scene_source": entity["levels"][0].get("SWF") if entity["levels"] else None,
             "scene_parser_compatibility": scene_compatibility,
+            "sctx_decode_report": texture_decode_report,
             "downloaded_scene_path": (
                 entity["levels"][0].get("SWF")
                 if entity["levels"] and entity["levels"][0].get("SWF") in downloaded
@@ -370,6 +375,7 @@ def main() -> int:
             "VisualLevel, when present, is recorded separately and is never substituted for BuildingLevel.",
             "No GLB is assigned to a building unless an explicit source mapping is found.",
             "A generic DestroyEffect name does not prove the building has a fire animation.",
+            "Very small rendered exports are retained for evidence but marked UNRESOLVED as building artwork until their role is established.",
         ],
     }
 
