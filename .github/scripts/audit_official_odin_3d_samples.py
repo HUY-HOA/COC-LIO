@@ -10,7 +10,38 @@ SAMPLES = (
     "sc3d/dragonduke_default_geo.glb",
     "sc3d/mortar_rocket_01.glb",
     "sc3d/merged_archer_scattershot_projectile_lvl1.glb",
+    "sc3d/archerqueen_default_geo.glb",
+    "sc3d/barbking_default_geo.glb",
+    "sc3d/grandwarden_default_geo.glb",
+    "sc3d/royalchampion_default_geo.glb",
+    "sc3d/princeminion_default_geo.glb",
 )
+SAMPLE_ANIMATIONS = {
+    "sc3d/dragonduke_default_geo.glb": (
+        "sc3d/dragonduke_default_idle1.glb",
+        "sc3d/dragonduke_default_rage_attack1.glb",
+    ),
+    "sc3d/archerqueen_default_geo.glb": (
+        "sc3d/archerqueen_default_idle1.glb",
+        "sc3d/archerqueen_default_attack1.glb",
+    ),
+    "sc3d/barbking_default_geo.glb": (
+        "sc3d/barbking_default_idle1.glb",
+        "sc3d/barbking_default_attack1.glb",
+    ),
+    "sc3d/grandwarden_default_geo.glb": (
+        "sc3d/grandwarden_anim_idle1.glb",
+        "sc3d/grandwarden_anim_attack1.glb",
+    ),
+    "sc3d/royalchampion_default_geo.glb": (
+        "sc3d/royalchampion_default_idle1.glb",
+        "sc3d/royalchampion_default_attack1.glb",
+    ),
+    "sc3d/princeminion_default_geo.glb": (
+        "sc3d/princeminion_default_idle1.glb",
+        "sc3d/princeminion_default_fly1.glb",
+    ),
+}
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
 def manifest_csv(path):
@@ -103,7 +134,8 @@ def main():
     a=ap.parse_args(); raw=Path(a.raw_root); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)
     index={r["embedded_path"]:r for r in manifest_csv(a.asset_index)}
     downloaded={r["embedded_path"]:r for r in manifest_csv(a.download_manifest)}
-    required=SAMPLES+("data/particle_emitters_3d.zflex","csv/particle_effects_3d_logic.scindex","csv/particle_emitters_logic.scindex","csv/3d.csv","csv/3d_environment.csv","csv/particle_effects_3d.csv","sc/buildings_cc.sc","sc/vfx_env.sc")
+    animation_paths=tuple(path for paths in SAMPLE_ANIMATIONS.values() for path in paths)
+    required=SAMPLES+animation_paths+("data/particle_emitters_3d.zflex","csv/particle_effects_3d_logic.scindex","csv/particle_emitters_logic.scindex","csv/3d.csv","csv/3d_environment.csv","csv/particle_effects_3d.csv","sc/buildings_cc.sc","sc/vfx_env.sc")
     provenance=[]
     for p in required:
         f=raw/p; ix=index.get(p); dl=downloaded.get(p)
@@ -159,11 +191,40 @@ def main():
         row["inspect"]={"exit_code":rc,"stdout":stdout,"stderr":stderr}
         if rc: row["error"]="bsx inspect failed"; samples.append(row); continue
         target=out/"converted"/(src.stem+".standard.glb"); target.parent.mkdir(parents=True,exist_ok=True)
+        animation_sources=[]
+        animation_failure=None
+        for anim_rel in SAMPLE_ANIMATIONS.get(rel, ()):
+            anim_path=raw/anim_rel
+            if not anim_path.is_file():
+                animation_failure=f"animation source missing: {anim_rel}"
+                break
+            inspect_rc,inspect_out,inspect_err=run(["bsx","inspect",str(anim_path)])
+            animation_sources.append({
+                "path":anim_rel,"sha1":digest(anim_path),"bytes":anim_path.stat().st_size,
+                "inspect_exit_code":inspect_rc,"inspect_stdout":inspect_out,"inspect_stderr":inspect_err
+            })
+            if inspect_rc:
+                animation_failure=f"animation inspect failed: {anim_rel}"
+                break
+        row["animation_sources"]=animation_sources
+        if animation_failure:
+            row["error"]=animation_failure
+            samples.append(row)
+            continue
         cmd=["bsx","convert",str(src),"--output",str(target),"--texture-dir",str(raw/"sc3d")]
+        for anim_rel in SAMPLE_ANIMATIONS.get(rel, ()):
+            cmd.extend(["--anim",str(raw/anim_rel)])
         rc,stdout,stderr=run(cmd)
-        row["convert"]={"exit_code":rc,"stdout":stdout,"stderr":stderr}
+        row["convert"]={"exit_code":rc,"stdout":stdout,"stderr":stderr,"animation_count_expected":len(SAMPLE_ANIMATIONS.get(rel, ()))}
         if rc or not target.is_file(): row["error"]="bsx conversion failed"; samples.append(row); continue
-        try: row["standard_glb"]=validate_glb(target)
+        try:
+            row["standard_glb"]=validate_glb(target)
+            converted_animation_count=row["standard_glb"]["counts"]["animations"]
+            row["standard_glb"]["animation_sources"]=animation_sources
+            row["standard_glb"]["animation_count_expected"]=len(SAMPLE_ANIMATIONS.get(rel, ()))
+            row["standard_glb"]["animation_clips_verified"]=converted_animation_count >= len(SAMPLE_ANIMATIONS.get(rel, ()))
+            if not row["standard_glb"]["animation_clips_verified"]:
+                raise ValueError(f"converted {converted_animation_count} animations but expected at least {len(SAMPLE_ANIMATIONS.get(rel, ()))}")
         except Exception as e: row["error"]=str(e); samples.append(row); continue
         if blender:
             preview=out/"previews"/(src.stem+".png"); preview.parent.mkdir(parents=True,exist_ok=True)
@@ -216,7 +277,7 @@ def main():
     all_links_ok=bool(effect_links) and all(x.get("status")=="LINKED" for x in effect_links)
     all_emitters_found=bool(emitter_definitions) and all(x.get("found_as_flexbuffers_root_key") for x in emitter_definitions.values())
     swf_sources_ok=bool(swf_references) and all(x.get("source_available") for x in swf_references)
-    report={"schema_version":1,"source":"Supercell official Clash of Clans CDN","generated_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"game_data_version":"19.32.5","fingerprint":"0f8af5ebc59dc7b88f884643c1fb8b57928113d6","decoder":{"name":"bsx","source":"https://github.com/edwardchamblee/brawl-graphics","commit":"4adf779991e8cc0faca8e680b3251c1e1f674411","license":"GPL-3.0-or-later","usage":"Pinned external CI audit tool only; not copied into COC-LIO or bundled into APK."},"provenance":provenance,"all_required_source_hashes_verified":hashes_ok,"projectile_effect_links":effect_links,"mortar_projectile_effect_link":effect_link,"particle_emitters_3d_zflex":zflex,"emitter_definitions":emitter_definitions,"movieclip_swf_references":swf_references,"sample_models":samples,"summary":{"sample_count":len(samples),"converted_count":converted,"rendered_count":rendered,"hash_verified_count":sum(x.get("status")=="VERIFIED" for x in provenance),"zflex_status":zflex.get("status"),"projectile_effect_links_ok":all_links_ok,"emitter_definitions_found":all_emitters_found,"movieclip_sources_available":swf_sources_ok},"limitations":["Third-party Odin decoder support must be validated for each CoC asset family.","A converted model does not prove pixel-perfect in-game material or lighting equivalence to the live client.","Particle emitter configuration is decoded from the official FlexBuffers payload; complete playback simulation still depends on the referenced SWF movieclip assets and the game runtime."]}
+    report={"schema_version":1,"source":"Supercell official Clash of Clans CDN","generated_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"game_data_version":"19.32.5","fingerprint":"0f8af5ebc59dc7b88f884643c1fb8b57928113d6","decoder":{"name":"bsx","source":"https://github.com/edwardchamblee/brawl-graphics","commit":"4adf779991e8cc0faca8e680b3251c1e1f674411","license":"GPL-3.0-or-later","usage":"Pinned external CI audit tool only; not copied into COC-LIO or bundled into APK."},"provenance":provenance,"all_required_source_hashes_verified":hashes_ok,"projectile_effect_links":effect_links,"mortar_projectile_effect_link":effect_link,"particle_emitters_3d_zflex":zflex,"emitter_definitions":emitter_definitions,"movieclip_swf_references":swf_references,"sample_models":samples,"summary":{"sample_count":len(samples),"converted_count":converted,"rendered_count":rendered,"models_with_external_animation_clips":sum(bool(x.get("animation_sources")) and x.get("standard_glb",{}).get("animation_clips_verified") for x in samples),"external_animation_clip_count":sum(len(x.get("animation_sources",[])) for x in samples),"hash_verified_count":sum(x.get("status")=="VERIFIED" for x in provenance),"zflex_status":zflex.get("status"),"projectile_effect_links_ok":all_links_ok,"emitter_definitions_found":all_emitters_found,"movieclip_sources_available":swf_sources_ok},"limitations":["Third-party Odin decoder support must be validated for each CoC asset family.","A converted model does not prove pixel-perfect in-game material or lighting equivalence to the live client.","Particle emitter configuration is decoded from the official FlexBuffers payload; complete playback simulation still depends on the referenced SWF movieclip assets and the game runtime."]}
     conversions_ok = hashes_ok and converted == len(samples)
     all_previews_ok = rendered == len(samples) and blender is not None
     report["conversion_status"] = "VERIFIED" if conversions_ok else "PARTIAL"
