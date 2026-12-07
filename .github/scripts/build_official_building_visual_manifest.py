@@ -135,6 +135,7 @@ def main() -> int:
     parser.add_argument("--buildings-csv", required=True)
     parser.add_argument("--particle-effects-csv", required=True)
     parser.add_argument("--exports-list", required=True)
+    parser.add_argument("--scene-compat-report", required=True)
     parser.add_argument("--raw-root", required=True)
     parser.add_argument("--renders-dir", required=True)
     parser.add_argument("--output", required=True)
@@ -168,6 +169,7 @@ def main() -> int:
         for line in Path(args.exports_list).read_text(encoding="utf-8").splitlines()
         if "  (id=" in line
     }
+    scene_compatibility = read_json(Path(args.scene_compat_report))
 
     raw_root = Path(args.raw_root)
     renders_dir = Path(args.renders_dir)
@@ -342,6 +344,7 @@ def main() -> int:
         "test_levels": selected,
         "visual_assets": {
             "scene_source": entity["levels"][0].get("SWF") if entity["levels"] else None,
+            "scene_parser_compatibility": scene_compatibility,
             "downloaded_scene_path": (
                 entity["levels"][0].get("SWF")
                 if entity["levels"] and entity["levels"][0].get("SWF") in downloaded
