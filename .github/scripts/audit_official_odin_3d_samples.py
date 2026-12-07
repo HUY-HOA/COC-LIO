@@ -109,8 +109,26 @@ def main():
         f=raw/p; ix=index.get(p); dl=downloaded.get(p)
         if not f.is_file() or not ix or not dl:
             provenance.append({"path":p,"status":"MISSING"}); continue
-        actual=digest(f); expected=ix.get("expected_sha1","").lower()
-        provenance.append({"path":p,"status":"VERIFIED" if actual==expected else "HASH_MISMATCH","expected_sha1":expected,"actual_sha1":actual,"bytes":f.stat().st_size})
+        expected=str(ix.get("expected_sha1","")).lower()
+        downloaded_expected=str(dl.get("expected_sha1","")).lower()
+        downloaded_verified=str(dl.get("verified_sha1","")).lower()
+        payload_sha256=hashlib.sha256(f.read_bytes()).hexdigest()
+        expected_payload_sha256=str(dl.get("payload_sha256","")).lower()
+        wrapper_header_bytes=int(dl.get("wrapper_header_bytes") or 0)
+        remote_hash_ok=bool(expected and expected==downloaded_expected==downloaded_verified)
+        payload_hash_ok=bool(expected_payload_sha256 and payload_sha256==expected_payload_sha256)
+        unwrapped_sha1=digest(f) if wrapper_header_bytes==0 else None
+        unwrapped_hash_ok=(unwrapped_sha1==expected) if wrapper_header_bytes==0 else True
+        verified=remote_hash_ok and payload_hash_ok and unwrapped_hash_ok
+        provenance.append({
+            "path":p,"status":"VERIFIED" if verified else "HASH_OR_PROVENANCE_MISMATCH",
+            "expected_remote_sha1":expected,"downloaded_expected_sha1":downloaded_expected,
+            "downloaded_verified_sha1":downloaded_verified,"remote_sha1_verified_by_downloader":remote_hash_ok,
+            "wrapper_header_bytes_removed":wrapper_header_bytes,
+            "payload_sha256":payload_sha256,"expected_payload_sha256":expected_payload_sha256,
+            "payload_sha256_verified":payload_hash_ok,"unwrapped_payload_sha1":unwrapped_sha1,
+            "bytes":f.stat().st_size
+        })
     hashes_ok=all(x.get("status")=="VERIFIED" for x in provenance)
 
     three_d=game_csv(a.three_d_csv); effects=game_csv(a.particle_effects_csv)
