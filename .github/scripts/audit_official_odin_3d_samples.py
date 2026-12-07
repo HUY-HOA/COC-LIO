@@ -280,21 +280,47 @@ def main():
     report={"schema_version":1,"source":"Supercell official Clash of Clans CDN","generated_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"game_data_version":"19.32.5","fingerprint":"0f8af5ebc59dc7b88f884643c1fb8b57928113d6","decoder":{"name":"bsx","source":"https://github.com/edwardchamblee/brawl-graphics","commit":"4adf779991e8cc0faca8e680b3251c1e1f674411","license":"GPL-3.0-or-later","usage":"Pinned external CI audit tool only; not copied into COC-LIO or bundled into APK."},"provenance":provenance,"all_required_source_hashes_verified":hashes_ok,"projectile_effect_links":effect_links,"mortar_projectile_effect_link":effect_link,"particle_emitters_3d_zflex":zflex,"emitter_definitions":emitter_definitions,"movieclip_swf_references":swf_references,"sample_models":samples,"summary":{"sample_count":len(samples),"converted_count":converted,"rendered_count":rendered,"models_with_external_animation_clips":sum(bool(x.get("animation_sources")) and x.get("standard_glb",{}).get("animation_clips_verified") for x in samples),"external_animation_clip_count":sum(len(x.get("animation_sources",[])) for x in samples),"hash_verified_count":sum(x.get("status")=="VERIFIED" for x in provenance),"zflex_status":zflex.get("status"),"projectile_effect_links_ok":all_links_ok,"emitter_definitions_found":all_emitters_found,"movieclip_sources_available":swf_sources_ok},"limitations":["Third-party Odin decoder support must be validated for each CoC asset family.","A converted model does not prove pixel-perfect in-game material or lighting equivalence to the live client.","Particle emitter configuration is decoded from the official FlexBuffers payload; complete playback simulation still depends on the referenced SWF movieclip assets and the game runtime."]}
     conversions_ok = hashes_ok and converted == len(samples)
     all_previews_ok = rendered == len(samples) and blender is not None
+    expected_animation_samples = [
+        sample for sample in samples if SAMPLE_ANIMATIONS.get(sample.get("source_path"), ())
+    ]
+    animation_coverage_ok = bool(expected_animation_samples) and all(
+        sample.get("standard_glb", {}).get("animation_clips_verified") is True
+        and len(sample.get("animation_sources", [])) == len(SAMPLE_ANIMATIONS.get(sample.get("source_path"), ()))
+        for sample in expected_animation_samples
+    )
     report["conversion_status"] = "VERIFIED" if conversions_ok else "PARTIAL"
     report["preview_status"] = "VERIFIED" if all_previews_ok else "NOT_VERIFIED"
+    report["animation_clip_status"] = "VERIFIED" if animation_coverage_ok else "PARTIAL"
     report["emitter_payload_status"] = "VERIFIED" if zflex.get("status")=="DECODED_FLEXBUFFERS" and all_emitters_found else "PARTIAL"
     report["movieclip_source_status"] = "VERIFIED" if swf_sources_ok else "PARTIAL"
-    # Overall status remains PARTIAL until live-client visual comparison and runtime playback verification.
-    report["status"] = "PARTIAL" if not (conversions_ok and all_previews_ok and zflex.get("status")=="DECODED_FLEXBUFFERS" and all_links_ok and all_emitters_found and swf_sources_ok) else "RENDERED_SAMPLES_NOT_GAME_MATCHED"
+    # Overall status remains partial until live-client visual comparison and runtime playback verification.
+    report["status"] = "PARTIAL" if not (
+        conversions_ok
+        and all_previews_ok
+        and animation_coverage_ok
+        and zflex.get("status")=="DECODED_FLEXBUFFERS"
+        and all_links_ok
+        and all_emitters_found
+        and swf_sources_ok
+    ) else "RENDERED_SAMPLES_NOT_GAME_MATCHED"
     report_path=out/"official-odin-3d-audit.json"; report_path.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({
         "report":str(report_path),"status":report["status"],"conversion_status":report["conversion_status"],
-        "preview_status":report["preview_status"],"summary":report["summary"],"effect_links":effect_links,
+        "preview_status":report["preview_status"],"animation_clip_status":report["animation_clip_status"],
+        "summary":report["summary"],"effect_links":effect_links,
         "emitter_definitions": {k:{"found":v.get("found_as_flexbuffers_root_key"),"emitter":v.get("emitter"),"render":v.get("render"),"movieclip":v.get("movieclip")} for k,v in emitter_definitions.items()},
         "movieclip_swf_references":swf_references,
         "samples":[{"path":x["source_path"],"status":x["status"],"counts":x.get("standard_glb",{}).get("counts"),"render":x.get("render",{}).get("status"),"render_error":x.get("render",{}).get("stderr","")[-1800:]} for x in samples]
     },ensure_ascii=False,indent=2))
-    # Require source provenance, valid model conversion, emitter resolution and the exact SWF dependencies.
-    return 0 if conversions_ok and all_links_ok and all_emitters_found and swf_sources_ok else 1
+    # Require valid source provenance, all model conversions, real preview renders,
+    # expected external animation clips, emitter resolution and exact SWF dependencies.
+    return 0 if (
+        conversions_ok
+        and all_previews_ok
+        and animation_coverage_ok
+        and all_links_ok
+        and all_emitters_found
+        and swf_sources_ok
+    ) else 1
 
 if __name__=="__main__": raise SystemExit(main())
