@@ -33,15 +33,15 @@ TABLES = {
 }
 GROUPS = {
     "attack_timing": re.compile(r"^(AttackSpeed|AltAttackSpeed|CoolDownOverride|AltCoolDownOverride|NewTargetAttackDelay|AlternatePickNewTargetDelay|TargetKilledCooldownTimer|ActivationCooldown|ReflectCooldownMS|PrepareSpeed)$", re.I),
-    "burst_and_multi_hit": re.compile(r"(Burst|AttackCount|NumMultiTargets|MultiHitsTarget|TimeBetweenHits|HitDelay|HitTime)", re.I),
-    "projectile_and_travel": re.compile(r"(Projectile|TravelTime|DamageDelay|StopToTargetTime|RetargetRadius|RetargetTimer|Bounce|PenetratingHitBoxWidth)", re.I),
-    "movement_and_displacement": re.compile(r"^(Speed|MovementOffsetSpeed|MovementOffsetAmount|Pushback.*|ShockwavePushStrength|TurnSpeed)$", re.I),
-    "targeting_and_selection": re.compile(r"(Target|Prefered|Preferred|TargetGroups|Targeting|PickNew|MinAttackRange|AttackRange)", re.I),
-    "secondary_damage_and_modifiers": re.compile(r"(^Damage$|^AltDamage$|Damage2|DamageRadius|DamagePermil|DamageMultiplier|ExtraDamage|DieDamage|ReflectsDamage|ReflectedDamage|DamageReduction|HeroDamageMultiplier|PreferedTargetDamageMod)", re.I),
-    "summoning_and_spawning": re.compile(r"(Summon|Spawn|SecondaryTroop|AbilitySummonTroop|DebrisSummon)", re.I),
-    "status_effects_and_durations": re.compile(r"(Stun|Freeze|Frost|Poison|Slowdown|SlowDown|DurationMS|FadeTimeMS|LifeTime|Lifetime|RegenerationTime|ActiveAfterTime|DeactivateAfterTime)", re.I),
+    "burst_and_multi_hit": re.compile(r"(Burst|AttackCount|NumMultiTargets|MultiHitsTarget|TimeBetweenHits|HitDelay|HitTime|AmmoCount|NumberOfHits|HitCnt|NumSpawns|CapitalAttackCount|AbilityAttackCount)", re.I),
+    "projectile_and_travel": re.compile(r"(Projectile|TravelTime|DamageDelay|StopToTargetTime|RetargetRadius|RetargetTimer|Bounce|Penetrating|Ballistic|Trajectory|DontTrackTarget|ReturningProjectile|ScaleDamageByDistance|PullTarget|MaxHit|TargetPosRandomRadius)", re.I),
+    "movement_and_displacement": re.compile(r"(Speed|Movement|Move|Pushback|Shockwave|TurnSpeed|Jump|Leap|Tornado|RadialThrow|WallMovement|RecallSpeed)", re.I),
+    "targeting_and_selection": re.compile(r"(Target|Prefered|Preferred|TargetGroups|Targeting|PickNew|MinAttackRange|AttackRange|Immunity|Immune|Proximity|AlertRadius|CanTarget|FixedTargeting)", re.I),
+    "secondary_damage_and_modifiers": re.compile(r"(Damage|DPS|Hitpoints|HitPoints|Health|Shield|Heal|Reflect|ExecuteHealth|SpikeDamage|ExtraHealth|HPMultiplier)", re.I),
+    "summoning_and_spawning": re.compile(r"(Summon|Spawn|SecondaryTroop|AbilitySummonTroop|DebrisSummon|DefenceTroop|DefensiveTroop|BunkerTroop|SpawnedChar|Graveyard|EvolveToCharacter|UnitsToSpawn)", re.I),
+    "status_effects_and_durations": re.compile(r"(Stun|Freeze|Frost|Poison|Slowdown|SlowDown|DurationMS|FadeTimeMS|LifeTime|Lifetime|RegenerationTime|ActiveAfterTime|DeactivateAfterTime|Immune|Immunity|Untargetable|PreventsHealing|Invisibility)", re.I),
     "ability_activation_and_conditions": re.compile(r"(SpecialAbilities|SpecialAbilitiesLevel|ActiveAfter|DeactivateAfter|PreActivation|PreDeactivation|MaxActivations|DisableAttacking|DisableRetargeting|DontActivate|TriggerCooldown|ActivationCooldown)", re.I),
-    "equipment_modifiers": re.compile(r"(AttackSpeedPercentage|HealOnActivation|BoostAttackSpeedPercentage)", re.I),
+    "equipment_modifiers": re.compile(r"(AttackSpeedPercentage|HealOnActivation|BoostAttackSpeedPercentage|AttackSpeedBoost|SpeedBoost|DamageBoost|BoostDamage|RecallSpeedBoost)", re.I),
     "squad_and_guardian_composition": re.compile(r"(Characters|Counts|Distances|SpawnPatterns|SpawnDelays|FrontDirection|CharacterDatas|CharacterLevels|SpawnAmounts|ActivationRadius|LeapTimeMS|LeapDistance|PatrolRadius|Strength)", re.I),
     "weapons_and_module_rules": re.compile(r"(Weapon|WeaponLevel|SpecialAbility|Modules|TotalModuleLevelThresholds|Archetypes|StatType|UpgradeData)", re.I),
     "battle_modifiers": re.compile(r"(DamageMultiplier|HPMultiplier|BuildingClass|Guardians|EpicEquipmentMinusLevels|LegendaryEquipmentMinusLevels)", re.I),
@@ -78,6 +78,58 @@ HIDDEN = re.compile(
     r"CharacterLevels|SpawnAmounts|ActivationRadius|LeapTimeMS|LeapDistance|PatrolRadius|Strength)$",
     re.I,
 )
+
+# Expanded selection for internal combat/mechanics configuration in the same
+# gameplay tables. These are source-backed candidates, not proof that a field
+# is hidden from every UI surface or active in every battle mode.
+EXTENDED_MECHANICS = re.compile(
+    r"(Attack|Damage|Dmg|DPS|Hitpoint|Health|HPMultiplier|Target|Projectile|"
+    r"Bounce|Penetrat|Travel|Ballistic|Trajectory|Speed|Movement|Move|Pushback|"
+    r"Knock|Summon|Spawn|Troop|Unit|Defend|Defence|Defense|Bunker|Ammo|Reload|"
+    r"Burst|Chain|Stun|Freeze|Poison|Frost|Slow|Shield|Heal|Regenerat|Reflect|"
+    r"Immune|Immunit|Invisib|Untargetable|Resist|Armor|Armour|Radius|Range|"
+    r"AOE|AoE|Area|Cone|Splash|Falloff|Tornado|Jump|Leap|Charge|Teleport|"
+    r"Recall|Eject|Trap|Trigger|Activat|Deactivat|CoolDown|Cooldown|Delay|"
+    r"Duration|Lifetime|LifeTime|TimeBetween|NumberOfHits|HitCnt|NumSpawns|"
+    r"Strength|Scale.*Damage|Return|TrackTarget|Aim|Retarget|DestroyWalls|"
+    r"CanAttack|CanTarget|HitsGround|GroundTargets|AirTargets|MaxHit|PullTarget|"
+    r"WallMovement|Squad|Spell|Weapon|Crit|Execute|Debris|DieDamage|ExtraPower|"
+    r"Absorb|Barrier|CarryOver|ConsumeDebris|Defender|SelfDamage|Evolve|Alert|"
+    r"Proximity|RadialThrow|RopePull|RopeShoot|TombStone|UseHealthToHeal|"
+    r"WakeUpSpeed|AttackCenter|AttackMode|AvoidNoise|ClampNegativeGround|"
+    r"DefaultProjectile|ProjectileVariant|CopySpawn|CapitalAttack|CapitalTrigger|"
+    r"SecondaryTarget|Targetable|TriggerTick|ScaleByTH|Boost|NoAttack|"
+    r"IsJumper|IsTornado|SeasonalDefense|BuildingClass|StrengthWeight|"
+    r"SpikeDamage|InheritHealth|ShieldProjectile|Shockwave|Shrink|"
+    r"MaxSearchRadius|MinTriggerHousing|SpecialAbility|Ability|"
+    r"DefensiveTroop|Graveyard|ForgesSpells|ForgesMiniSpells)",
+    re.I,
+)
+VISUAL_OR_NON_COMBAT = re.compile(
+    r"(Effect|Animation|ExportName|Icon|Picture|Skin|Texture|Material|Mesh|"
+    r"Camera|Sound|Music|Gfx|Preview|Visual|StatBars|ActionFrame|Frame|"
+    r"Timeline|DepthBias|SWF|VisOverride|ClipName|DefenderZ|TurretExcludeAmmo)",
+    re.I,
+)
+NON_COMBAT_EXACT = {
+    "AmmoClipShowsAmmo", "SpellForgeLevel", "UnitProduction", "UnitsInCamp",
+    "ProducesUnitsOfType", "UpgradesUnitType", "AltDefenderZ",
+    "HideDefender", "HideImmunityVFX", "HideOnActivationClipName",
+    "OverrideAOEIndicator", "AnimateTurret", "AnimateTurretExcludeAmmo",
+    "DefaultSkin", "DisplaySkin", "AllowSkinOverride",
+}
+
+def is_mechanics_candidate(field: str) -> bool:
+    if field in NON_COMBAT_EXACT or VISUAL_OR_NON_COMBAT.search(field):
+        return False
+    return bool(HIDDEN.match(field) or EXTENDED_MECHANICS.search(field))
+
+DAMAGE_INDEX_FIELD = re.compile(
+    r"(Damage|DPS|ExecuteHealth|HealthRecovery|SpikeDamage|"
+    r"DamageReduction|DamageMultiplier)",
+    re.I,
+)
+
 PROJECTILE_FIELDS = ("Projectile", "AltProjectile", "ProjectileOnActivation", "ReflectProjectile", "TargetedProjectile", "PreActivationProjectile")
 ABILITY_PAIRS = (
     ("SpecialAbilities", "SpecialAbilitiesLevel"),
@@ -87,7 +139,7 @@ ABILITY_PAIRS = (
     ("MemberSpecialAbilities", "MemberSpecialAbilitiesLevel"),
 )
 ABILITY_UNPAIRED = ("SpecialAbility",)
-SUMMON_FIELDS = ("SummonTroop", "SecondaryTroop", "AbilitySummonTroop", "SpawnTroop", "TroopToSpawn", "SpawnedTroop", "Characters", "CharacterDatas")
+SUMMON_FIELDS = ("SummonTroop", "SecondaryTroop", "AbilitySummonTroop", "SpawnTroop", "TroopToSpawn", "SpawnedTroop", "Characters", "CharacterDatas", "DefenceTroopCharacter", "DefenceTroopCharacter2", "BunkerTroops", "SpawnedCharAir", "SpawnedCharGround", "EvolveToCharacter", "DefensiveTroop", "GraveyardAirUnit", "GraveyardGroundUnit")
 
 def split_values(value: Any) -> list[str]:
     return [part.strip() for part in str(value or "").split(";") if part.strip()]
@@ -193,7 +245,7 @@ def main() -> int:
             for field, value in raw.items():
                 if field in {"Name", "GlobalID", "TID", "InfoTID", "BuildingLevel", "VisualLevel", "TroopLevel", "Level", "WeaponLevel"}:
                     continue
-                if HIDDEN.match(field) and value not in (None, ""):
+                if is_mechanics_candidate(field) and value not in (None, ""):
                     mechanics[field] = value
                     field_counts[(table, field)] += 1
                     category_counts[group_for(field)] += 1
@@ -239,7 +291,7 @@ def main() -> int:
                 if target:
                     tr = target["raw"]
                     link["resolved_level"], link["table"], link["source_row"] = tr.get("Level"), target["table"], target["source_row"]
-                    link["data"] = {key: tr[key] for key in tr if HIDDEN.match(key) and key not in {"SpecialAbilities", "SpecialAbilitiesLevel"} and tr[key] != ""}
+                    link["data"] = {key: tr[key] for key in tr if is_mechanics_candidate(key) and key not in {"SpecialAbilities", "SpecialAbilitiesLevel"} and tr[key] != ""}
                     speed = number(tr.get("AttackSpeed"))
                     if speed and speed > 0:
                         link["derived"] = {"attack_interval_seconds_assuming_ms": round(speed / 1000, 4), "attacks_per_second_assuming_ms": round(1000 / speed, 4)}
@@ -283,13 +335,13 @@ def main() -> int:
                     unresolved["weapon"] += 1
 
             spell_links = []
-            for field in ("HitSpell", "AOESpell", "AOESpellAlternate", "ChainSpell", "PoisonOnHitSpell", "RageOnHitSpell", "AuraSpell", "RetributionSpell", "SpellOnNearbyDamage"):
+            for field in ("HitSpell", "AOESpell", "AOESpellAlternate", "ChainSpell", "PoisonOnHitSpell", "RageOnHitSpell", "AuraSpell", "RetributionSpell", "SpellOnNearbyDamage", "CastSpell", "SelfSpell", "Spell", "HitSpellOverride", "DieDamageSpell", "HeroDeathAbilitySpell"):
                 for name in split_values(raw.get(field)):
                     target = spells.get(name)
                     link = {"field": field, "name": name, "resolved": bool(target)}
                     if target:
                         tr = target["raw"]
-                        link["data"] = {key: tr[key] for key in ("Damage", "DamageRadius", "TimeBetweenHitsMS", "FreezeTimeMS", "StunTimeMS", "SummonTroop") if tr.get(key) not in (None, "")}
+                        link["data"] = {key: tr[key] for key in ("Damage", "DamageRadius", "Damage2", "Damage2Radius", "DPS", "TimeBetweenHitsMS", "FreezeTimeMS", "StunTimeMS", "SummonTroop", "SpeedBoost", "DamageBoostPercent", "ShieldProtectionPercent") if tr.get(key) not in (None, "")}
                     else:
                         unresolved["spell"] += 1
                         unresolved_examples["spell"].append({"table": table, "entity": record["name"], "field": field, "name": name})
@@ -348,9 +400,10 @@ def main() -> int:
             "raw_fields": "Values are copied as raw strings from Supercell CSVs.",
             "attack_speed": "AttackSpeed and AltAttackSpeed are preserved; seconds conversion is an explicitly labeled derived value assuming the game's millisecond convention.",
             "projectile_speed": "Projectile Speed is preserved as an internal raw value; no physical unit is assumed.",
-            "visibility": "Fields are candidate non-obvious mechanics, not a claim that every field is hidden on every screen.",
+            "visibility": "Fields are source-backed internal mechanics candidates only; this does not prove a field is hidden from every UI surface, active in live gameplay, or used in every mode. Cosmetic-only fields are excluded from this atlas.",
             "damage_per_hit": "Estimated only for simple single-hit cycles with no explicit Damage, burst, cooldown override or multi-hit count."
         },
+        "field_selection": {"policy": "Existing curated mechanics fields plus an expanded keyword-based candidate set across the 23 gameplay logic tables; known cosmetic/UI and progression-only fields are excluded.", "candidate_field_count_is_table_field_pairs": True, "unit_policy": "Raw CSV strings are preserved. No unit is inferred unless explicitly labeled as a derived assumption."},
         "source_tables": table_counts, "candidate_field_count": len(metadata), "mechanics_record_count": len(entities),
         "field_metadata": metadata, "unresolved_reference_counts": dict(unresolved),
         "unresolved_reference_examples": dict(unresolved_examples), "entities": entities
@@ -394,12 +447,12 @@ def main() -> int:
                 "source_row": entity["source_row"],
             })
         for field, value in mechanics.items():
-            if field in {"Damage", "AltDamage"} or field.startswith(("Damage2", "DamagePermil", "DieDamage")):
+            if DAMAGE_INDEX_FIELD.search(field):
                 damage_rows.append({
                     "table": entity["table"], "name": entity["name"],
                     "global_id": entity["ids"].get("GlobalID", ""), "level_field": entity["level_field"] or "",
                     "level": entity["level"] or "", "field": field, "raw_value": value,
-                    "attack_speed": mechanics.get("AttackSpeed", ""), "dps_context": mechanics.get("DPS", ""),
+                    "category": group_for(field), "attack_speed": mechanics.get("AttackSpeed", ""), "dps_context": mechanics.get("DPS", ""),
                     "source_row": entity["source_row"],
                 })
 
@@ -411,7 +464,7 @@ def main() -> int:
 
     write_index("attack-speed-index.csv", attack_rows, ["table", "name", "global_id", "tid", "level_field", "level", "mode", "field", "raw_value", "interval_seconds_assuming_ms", "attacks_per_second_assuming_ms", "unit_status", "source_row"])
     write_index("projectile-speed-index.csv", projectile_rows, ["table", "name", "raw_speed", "fixed_travel_time", "max_travel_time", "damage_delay", "stop_to_target_time", "retarget_radius", "retarget_timer", "unit_status", "source_row"])
-    write_index("damage-mechanics-index.csv", damage_rows, ["table", "name", "global_id", "level_field", "level", "field", "raw_value", "attack_speed", "dps_context", "source_row"])
+    write_index("damage-mechanics-index.csv", damage_rows, ["table", "name", "global_id", "level_field", "level", "field", "raw_value", "category", "attack_speed", "dps_context", "source_row"])
 
     report = [
         "# COC-LIO — Normalized official Supercell mechanics atlas", "",
@@ -425,7 +478,7 @@ def main() -> int:
     report += [f"| {key} | {value} |" for key, value in sorted(category_counts.items())]
     report += ["", "## Unresolved references", ""]
     report += [f"- {key}: {value}" for key, value in unresolved.items()] or ["- None detected in linked reference classes."]
-    report += ["", "Output files: mechanics-atlas.json; mechanics-fields.json/csv; attack-speed-index.csv; projectile-speed-index.csv; damage-mechanics-index.csv."]
+    report += ["", "## Interpretation", "", "The atlas contains source-backed internal mechanics candidates from official CSV tables, not proof that every field is hidden from the player, active in live battles, or applicable in every mode. Raw values and original source rows are retained; unknown units are not converted.", "", "## Output files", "", "mechanics-atlas.json; mechanics-fields.json/csv; attack-speed-index.csv; projectile-speed-index.csv; expanded damage-mechanics-index.csv."]
     (out / "REPORT_MECHANICS.md").write_text("\n".join(report) + "\n", encoding="utf-8")
     print(f"Atlas: {len(entities)} entity-level records; {len(metadata)} table/field pairs; {len(flat)} field values; unresolved={dict(unresolved)}")
     return 0
