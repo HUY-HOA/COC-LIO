@@ -12,7 +12,7 @@ from pathlib import Path
 
 import texture2ddecoder
 import zstandard
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from sc5_parser.parser import SC5File
 from sc5_parser.compositor import composite_parts
 
@@ -217,6 +217,8 @@ def main() -> int:
     ap.add_argument("--base-export", action="append", required=True)
     ap.add_argument("--frame-index", type=int, action="append", default=[],
                     help="Top-level animation frame index per export; -1 selects the final frame.")
+    ap.add_argument("--frame-sweep-export", action="append", default=[],
+                    help="Render all top-level frames for an export into a labelled contact sheet.")
     args = ap.parse_args()
     if len(args.export) != len(args.base_export):
         ap.error("--export and --base-export must have equal counts and matching order")
@@ -344,6 +346,93 @@ def main() -> int:
             flush=True,
         )
 
+    # Diagnostic frame sweeps reveal the actual steady-state frame of animated
+    # MovieClips. The contact sheets are evidence only; they do not automatically
+    # replace the CSV's default ExportName image.
+    frame_sweep_reports = []
+    diagnostics_dir = output_dir / "diagnostics"
+    diagnostics_dir.mkdir(parents=True, exist_ok=True)
+    for export_name in args.frame_sweep_export:
+        if export_name not in main_ctx["scene"].exports:
+            raise RuntimeError(f"Frame-sweep export missing from main scene: {export_name}")
+        info = main_ctx["scene"].get_export_frame_info(export_name)
+        frame_count = int(info.get("frame_count", 0)) if info else 0
+        if frame_count < 1:
+            raise RuntimeError(f"Frame-sweep export has no animation frame table: {export_name}")
+        base_name = next(
+            (base for overlay, base in zip(args.export, args.base_export) if overlay == export_name),
+            None,
+        )
+        if base_name is None:
+            raise RuntimeError(f"Frame-sweep export has no paired official base: {export_name}")
+        base_layer = None
+        for candidate in base_candidates[export_name]:
+            layer, _details = try_render_layer(candidate["ctx"], base_name)
+            if layer is not None:
+                base_layer = layer
+                break
+        if base_layer is None:
+            raise RuntimeError(f"Exact base export could not be rendered for frame sweep: {base_name}")
+        base_image, base_x, base_y = base_layer
+
+        cell_w, cell_h = 128, 152
+        columns = 8
+        rows = math.ceil(frame_count / columns)
+        sheet = Image.new("RGBA", (columns * cell_w, rows * cell_h), (28, 32, 40, 255))
+        draw = ImageDraw.Draw(sheet)
+        frame_rows = []
+        for frame_idx in range(frame_count):
+            layer = main_ctx["scene"].extract_sprite_with_offset(
+                export_name, main_ctx["textures"], frame_index=frame_idx
+            )
+            if layer is None:
+                frame_rows.append({
+                    "frame_index": frame_idx,
+                    "rendered": False,
+                    "status": "EMPTY_FRAME",
+                })
+                continue
+            overlay_image, overlay_x, overlay_y = layer
+            combined = composite_parts([
+                (base_image, base_x, base_y, 0),
+                (overlay_image, overlay_x, overlay_y, 0),
+            ])
+            if combined is None:
+                raise RuntimeError(f"Frame composition failed: {export_name} frame {frame_idx}")
+            image, origin_x, origin_y = combined
+            alpha_bbox = image.getchannel("A").getbbox()
+            resized = image.copy()
+            resized.thumbnail((cell_w - 12, cell_h - 32), Image.Resampling.LANCZOS)
+            cell_x = (frame_idx % columns) * cell_w
+            cell_y = (frame_idx // columns) * cell_h
+            px = cell_x + (cell_w - resized.width) // 2
+            py = cell_y + 4 + (cell_h - 32 - resized.height) // 2
+            sheet.alpha_composite(resized, (px, py))
+            draw.text((cell_x + 8, cell_y + cell_h - 22), f"Frame {frame_idx}", fill=(245, 245, 245, 255))
+            frame_rows.append({
+                "frame_index": frame_idx,
+                "rendered": True,
+                "width": image.width,
+                "height": image.height,
+                "alpha_bounds": list(alpha_bbox) if alpha_bbox else None,
+                "bytes": len(image.tobytes()),
+                "sha256": sha256(image.tobytes()),
+            })
+        contact_path = diagnostics_dir / f"{export_name}_frame_contact_sheet.png"
+        sheet.save(contact_path, format="PNG", optimize=True)
+        frame_sweep_reports.append({
+            "export_name": export_name,
+            "base_export_name": base_name,
+            "frame_count": frame_count,
+            "frame_labels": info.get("frame_labels", []) if info else [],
+            "contact_sheet": str(contact_path.relative_to(output_dir)),
+            "contact_sheet_sha256": sha256(contact_path.read_bytes()),
+            "frames": frame_rows,
+            "status": "PARTIAL",
+            "note": "Contact sheet is a diagnostic sampling of official MovieClip frames; selection of the actual gameplay idle frame requires checking CSV animation state mapping.",
+        })
+        print(f"FRAME SWEEP {export_name}: {frame_count} frames -> {contact_path}", flush=True)
+
     all_reports = [row for ctx in [main_ctx] + aux_contexts for row in ctx["texture_report"]]
     report = {
         "schema_version": 2,
@@ -364,6 +453,7 @@ def main() -> int:
         },
         "textures_decoded": all_reports,
         "renders": render_report,
+        "frame_sweeps": frame_sweep_reports,
         "status": "PARTIAL" if render_report else "UNRESOLVED",
         "limitations": [
             "BuildingLevel and export names are sourced from official logic/buildings.csv.",
