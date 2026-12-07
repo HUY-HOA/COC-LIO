@@ -95,3 +95,9 @@ Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái tru
 ## Yêu cầu chủ dự án
 
 Các yêu cầu đã thống nhất, nguyên tắc phát triển và tiêu chí nghiệm thu được theo dõi tại [docs/USER-REQUIREMENTS.md](docs/USER-REQUIREMENTS.md). Đọc tài liệu này trước khi sửa mã nguồn hoặc phát hành.
+
+## Catalog, artwork và nguồn tài nguyên game
+
+Kho dữ liệu Clash of Clans hiện theo dõi 246 ID gameplay với provenance tách riêng giữa dữ liệu cộng đồng và nội dung được Supercell xác nhận. Artwork FanKit có 231/246 ID được ánh xạ (921 bản ghi ảnh); 15 ID chưa có ảnh đúng được để trạng thái `NOT_AVAILABLE`. Resolver chỉ nhận artwork đúng cấp, không tự thay ảnh cấp 1. Fingerprint hiện tại trong nhánh `main` là 19.32.2; inventory có 3.759 GLB và 1.602 SCTX nhưng chưa được coi là đã giải mã/render hoàn chỉnh. Xem [manifest và báo cáo kiểm toán](docs/COC-LIO-ASSET-MANIFEST.md) để biết provenance và các mục chưa nghiệm thu.
+
+PR #53 về trích xuất mechanics từ fingerprint Supercell là nhánh riêng, chưa merge; snapshot mechanics 19.32.5 của PR không được đánh đồng với fingerprint artwork 19.32.2 đang có trong `main`.
