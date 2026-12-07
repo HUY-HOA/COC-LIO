@@ -121,10 +121,61 @@ def image_record(spec: dict) -> dict:
     }
 
 
+def load_catalog_level_index() -> dict[str, set[int]]:
+    catalog_dir = ROOT / "app/src/main/assets/coc_upgrade"
+    level_index: dict[str, set[int]] = {}
+    part_files = sorted(catalog_dir.glob("part-*.json"))
+    expected_names = [f"part-{index:02d}.json" for index in range(1, len(part_files) + 1)]
+    if len(part_files) != 19 or [path.name for path in part_files] != expected_names:
+        raise RuntimeError("Expected the 19 contiguous upgrade catalog part files.")
+
+    for path in part_files:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        for item in document.get("items", []):
+            if not isinstance(item, dict) or not isinstance(item.get("dataId"), int):
+                raise RuntimeError(f"Invalid dataId in {path.name}.")
+            key = str(item["dataId"])
+            if key in level_index:
+                raise RuntimeError(f"Duplicate dataId in upgrade catalog: {key}")
+            levels = {
+                row.get("level")
+                for row in item.get("levels", [])
+                if isinstance(row, dict) and isinstance(row.get("level"), int)
+            }
+            level_index[key] = levels
+    return level_index
+
+
+def classify_artwork_levels(item_records: list[dict], level_index: dict[str, set[int]]) -> None:
+    for item in item_records:
+        valid_levels = level_index.get(str(item["dataId"]), set())
+        verified_count = 0
+        unresolved_count = 0
+        for image in item["images"]:
+            level = image.get("level")
+            if level is None:
+                image["asset_type"] = "ENTITY_ICON"
+                image["verification_status"] = "VERIFIED"
+                verified_count += 1
+            elif level in valid_levels:
+                image["asset_type"] = "LEVEL_ARTWORK"
+                image["verification_status"] = "VERIFIED"
+                verified_count += 1
+            else:
+                image["asset_type"] = "UNRESOLVED"
+                image["verification_status"] = "UNRESOLVED"
+                image["unresolved_reason"] = "FANKIT_LEVEL_NOT_PRESENT_IN_GAME_CATALOG"
+                unresolved_count += 1
+        item["matched"] = verified_count > 0
+        item["verified_image_count"] = verified_count
+        item["unresolved_image_count"] = unresolved_count
+
+
 def main() -> None:
     matcher = load_coverage_module()
     assets, reported_total = matcher.get_assets()
     items = matcher.catalog_items()
+    catalog_level_index = load_catalog_level_index()
 
     item_records: list[dict] = []
     resource_records: dict[str, dict] = {}
@@ -167,6 +218,8 @@ def main() -> None:
             "images": images,
         })
 
+    classify_artwork_levels(item_records, catalog_level_index)
+
     resources = matcher.resource_icon_matches(assets)
     missing_resources = [key for key in RESOURCE_NAMES if key not in resources]
     if missing_resources:
@@ -208,24 +261,36 @@ def main() -> None:
     for item in item_records:
         runtime_images = []
         for image in item["images"]:
-            is_entity_icon = image["level"] is None
             runtime_images.append({
                 "level": image["level"],
-                "assetType": "ENTITY_ICON" if is_entity_icon else "LEVEL_ARTWORK",
+                "assetType": image["asset_type"],
                 "assetId": image["asset_id"],
                 "title": image["title"],
                 "sourceProvider": "Supercell",
                 "sourceType": image["source_type"],
                 "sourceUrl": image["source_url"],
                 "url": image["url"],
-                "verificationStatus": "VERIFIED",
+                "verificationStatus": image["verification_status"],
+                **({"unresolvedReason": image["unresolved_reason"]} if image.get("unresolved_reason") else {}),
             })
+        has_verified = item["verified_image_count"] > 0
+        has_unresolved = item["unresolved_image_count"] > 0
+        if has_verified and has_unresolved:
+            item_verification = "PARTIALLY_VERIFIED"
+        elif has_verified:
+            item_verification = "VERIFIED"
+        elif has_unresolved:
+            item_verification = "UNRESOLVED"
+        else:
+            item_verification = "NOT_AVAILABLE"
         runtime_items[str(item["dataId"])] = {
             "name": item["name"],
             "category": item["category"],
             "base": item["base"],
-            "availability": "AVAILABLE" if runtime_images else "NOT_AVAILABLE",
-            "verificationStatus": "VERIFIED" if runtime_images else "NOT_AVAILABLE",
+            "availability": "AVAILABLE" if has_verified else "NOT_AVAILABLE",
+            "verificationStatus": item_verification,
+            "verifiedImageCount": item["verified_image_count"],
+            "unresolvedImageCount": item["unresolved_image_count"],
             "images": runtime_images,
         }
 
@@ -252,6 +317,8 @@ def main() -> None:
         "catalog_item_count": len(items),
         "catalog_items_matched": sum(1 for item in item_records if item["matched"]),
         "selected_catalog_images": sum(len(item["images"]) for item in item_records),
+        "verified_catalog_images": sum(item["verified_image_count"] for item in item_records),
+        "unresolved_catalog_images": sum(item["unresolved_image_count"] for item in item_records),
         "remote_resource_images": len(resource_records),
         "total_remote_images": sum(len(item["images"]) for item in item_records) + len(resource_records),
         "official_supercell_fallback_images": fallback_count,
@@ -260,6 +327,21 @@ def main() -> None:
         "runtime_manifest": "app/src/main/assets/coc_official_artwork.json",
         "items": item_records,
         "resources": resource_records,
+        "unresolved_mappings": [
+            {
+                "dataId": item["dataId"],
+                "name": item["name"],
+                "level": image["level"],
+                "asset_id": image["asset_id"],
+                "title": image["title"],
+                "source_type": image["source_type"],
+                "source_url": image["source_url"],
+                "reason": image["unresolved_reason"],
+            }
+            for item in item_records
+            for image in item["images"]
+            if image.get("verification_status") == "UNRESOLVED"
+        ],
         "unmatched": [
             {
                 "dataId": item["dataId"],
@@ -306,7 +388,8 @@ def main() -> None:
     print(
         f"Catalogue: {manifest['catalog_item_count']}; "
         f"matched with official artwork: {manifest['catalog_items_matched']}; "
-        f"images selected: {manifest['selected_catalog_images']}"
+        f"verified images: {manifest['verified_catalog_images']}; "
+        f"unresolved image mappings: {manifest['unresolved_catalog_images']}"
     )
     print(
         f"Official resource icons: {manifest['remote_resource_images']}; "
