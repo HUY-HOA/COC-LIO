@@ -176,6 +176,8 @@ def probe_scene_textures(document: Document) -> list[dict]:
                 "width": width, "height": height,
                 "pixel_type": pixel_type,
                 "texture_format": source.get("texture_format"),
+                "source_data_keys": sorted(str(key) for key in source.keys()),
+                "raw_prefix_hex": raw[:48].hex(),
                 "raw_bytes_after_zstd": len(raw),
                 "expected_uncompressed_bytes_for_pixel_type": expected or None,
                 "is_ktx": ktx,
