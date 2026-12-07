@@ -12,7 +12,7 @@ SAMPLES = (
     "sc3d/merged_archer_scattershot_projectile_lvl1.glb",
     "sc3d/archerqueen_default_geo.glb",
     "sc3d/barbking_default_geo.glb",
-    "sc3d/grandwarden_default_geo.glb",
+    "sc3d/rig_gw_default_26_ig.glb",
     "sc3d/royalchampion_default_geo.glb",
     "sc3d/princeminion_default_geo.glb",
 )
@@ -47,10 +47,11 @@ SAMPLE_TEXTURES = {
         "sc3d/barbking_default2_01_material.sctx",
         "sc3d/barbking_default2_01_normal.sctx",
     ),
-    "sc3d/grandwarden_default_geo.glb": (
-        "sc3d/grandwarden_default_01.sctx",
-        "sc3d/grandwarden_default_01_emission.sctx",
-        "sc3d/grandwarden_default_01_material.sctx",
+    "sc3d/rig_gw_default_26_ig.glb": (
+        "sc3d/tex_gw_default_26_ig_d.sctx",
+        "sc3d/tex_gw_default_26_ig_n.sctx",
+        "sc3d/tex_gw_default_26_ig_m.sctx",
+        "sc3d/tex_gw_default_26_ig_e.sctx",
     ),
     "sc3d/royalchampion_default_geo.glb": (
         "sc3d/royalchampion_default_a.sctx",
@@ -66,9 +67,13 @@ SAMPLE_TEXTURES = {
 }
 
 SAMPLE_ANIMATIONS = {
+    "sc3d/apprenticebuilder_default_geo.glb": (
+        "sc3d/apprenticebuilder_default_idle1.glb",
+        "sc3d/apprenticebuilder_default_work1.glb",
+    ),
     "sc3d/dragonduke_default_geo.glb": (
         "sc3d/dragonduke_default_idle1.glb",
-        "sc3d/dragonduke_default_rage_attack1.glb",
+        "sc3d/dragonduke_default_attack1.glb",
     ),
     "sc3d/archerqueen_default_geo.glb": (
         "sc3d/archerqueen_default_idle1.glb",
@@ -78,9 +83,11 @@ SAMPLE_ANIMATIONS = {
         "sc3d/barbking_default_idle1.glb",
         "sc3d/barbking_default_attack1.glb",
     ),
-    "sc3d/grandwarden_default_geo.glb": (
-        "sc3d/grandwarden_anim_idle1.glb",
-        "sc3d/grandwarden_anim_attack1.glb",
+    "sc3d/rig_gw_default_26_ig.glb": (
+        "sc3d/anm_gw_default_26_ig_idle1.glb",
+        "sc3d/anm_gw_default_26_ig_attack1.glb",
+        "sc3d/anm_gw_default_26_ig_fly_idle1.glb",
+        "sc3d/anm_gw_default_26_ig_fly_attack1.glb",
     ),
     "sc3d/royalchampion_default_geo.glb": (
         "sc3d/royalchampion_default_idle1.glb",
@@ -88,7 +95,7 @@ SAMPLE_ANIMATIONS = {
     ),
     "sc3d/princeminion_default_geo.glb": (
         "sc3d/princeminion_default_idle1.glb",
-        "sc3d/princeminion_default_fly1.glb",
+        "sc3d/princeminion_default_attack1.glb",
     ),
 }
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
@@ -180,7 +187,38 @@ def main():
         ap.add_argument("--"+arg, required=True)
     ap.add_argument("--3d-csv", dest="three_d_csv", required=True)
     ap.add_argument("--blender", default="blender")
+    ap.add_argument("--skin-visual-manifest", required=True)
     a=ap.parse_args(); raw=Path(a.raw_root); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)
+    skin_manifest=json.loads(Path(a.skin_visual_manifest).read_text(encoding="utf-8"))
+    skin_entries=skin_manifest.get("skins", [])
+    skins_by_geometry={}
+    for skin in skin_entries:
+        if skin.get("is_default_skin") is True and skin.get("geometry"):
+            skins_by_geometry.setdefault(skin["geometry"], []).append(skin)
+    sample_skin_ids={
+        "sc3d/apprenticebuilder_default_geo.glb": "52000140",
+        "sc3d/dragonduke_default_geo.glb": "52000342",
+        "sc3d/archerqueen_default_geo.glb": "52000002",
+        "sc3d/barbking_default_geo.glb": "52000000",
+        "sc3d/rig_gw_default_26_ig.glb": "52000003",
+        "sc3d/royalchampion_default_geo.glb": "52000028",
+        "sc3d/princeminion_default_geo.glb": "52000250",
+    }
+    for geometry, skin_id in sample_skin_ids.items():
+        candidates=skins_by_geometry.get(geometry, [])
+        selected=next((x for x in candidates if str(x.get("global_id")) == skin_id), None)
+        if selected is None:
+            raise RuntimeError(f"Official skins.csv does not confirm default skin {skin_id} for {geometry}")
+        referenced={x.get("path") for x in selected.get("asset_references", [])}
+        if not set(SAMPLE_TEXTURES[geometry]).issubset(referenced):
+            raise RuntimeError(f"Sample texture list is not an exact subset of official skins.csv for {geometry}")
+        animation_paths={
+            x.get("scw_path")
+            for group in selected.get("animation_groups", [])
+            for x in group.get("clips", [])
+        }
+        if not set(SAMPLE_ANIMATIONS.get(geometry, ())).issubset(animation_paths):
+            raise RuntimeError(f"Sample animation clips are not referenced by official skins.csv for {geometry}")
     index={r["embedded_path"]:r for r in manifest_csv(a.asset_index)}
     downloaded={r["embedded_path"]:r for r in manifest_csv(a.download_manifest)}
     animation_paths=tuple(path for paths in SAMPLE_ANIMATIONS.values() for path in paths)
