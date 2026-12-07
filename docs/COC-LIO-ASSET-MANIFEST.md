@@ -70,9 +70,11 @@ Validator cũng kiểm tra đủ 71 `currentMaxLevelOverrides`: mỗi ID phải 
 | ID catalog có trong manifest audit | 246 |
 | ID có ít nhất một artwork đã ánh xạ | 231 |
 | ID chưa có artwork khớp chính xác | 15 |
-| Bản ghi artwork theo đối tượng/cấp | 921 |
+| Bản ghi artwork theo đối tượng/cấp từ FanKit | 921 |
+| Ảnh cấp đã xác minh khớp catalog | 919 |
+| Ảnh chính thức có level mapping chưa xác minh | 2 |
 | Icon tài nguyên | 9 |
-| Tổng URL artwork runtime | 930 |
+| Tổng URL artwork/runtime records | 930 |
 
 Danh sách 15 ID hiện chưa có artwork chính thức khớp chính xác:
 
@@ -80,9 +82,22 @@ Danh sách 15 ID hiện chưa có artwork chính thức khớp chính xác:
 
 Các ID này được giữ trong runtime manifest với trạng thái `NOT_AVAILABLE`. Không dùng ảnh gần giống hoặc ảnh cấp khác để lấp chỗ trống.
 
+### Hai tài nguyên FanKit có mapping cấp chưa xác minh
+
+FanKit có 2 tài nguyên đúng tên đối tượng nhưng tên file chỉ cấp vượt quá dữ liệu cấp hiện tại. Không đủ bằng chứng để gọi chúng là cấp mới hoặc Supercharge, nên các ảnh được lưu trong audit manifest với `asset_type=UNRESOLVED`, `verification_status=UNRESOLVED` và không được resolver hiển thị:
+
+| Data ID | Đối tượng | Tên FanKit | Level gắn trong FanKit | Cấp hiện có trong catalog |
+|---|---|---|---:|---:|
+| 1000009 | Archer Tower | `Building_HV_Archer_Tower_level_22` | 22 | tối đa 21 |
+| 1000024 | Dark Elixir Storage | `Building_HV_Dark_Elixir_Storage_level_19_full` | 19 | tối đa 14 |
+
+Ghi chú phát hành Supercell ngày 16/11/2026 nêu Archer Tower level 21 là cấp dùng để hợp nhất tạo Firecracker Tower và Dark Elixir Storage có cấp tối đa 14. Do đó không được tự động nhận hai tên file FanKit trên thành cấp trong game. Nguồn: [The Clash of Titans Update Is Rolling Out](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/).
+
+Tổng hợp: vẫn có 231/246 ID có ít nhất một ảnh cấp đã xác minh; trong 921 bản ghi FanKit được chọn, 919 ảnh map cấp hợp lệ và 2 ảnh được giữ ở trạng thái unresolved.
+
 ### Metadata và quy tắc phân giải
 
-Runtime manifest schema 2 tại `app/src/main/assets/coc_official_artwork.json` giữ đủ 246 ID. Mỗi mục có trạng thái availability; mỗi ảnh có URL, asset ID, tên asset, nguồn, loại nguồn, cấp và trạng thái xác minh.
+Runtime manifest schema 2 tại `app/src/main/assets/coc_official_artwork.json` giữ đủ 246 ID. Mỗi mục có trạng thái availability; mỗi ảnh có URL, asset ID, tên asset, nguồn, loại nguồn, cấp và trạng thái xác minh. Ảnh chính thức nhưng level không tồn tại trong catalog được gắn `UNRESOLVED`, không được tính vào số ảnh đã xác minh và không được render.
 
 - `ENTITY_ICON`: ảnh đại diện không gắn cấp.
 - `LEVEL_ARTWORK`: ảnh được ánh xạ cho một cấp cụ thể.
