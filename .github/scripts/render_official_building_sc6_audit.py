@@ -604,6 +604,11 @@ def main() -> int:
         # One common coordinate rectangle ensures the base and building use
         # the same in-game origin and scale. Bounds are calculated with the
         # decoded SC6 matrices and resolved frame placements.
+        full_bounds = base_renderer.bounds(base_id, 0)
+        for frame_index in range(overlay_frames):
+            full_bounds = full_bounds.united(
+                main_renderer.bounds(overlay_id, frame_index)
+            )
         base_qimage, _ = base_renderer.render(base_id, 0, bounds=full_bounds, scale=1.0)
         base_image = pil_image(base_qimage)
         all_frame_images = []
