@@ -504,8 +504,27 @@ else:
     for data_id, level in max_level_overrides.items():
         if not data_id.isdigit() or int(data_id) not in catalog:
             fail(f"currentMaxLevelOverrides chứa ID không có trong catalog: {data_id}")
+            continue
         if not isinstance(level, int) or level < 1:
             fail(f"currentMaxLevelOverrides[{data_id}] không phải cấp hợp lệ")
+            continue
+        item = catalog[int(data_id)]["item"]
+        if item.get("base") != "home":
+            fail(f"currentMaxLevelOverrides[{data_id}] chỉ được dùng cho Home Village")
+        regular_levels = [
+            row.get("level")
+            for row in item.get("levels", [])
+            if isinstance(row, dict) and row.get("supercharge") is not True
+        ]
+        if not regular_levels:
+            fail(f"currentMaxLevelOverrides[{data_id}] không có cấp thường")
+            continue
+        minimum = min(regular_levels)
+        if max(regular_levels) < level:
+            fail(f"currentMaxLevelOverrides[{data_id}] vượt quá cấp thường có dữ liệu")
+        missing = sorted(set(range(minimum, level + 1)) - set(regular_levels))
+        if missing:
+            fail(f"currentMaxLevelOverrides[{data_id}] thiếu dữ liệu cấp thường: {missing}")
 if not isinstance(unlock_hall_overrides, dict):
     fail("source.json currentMaxUnlockHallOverrides phải là object")
 else:
@@ -514,6 +533,8 @@ else:
             fail(f"currentMaxUnlockHallOverrides chứa ID không có trong catalog: {data_id}")
         if not isinstance(hall, int) or hall < 1:
             fail(f"currentMaxUnlockHallOverrides[{data_id}] không phải cấp Nhà chính hợp lệ")
+        if data_id not in max_level_overrides:
+            fail(f"currentMaxUnlockHallOverrides[{data_id}] không có currentMaxLevelOverride tương ứng")
 if not source.get("currentMaxLevelSource") or not source.get("currentMaxLevelSnapshotDate"):
     fail("source.json thiếu provenance/ngày snapshot của currentMaxLevelOverrides")
 catalog_source_file = ROOT / "app/src/main/java/com/coc/lio/data/CocUpgradeCatalog.kt"
