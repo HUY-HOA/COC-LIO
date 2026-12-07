@@ -15,6 +15,20 @@ on:
       - .github/scripts/inventory_official_odin_glb_assets.py
       - .github/scripts/render_official_glb_preview.py
       - .github/workflows/index-official-supercell-assets.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/scripts/build_official_asset_resource_index.py
+      - .github/scripts/download_official_visual_assets.py
+      - .github/scripts/download_official_visual_config_inputs.py
+      - .github/scripts/compare_official_fingerprints.py
+      - .github/scripts/render_official_building_sc6_audit.py
+      - .github/scripts/audit_official_odin_3d_samples.py
+      - .github/scripts/audit_official_particle_movieclips.py
+      - .github/scripts/inventory_official_odin_glb_assets.py
+      - .github/scripts/render_official_glb_preview.py
+      - .github/workflows/index-official-supercell-assets.yml
   workflow_dispatch:
 
 permissions:
