@@ -9,6 +9,7 @@ SAMPLES = (
     "sc3d/apprenticebuilder_default_geo.glb",
     "sc3d/dragonduke_default_geo.glb",
     "sc3d/mortar_rocket_01.glb",
+    "sc3d/merged_archer_scattershot_projectile_lvl1.glb",
 )
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
@@ -102,7 +103,7 @@ def main():
     a=ap.parse_args(); raw=Path(a.raw_root); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)
     index={r["embedded_path"]:r for r in manifest_csv(a.asset_index)}
     downloaded={r["embedded_path"]:r for r in manifest_csv(a.download_manifest)}
-    required=SAMPLES+("data/particle_emitters_3d.zflex","csv/particle_effects_3d_logic.scindex","csv/particle_emitters_logic.scindex","csv/3d.csv","csv/3d_environment.csv","csv/particle_effects_3d.csv")
+    required=SAMPLES+("data/particle_emitters_3d.zflex","csv/particle_effects_3d_logic.scindex","csv/particle_emitters_logic.scindex","csv/3d.csv","csv/3d_environment.csv","csv/particle_effects_3d.csv","sc/buildings_cc.sc","sc/vfx_env.sc")
     provenance=[]
     for p in required:
         f=raw/p; ix=index.get(p); dl=downloaded.get(p)
@@ -113,12 +114,23 @@ def main():
     hashes_ok=all(x.get("status")=="VERIFIED" for x in provenance)
 
     three_d=game_csv(a.three_d_csv); effects=game_csv(a.particle_effects_csv)
-    mortar=next((r for r in three_d if r.get("Geometry")=="sc3d/mortar_rocket_01.glb"),None)
-    effect_link={"status":"NOT_FOUND"}
-    if mortar:
-        effect_name=mortar.get("ParticleEffect3D","")
+    target_catalog_rows = [
+        r for r in three_d
+        if "mortar rocket" in r.get("Name", "").casefold()
+        or "firecracker tower projectile" in r.get("Name", "").casefold()
+    ]
+    effect_links=[]
+    for catalog in target_catalog_rows:
+        effect_name=catalog.get("ParticleEffect3D","")
         matches=[r for r in effects if r.get("Name")==effect_name]
-        effect_link={"catalog_name":mortar.get("Name"),"global_id":mortar.get("GlobalID"),"geometry":mortar.get("Geometry"),"texture":mortar.get("Texture"),"normal_map":mortar.get("NormalMap"),"material_map":mortar.get("MaterialMap"),"particle_effect_3d":effect_name,"matching_effect_rows":matches,"status":"LINKED" if matches else "EFFECT_ROW_NOT_FOUND"}
+        effect_links.append({
+            "catalog_name":catalog.get("Name"),"global_id":catalog.get("GlobalID"),
+            "geometry":catalog.get("Geometry"),"texture":catalog.get("Texture"),
+            "normal_map":catalog.get("NormalMap"),"material_map":catalog.get("MaterialMap"),
+            "particle_effect_3d":effect_name,"matching_effect_rows":matches,
+            "status":"LINKED" if matches else "EFFECT_ROW_NOT_FOUND"
+        })
+    effect_link=next((x for x in effect_links if x.get("catalog_name")=="Mortar Rocket"),{"status":"NOT_FOUND"})
 
     blender=shutil.which(a.blender); samples=[]
     for rel in SAMPLES:
@@ -145,27 +157,65 @@ def main():
         samples.append(row)
 
     zflex=decode_zflex(raw/"data/particle_emitters_3d.zflex",out/"emitters"/"particle_emitters_3d.json") if (raw/"data/particle_emitters_3d.zflex").is_file() else {"status":"MISSING"}
-    if zflex.get("status")=="DECODED_FLEXBUFFERS" and effect_link.get("matching_effect_rows"):
+    emitter_definitions={}
+    emitter_json_path=out/"emitters"/"particle_emitters_3d.json"
+    emitter_payload={}
+    if zflex.get("status")=="DECODED_FLEXBUFFERS" and emitter_json_path.is_file():
+        emitter_payload=json.loads(emitter_json_path.read_text(encoding="utf-8"))
+    for link in effect_links:
+        for effect_row in link.get("matching_effect_rows",[]):
+            emitter_name=effect_row.get("Emitter","")
+            definition=emitter_payload.get(emitter_name) if emitter_name else None
+            if emitter_name:
+                emitter_definitions[emitter_name]={
+                    "found_as_flexbuffers_root_key": isinstance(definition,dict),
+                    "emitterDataVersion":definition.get("emitterDataVersion") if isinstance(definition,dict) else None,
+                    "emitter":definition.get("emitter") if isinstance(definition,dict) else None,
+                    "render":definition.get("render") if isinstance(definition,dict) else None,
+                    "movieclip":definition.get("movieclip") if isinstance(definition,dict) else None,
+                }
+    if effect_link.get("matching_effect_rows"):
         names={r.get("Emitter") for r in effect_link["matching_effect_rows"] if r.get("Emitter")}
         zflex["mortar_emitter_names"]=sorted(names)
-        zflex["mortar_emitter_names_found_in_payload"]=sorted(names & set(zflex.get("string_candidates",[])))
+        zflex["mortar_emitter_names_found_in_payload_root_keys"]=sorted(names & set(emitter_payload.keys()))
+    swf_references=[]
+    for emitter_name,definition in emitter_definitions.items():
+        for movie in definition.get("movieclip") or []:
+            swf=movie.get("swf","")
+            swf_path=raw/swf if swf else None
+            swf_references.append({
+                "emitter":emitter_name,"movieclip":movie.get("name"),"swf":swf,
+                "source_available":bool(swf_path and swf_path.is_file()),
+                "source_sha1":digest(swf_path) if swf_path and swf_path.is_file() else None
+            })
+    (out/"emitters"/"emitter-detail-audit.json").write_text(
+        json.dumps({"effect_links":effect_links,"emitter_definitions":emitter_definitions,"movieclip_swf_references":swf_references},ensure_ascii=False,indent=2)+"\n",
+        encoding="utf-8"
+    )
 
     converted=sum(x.get("status") in ("CONVERTED","RENDERED","CONVERTED_RENDER_FAILED") for x in samples)
     rendered=sum(x.get("status")=="RENDERED" for x in samples)
-    report={"schema_version":1,"source":"Supercell official Clash of Clans CDN","generated_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"game_data_version":"19.32.5","fingerprint":"0f8af5ebc59dc7b88f884643c1fb8b57928113d6","decoder":{"name":"bsx","source":"https://github.com/edwardchamblee/brawl-graphics","commit":"4adf779991e8cc0faca8e680b3251c1e1f674411","license":"GPL-3.0-or-later","usage":"Pinned external CI audit tool only; not copied into COC-LIO or bundled into APK."},"provenance":provenance,"all_required_source_hashes_verified":hashes_ok,"mortar_projectile_effect_link":effect_link,"particle_emitters_3d_zflex":zflex,"sample_models":samples,"summary":{"sample_count":len(samples),"converted_count":converted,"rendered_count":rendered,"hash_verified_count":sum(x.get("status")=="VERIFIED" for x in provenance),"zflex_status":zflex.get("status"),"mortar_effect_link_status":effect_link.get("status")},"limitations":["Third-party Odin decoder support must be validated for each CoC asset family.","A converted model does not prove pixel-perfect in-game material or lighting equivalence.","The particle CSV records effect attachment/configuration; complete simulation still needs emitter/runtime interpretation."]}
+    all_links_ok=bool(effect_links) and all(x.get("status")=="LINKED" for x in effect_links)
+    all_emitters_found=bool(emitter_definitions) and all(x.get("found_as_flexbuffers_root_key") for x in emitter_definitions.values())
+    swf_sources_ok=bool(swf_references) and all(x.get("source_available") for x in swf_references)
+    report={"schema_version":1,"source":"Supercell official Clash of Clans CDN","generated_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"game_data_version":"19.32.5","fingerprint":"0f8af5ebc59dc7b88f884643c1fb8b57928113d6","decoder":{"name":"bsx","source":"https://github.com/edwardchamblee/brawl-graphics","commit":"4adf779991e8cc0faca8e680b3251c1e1f674411","license":"GPL-3.0-or-later","usage":"Pinned external CI audit tool only; not copied into COC-LIO or bundled into APK."},"provenance":provenance,"all_required_source_hashes_verified":hashes_ok,"projectile_effect_links":effect_links,"mortar_projectile_effect_link":effect_link,"particle_emitters_3d_zflex":zflex,"emitter_definitions":emitter_definitions,"movieclip_swf_references":swf_references,"sample_models":samples,"summary":{"sample_count":len(samples),"converted_count":converted,"rendered_count":rendered,"hash_verified_count":sum(x.get("status")=="VERIFIED" for x in provenance),"zflex_status":zflex.get("status"),"projectile_effect_links_ok":all_links_ok,"emitter_definitions_found":all_emitters_found,"movieclip_sources_available":swf_sources_ok},"limitations":["Third-party Odin decoder support must be validated for each CoC asset family.","A converted model does not prove pixel-perfect in-game material or lighting equivalence to the live client.","Particle emitter configuration is decoded from the official FlexBuffers payload; complete playback simulation still depends on the referenced SWF movieclip assets and the game runtime."]}
     conversions_ok = hashes_ok and converted == len(samples)
     all_previews_ok = rendered == len(samples) and blender is not None
     report["conversion_status"] = "VERIFIED" if conversions_ok else "PARTIAL"
     report["preview_status"] = "VERIFIED" if all_previews_ok else "NOT_VERIFIED"
-    report["status"] = "VERIFIED" if conversions_ok and all_previews_ok and zflex.get("status") == "DECODED_FLEXBUFFERS" and effect_link.get("status") == "LINKED" else "PARTIAL"
+    report["emitter_payload_status"] = "VERIFIED" if zflex.get("status")=="DECODED_FLEXBUFFERS" and all_emitters_found else "PARTIAL"
+    report["movieclip_source_status"] = "VERIFIED" if swf_sources_ok else "PARTIAL"
+    # Overall status remains PARTIAL until live-client visual comparison and runtime playback verification.
+    report["status"] = "PARTIAL" if not (conversions_ok and all_previews_ok and zflex.get("status")=="DECODED_FLEXBUFFERS" and all_links_ok and all_emitters_found and swf_sources_ok) else "RENDERED_SAMPLES_NOT_GAME_MATCHED"
     report_path=out/"official-odin-3d-audit.json"; report_path.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({
         "report":str(report_path),"status":report["status"],"conversion_status":report["conversion_status"],
-        "preview_status":report["preview_status"],"summary":report["summary"],"effect_link":effect_link,
-        "zflex_diagnostics": {k:zflex.get(k) for k in ("status","compression","zstd_offset","root_type","node_counts","top_keys","string_count","mortar_emitter_names","mortar_emitter_names_found_in_payload","attempts")},
+        "preview_status":report["preview_status"],"summary":report["summary"],"effect_links":effect_links,
+        "emitter_definitions": {k:{"found":v.get("found_as_flexbuffers_root_key"),"emitter":v.get("emitter"),"render":v.get("render"),"movieclip":v.get("movieclip")} for k,v in emitter_definitions.items()},
+        "movieclip_swf_references":swf_references,
         "samples":[{"path":x["source_path"],"status":x["status"],"counts":x.get("standard_glb",{}).get("counts"),"render":x.get("render",{}).get("status"),"render_error":x.get("render",{}).get("stderr","")[-1800:]} for x in samples]
     },ensure_ascii=False,indent=2))
-    # Conversion and provenance are required. Preview rendering is diagnostic and can be retried independently.
-    return 0 if conversions_ok and effect_link.get("status") == "LINKED" else 1
+    # Require source provenance, valid model conversion, emitter resolution and the exact SWF dependencies.
+    return 0 if conversions_ok and all_links_ok and all_emitters_found and swf_sources_ok else 1
 
 if __name__=="__main__": raise SystemExit(main())
