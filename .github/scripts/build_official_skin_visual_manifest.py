@@ -99,7 +99,7 @@ def read_index(path: Path) -> dict[str, dict]:
     if len(rows) < 2:
         raise ValueError("asset-index.csv is empty")
     headers = [value.strip() for value in rows[0]]
-    result: dict[str, dict] = {}
+    candidates: dict[str, list[dict]] = {}
     for row in rows[1:]:
         record = {
             headers[index]: row[index].strip() if index < len(row) else ""
@@ -107,9 +107,20 @@ def read_index(path: Path) -> dict[str, dict]:
         }
         key = record.get("embedded_path", "")
         if key:
-            if key in result:
-                raise ValueError(f"duplicate embedded asset path in index: {key}")
-            result[key] = record
+            candidates.setdefault(key, []).append(record)
+    # A single CDN fingerprint can contain a direct path and an attachment
+    # wrapper that unpack to the same embedded path. Preserve the collision in
+    # source data, but prefer the direct path as the canonical lookup record.
+    result = {}
+    for key, records in candidates.items():
+        result[key] = sorted(
+            records,
+            key=lambda record: (
+                record.get("remote_path") != key,
+                str(record.get("remote_path", "")).endswith(".scattachment"),
+                record.get("remote_path", ""),
+            ),
+        )[0]
     return result
 
 
