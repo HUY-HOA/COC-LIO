@@ -75,8 +75,8 @@ audit_path = ROOT / "artwork/official_coc_artwork/manifest.json"
 runtime = read_json(runtime_path, "runtime Supercell artwork manifest")
 audit = read_json(audit_path, "official artwork audit manifest")
 
-if runtime.get("schema_version") != 1:
-    fail("Runtime artwork manifest schema_version must be 1.")
+if runtime.get("schema_version") != 2:
+    fail("Runtime artwork manifest schema_version must be 2.")
 if runtime.get("source") != "Supercell official Clash of Clans FanKit and Support/News":
     fail("Runtime artwork manifest must identify only official Supercell sources.")
 
@@ -140,16 +140,27 @@ for item in items:
     if not isinstance(images, list):
         fail(f"Artwork catalogue item {data_id} has an invalid images list.")
         continue
+    expected_runtime_ids.add(str(data_id))
     if images:
         matched_count += 1
-        expected_runtime_ids.add(str(data_id))
-    runtime_item = runtime_items.get(str(data_id))
-    if images and not isinstance(runtime_item, dict):
-        fail(f"Runtime manifest is missing catalogue image data for {data_id}.")
-    if not images and runtime_item is not None:
-        fail(f"Runtime manifest contains unverified artwork for unmatched item {data_id}.")
 
-    runtime_images = runtime_item.get("images", []) if isinstance(runtime_item, dict) else []
+    runtime_item = runtime_items.get(str(data_id))
+    if not isinstance(runtime_item, dict):
+        fail(f"Runtime manifest is missing catalogue item metadata for {data_id}.")
+        runtime_item = {}
+
+    expected_availability = "AVAILABLE" if images else "NOT_AVAILABLE"
+    if runtime_item.get("availability") != expected_availability:
+        fail(f"Runtime availability is incorrect for catalogue item {data_id}.")
+    expected_verification = "VERIFIED" if images else "NOT_AVAILABLE"
+    if runtime_item.get("verificationStatus") != expected_verification:
+        fail(f"Runtime verification status is incorrect for catalogue item {data_id}.")
+
+    runtime_images = runtime_item.get("images", [])
+    if not isinstance(runtime_images, list):
+        fail(f"Runtime images are not a list for catalogue item {data_id}.")
+        runtime_images = []
+
     expected_runtime_images = []
     for image in images:
         if not isinstance(image, dict):
@@ -162,13 +173,29 @@ for item in items:
         validate_url(remote_url, source_type, f"Catalogue URL {data_id}", optimized=source_type == "official_fankit")
         if source_type in {"official_supercell_support", "official_supercell_blog"}:
             fallback_count += 1
+        asset_type = "ENTITY_ICON" if image.get("level") is None else "LEVEL_ARTWORK"
         expected_runtime_images.append({
             "level": image.get("level"),
+            "assetType": asset_type,
+            "assetId": image.get("asset_id"),
+            "title": image.get("title", ""),
+            "sourceProvider": "Supercell",
+            "sourceType": source_type,
+            "sourceUrl": source_url,
             "url": remote_url,
+            "verificationStatus": "VERIFIED",
         })
 
-    if isinstance(runtime_item, dict) and runtime_images != expected_runtime_images:
-        fail(f"Runtime image URLs or level mappings do not match audit records for item {data_id}.")
+    expected_runtime_item = {
+        "name": item.get("name"),
+        "category": item.get("category"),
+        "base": item.get("base"),
+        "availability": expected_availability,
+        "verificationStatus": expected_verification,
+        "images": expected_runtime_images,
+    }
+    if runtime_item != expected_runtime_item:
+        fail(f"Runtime asset metadata or level mappings do not match audit records for item {data_id}.")
 
 if audit.get("catalog_item_count") != len(items):
     fail("Audit catalogue item count does not match the item list.")
