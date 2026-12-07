@@ -276,28 +276,179 @@ def write_contact_sheet(images: list[Image.Image], path: Path, title: str) -> di
     }
 
 
-def local_texture_sources(doc: Document, scene_embedded_path: str, raw_root: Path, download_rows: dict[str, dict]) -> list[dict]:
-    scene_parent = PurePosixPath(scene_embedded_path).parent
-    results, seen = [], set()
-    for texture_set in doc.tables["Textures"].get("textures", []):
-        for res in (texture_set.get("highres"), texture_set.get("lowres")):
-            if not isinstance(res, dict):
-                continue
-            external = res.get("external_texture")
-            if not external:
-                continue
-            rel = PurePosixPath(external.replace("\\", "/"))
-            if rel.is_absolute() or ".." in rel.parts:
-                raise ValueError(f"Unsafe external texture path {external}")
-            full = (scene_parent / rel).as_posix()
-            if full in seen:
-                continue
-            seen.add(full)
-            if full not in download_rows:
-                raise RuntimeError(f"Texture sidecar not downloaded/verified: {full}")
-            results.append(check_source_file(full, raw_root, download_rows))
-    return results
+ASTC_BLOCKS = {
+    186: (4, 4), 187: (5, 4), 188: (5, 5), 189: (6, 5), 190: (6, 6),
+    192: (8, 5), 193: (8, 6), 194: (8, 8), 195: (10, 5), 196: (10, 6),
+    197: (10, 8), 198: (10, 10), 199: (12, 10), 200: (12, 12),
+    204: (4, 4), 205: (5, 4), 206: (5, 5), 207: (6, 5), 208: (6, 6),
+    210: (8, 5), 211: (8, 6), 212: (8, 8), 213: (10, 5), 214: (10, 6),
+    215: (10, 8), 216: (10, 10), 217: (12, 10), 218: (12, 12),
+}
+ZSTD_MAGIC = bytes.fromhex("28b52ffd")
 
+
+def decode_sctx(path: Path) -> tuple[Image.Image, dict]:
+    """Decode one official SCTX texture with strict header/payload validation."""
+    import texture2ddecoder
+    import zstandard
+
+    raw = path.read_bytes()
+    if len(raw) < 16:
+        raise ValueError(f"{path.name}: truncated SCTX file")
+    stream_header_length = struct.unpack_from("<I", raw, 0)[0]
+    stream_end = 4 + stream_header_length
+    if stream_end + 4 > len(raw):
+        raise ValueError(f"{path.name}: invalid streaming header length")
+    streaming = raw[4:stream_end]
+    if len(streaming) < 4:
+        raise ValueError(f"{path.name}: missing streaming data")
+    inner_header_length = struct.unpack_from("<I", streaming, 0)[0]
+    pixel_meta_offset = 4 + inner_header_length
+    if pixel_meta_offset + 16 > len(streaming):
+        raise ValueError(f"{path.name}: truncated pixel metadata")
+    pixel_type, width, height, _reserved, declared_decoded_size = struct.unpack_from(
+        "<IHHII", streaming, pixel_meta_offset
+    )
+    if width < 1 or height < 1 or declared_decoded_size < 1:
+        raise ValueError(f"{path.name}: invalid pixel metadata {width}x{height}")
+
+    metadata_size = struct.unpack_from("<I", raw, stream_end)[0]
+    payload_offset = stream_end + 4 + metadata_size
+    if payload_offset > len(raw):
+        raise ValueError(f"{path.name}: metadata block exceeds file size")
+    stored_payload = raw[payload_offset:]
+    if not stored_payload:
+        raise ValueError(f"{path.name}: empty texture payload")
+
+    if stored_payload.startswith(ZSTD_MAGIC):
+        decoded_payload = zstandard.ZstdDecompressor().decompress(
+            stored_payload, max_output_size=declared_decoded_size
+        )
+        compression = "zstd"
+    else:
+        decoded_payload = stored_payload
+        compression = "raw"
+    if len(decoded_payload) != declared_decoded_size:
+        raise ValueError(
+            f"{path.name}: decoded payload {len(decoded_payload)} does not equal "
+            f"header size {declared_decoded_size}"
+        )
+
+    block = ASTC_BLOCKS.get(pixel_type)
+    if block:
+        bw, bh = block
+        expected = math.ceil(width / bw) * math.ceil(height / bh) * 16
+        if expected != declared_decoded_size:
+            raise ValueError(
+                f"{path.name}: ASTC {bw}x{bh} block size mismatch, expected {expected}, "
+                f"declared {declared_decoded_size}"
+            )
+        pixels = texture2ddecoder.decode_astc(decoded_payload, width, height, bw, bh)
+        if len(pixels) != width * height * 4:
+            raise ValueError(f"{path.name}: ASTC decoder returned an invalid RGBA buffer")
+        image = Image.frombytes("RGBA", (width, height), pixels, "raw", "BGRA")
+        pixel_format = f"ASTC_RGBA_{bw}x{bh}"
+    elif pixel_type in (70, 305, 306, 325):
+        expected = width * height * 4
+        if expected != declared_decoded_size:
+            raise ValueError(f"{path.name}: BGRA8 declared size mismatch")
+        image = Image.frombytes("RGBA", (width, height), decoded_payload, "raw", "BGRA")
+        pixel_format = "BGRA8"
+    elif pixel_type in (298, 319, 320):
+        expected = width * height * 4
+        if expected != declared_decoded_size:
+            raise ValueError(f"{path.name}: RGBA8 declared size mismatch")
+        image = Image.frombytes("RGBA", (width, height), decoded_payload)
+        pixel_format = "RGBA8"
+    else:
+        raise ValueError(f"{path.name}: unsupported SCTX pixel type {pixel_type}")
+
+    return image, {
+        "file": path.name,
+        "source_sha1": hashlib.sha1(raw).hexdigest(),
+        "source_sha256": sha256(raw),
+        "stored_payload_sha256": sha256(stored_payload),
+        "decoded_payload_sha256": sha256(decoded_payload),
+        "pixel_type": pixel_type,
+        "pixel_format": pixel_format,
+        "width": width,
+        "height": height,
+        "stored_payload_bytes": len(stored_payload),
+        "decoded_payload_bytes": len(decoded_payload),
+        "compression": compression,
+    }
+
+
+def collect_used_textures(doc: Document, resource_ids: list[int]) -> set[int]:
+    used: set[int] = set()
+    visited: set[int] = set()
+
+    def visit(resource_id: int) -> None:
+        if resource_id in visited or resource_id not in doc.index:
+            return
+        visited.add(resource_id)
+        kind, raw = doc.index[resource_id]
+        if kind == "shapes":
+            for command in raw.get("commands", []):
+                index = int(command.get("texture_index", -1))
+                if 0 <= index < len(doc.tables["Textures"].get("textures", [])):
+                    used.add(index)
+        elif kind == "movieclips":
+            for child_id in raw.get("children_ids", []):
+                visit(int(child_id))
+
+    for resource_id in resource_ids:
+        visit(resource_id)
+    return used
+
+
+def decode_scene_textures(
+    doc: Document,
+    scene_path: Path,
+    scene_embedded_path: str,
+    resource_ids: list[int],
+    raw_root: Path,
+    download_rows: dict[str, dict],
+) -> list[dict]:
+    """Verify and decode only SCTX atlases reachable from the sampled exports."""
+    used_indices = sorted(collect_used_textures(doc, resource_ids))
+    scene_parent = PurePosixPath(scene_embedded_path).parent
+    reports = []
+    texture_sets = doc.tables["Textures"].get("textures", [])
+    for index in used_indices:
+        texture_set = texture_sets[index]
+        selected = texture_set.get("highres") or texture_set.get("lowres")
+        if not selected:
+            raise RuntimeError(f"Texture index {index} has no high/low resolution entry")
+        external = selected.get("external_texture")
+        if not external:
+            # An embedded texture is already stored in the SC scene.
+            continue
+        rel = PurePosixPath(str(external).replace("\\", "/"))
+        if rel.is_absolute() or ".." in rel.parts:
+            raise ValueError(f"Unsafe external SCTX path: {external}")
+        embedded_path = (scene_parent / rel).as_posix()
+        source = check_source_file(embedded_path, raw_root, download_rows)
+        texture_path = scene_path.parent.joinpath(*rel.parts)
+        image, decoded = decode_sctx(texture_path)
+
+        # SC-Studio's SC6 document reader resolves compressed matrices/frames;
+        # its renderer consumes an RGBA pixel buffer. Replace the external
+        # SCTX descriptor in memory only; original CDN files remain untouched.
+        selected["data"] = image.tobytes()
+        selected["width"] = image.width
+        selected["height"] = image.height
+        selected["pixel_type"] = 0
+        selected["external_texture"] = None
+
+        reports.append({
+            "texture_index": index,
+            "embedded_path": embedded_path,
+            "source": source,
+            "decode": decoded,
+            "renderer_input": "RGBA8",
+        })
+    return reports
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
@@ -363,8 +514,30 @@ def main() -> int:
     renders_dir.mkdir(parents=True, exist_ok=True)
     diagnostics_dir.mkdir(parents=True, exist_ok=True)
 
-    main_textures = local_texture_sources(main_doc, main_rel, raw_root, download_rows)
-    base_textures = local_texture_sources(base_doc, base_rel, raw_root, download_rows)
+    main_sample_ids = [
+        require_export(main_exports, row.get("ExportName", ""), "sc/buildings.sc")
+        for level in selected_levels
+        for row in entity["levels"]
+        if row["level"] == level
+    ]
+    main_sample_ids.extend(
+        require_export(main_exports, animation["ExportName"], "sc/buildings.sc")
+        for animation_rows in animations.values()
+        for animation in animation_rows
+        if animation.get("ExportName") == "town_hall_lvl19_default_closing"
+    )
+    base_sample_ids = [
+        require_export(base_exports, row.get("ExportNameBase", ""), "sc/building_bases.sc")
+        for level in selected_levels
+        for row in entity["levels"]
+        if row["level"] == level
+    ]
+    main_textures = decode_scene_textures(
+        main_doc, main_scene_path, main_rel, main_sample_ids, raw_root, download_rows
+    )
+    base_textures = decode_scene_textures(
+        base_doc, base_scene_path, base_rel, base_sample_ids, raw_root, download_rows
+    )
 
     results = []
     for level in selected_levels:
