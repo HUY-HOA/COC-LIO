@@ -16,6 +16,55 @@ SAMPLES = (
     "sc3d/royalchampion_default_geo.glb",
     "sc3d/princeminion_default_geo.glb",
 )
+SAMPLE_TEXTURES = {
+    "sc3d/apprenticebuilder_default_geo.glb": (
+        "sc3d/apprenticebuilder_default_a.sctx",
+        "sc3d/apprenticebuilder_default_m.sctx",
+        "sc3d/apprenticebuilder_default_n.sctx",
+    ),
+    "sc3d/dragonduke_default_geo.glb": (
+        "sc3d/dragonduke_default_a.sctx",
+        "sc3d/dragonduke_default_m.sctx",
+        "sc3d/dragonduke_default_n.sctx",
+    ),
+    "sc3d/mortar_rocket_01.glb": (
+        "sc3d/mortar_rocket_01_tex.sctx",
+        "sc3d/mortar_rocket_01_normal.sctx",
+        "sc3d/mortar_rocket_01_material.sctx",
+    ),
+    "sc3d/merged_archer_scattershot_projectile_lvl1.glb": (
+        "sc3d/merged_archer_scattershot_projectile_lvl1_tex.sctx",
+        "sc3d/merged_archer_scattershot_projectile_lvl1_normal.sctx",
+        "sc3d/merged_archer_scattershot_projectile_lvl1_material.sctx",
+    ),
+    "sc3d/archerqueen_default_geo.glb": (
+        "sc3d/archerqueen_default_a.sctx",
+        "sc3d/archerqueen_default_m.sctx",
+        "sc3d/archerqueen_default_n.sctx",
+    ),
+    "sc3d/barbking_default_geo.glb": (
+        "sc3d/barbking_default2_01.sctx",
+        "sc3d/barbking_default2_01_material.sctx",
+        "sc3d/barbking_default2_01_normal.sctx",
+    ),
+    "sc3d/grandwarden_default_geo.glb": (
+        "sc3d/grandwarden_default_01.sctx",
+        "sc3d/grandwarden_default_01_emission.sctx",
+        "sc3d/grandwarden_default_01_material.sctx",
+    ),
+    "sc3d/royalchampion_default_geo.glb": (
+        "sc3d/royalchampion_default_a.sctx",
+        "sc3d/royalchampion_default_m.sctx",
+        "sc3d/royalchampion_default_n.sctx",
+    ),
+    "sc3d/princeminion_default_geo.glb": (
+        "sc3d/princeminion_default_a.sctx",
+        "sc3d/princeminion_default_e.sctx",
+        "sc3d/princeminion_default_m.sctx",
+        "sc3d/princeminion_default_n.sctx",
+    ),
+}
+
 SAMPLE_ANIMATIONS = {
     "sc3d/dragonduke_default_geo.glb": (
         "sc3d/dragonduke_default_idle1.glb",
@@ -135,7 +184,8 @@ def main():
     index={r["embedded_path"]:r for r in manifest_csv(a.asset_index)}
     downloaded={r["embedded_path"]:r for r in manifest_csv(a.download_manifest)}
     animation_paths=tuple(path for paths in SAMPLE_ANIMATIONS.values() for path in paths)
-    required=SAMPLES+animation_paths+("data/particle_emitters_3d.zflex","csv/particle_effects_3d_logic.scindex","csv/particle_emitters_logic.scindex","csv/3d.csv","csv/3d_environment.csv","csv/particle_effects_3d.csv","sc/buildings_cc.sc","sc/vfx_env.sc")
+    texture_paths = tuple(path for paths in SAMPLE_TEXTURES.values() for path in paths)
+    required=tuple(dict.fromkeys(SAMPLES+animation_paths+texture_paths+("data/particle_emitters_3d.zflex","csv/particle_effects_3d_logic.scindex","csv/particle_emitters_logic.scindex","csv/3d.csv","csv/3d_environment.csv","csv/particle_effects_3d.csv","sc/buildings_cc.sc","sc/vfx_env.sc")))
     provenance=[]
     for p in required:
         f=raw/p; ix=index.get(p); dl=downloaded.get(p)
@@ -219,6 +269,15 @@ def main():
         if rc or not target.is_file(): row["error"]="bsx conversion failed"; samples.append(row); continue
         try:
             row["standard_glb"]=validate_glb(target)
+            expected_textures = SAMPLE_TEXTURES.get(rel, ())
+            row["standard_glb"]["expected_external_texture_sources"] = list(expected_textures)
+            image_count = row["standard_glb"]["counts"]["images"]
+            texture_count = row["standard_glb"]["counts"]["textures"]
+            if expected_textures and (image_count < 1 or texture_count < 1):
+                raise ValueError(
+                    f"converted GLB has no embedded image/texture despite {len(expected_textures)} "
+                    f"verified official SCTX sources for {rel}"
+                )
             converted_animation_count=row["standard_glb"]["counts"]["animations"]
             row["standard_glb"]["animation_sources"]=animation_sources
             row["standard_glb"]["animation_count_expected"]=len(SAMPLE_ANIMATIONS.get(rel, ()))
