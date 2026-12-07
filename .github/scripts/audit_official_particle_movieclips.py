@@ -16,7 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PIL import Image, ImageDraw
 from PyQt6.QtWidgets import QApplication
 from sc_studio.document import Document
-from sc_studio.rendering import Renderer, pil_image
+from sc_studio.rendering import Renderer
 
 
 def read_manifest(path: Path) -> dict[str, dict]:
@@ -131,12 +131,22 @@ def render_movieclip(document: Document, renderer: Renderer, resource_id: int, o
     frame_records = []
     for frame in selected:
         qimage, _meta = renderer.render(resource_id, frame, bounds=full_bounds, scale=1.0)
-        image = pil_image(qimage)
-        if image.width < 1 or image.height < 1:
-            raise RuntimeError(f"renderer returned an empty image for {name} frame {frame}")
+        width, height = qimage.width(), qimage.height()
+        if qimage.isNull() or width < 1 or height < 1:
+            raise RuntimeError(f"renderer returned an empty QImage for {name} frame {frame} (size={width}x{height})")
         frame_path = out_dir / "frames" / f"{name}_frame_{frame:04d}.png"
         frame_path.parent.mkdir(parents=True, exist_ok=True)
-        image.save(frame_path, format="PNG", optimize=True)
+        # Save through Qt directly. SC-Studio's pil_image helper can raise
+        # "not enough image data" for some SC scene/movieclip QImages.
+        if not qimage.save(str(frame_path), "PNG"):
+            raise RuntimeError(
+                f"QImage.save failed for {name} frame {frame} "
+                f"(size={width}x{height}, bytes={qimage.sizeInBytes()}, stride={qimage.bytesPerLine()})"
+            )
+        with Image.open(frame_path) as opened:
+            image = opened.convert("RGBA")
+        if image.width != width or image.height != height:
+            raise RuntimeError(f"saved movieclip frame dimensions changed for {name} frame {frame}")
         frames.append(image)
         frame_records.append({
             "frame": frame,
