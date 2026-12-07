@@ -215,9 +215,13 @@ def main() -> int:
     ap.add_argument("--report", required=True)
     ap.add_argument("--export", action="append", required=True)
     ap.add_argument("--base-export", action="append", required=True)
+    ap.add_argument("--frame-index", type=int, action="append", default=[],
+                    help="Top-level animation frame index per export; -1 selects the final frame.")
     args = ap.parse_args()
     if len(args.export) != len(args.base_export):
         ap.error("--export and --base-export must have equal counts and matching order")
+    if args.frame_index and len(args.frame_index) != len(args.export):
+        ap.error("--frame-index must be supplied once for each --export")
 
     main_ctx = load_scene(Path(args.scene))
     aux_contexts = [load_scene(Path(p)) for p in args.aux_scene]
@@ -225,7 +229,26 @@ def main() -> int:
     base_contexts = aux_contexts + [main_ctx]
     overlays: dict[str, dict] = {}
     base_candidates: dict[str, list[dict]] = {}
-    for export_name, base_name in zip(args.export, args.base_export):
+    frame_indices = args.frame_index or [0] * len(args.export)
+    frame_info = {
+        export_name: main_ctx["scene"].get_export_frame_info(export_name)
+        for export_name in args.export
+    }
+    resolved_frames = {}
+    for export_name, base_name, requested_frame in zip(args.export, args.base_export, frame_indices):
+        info = frame_info.get(export_name)
+        frame_count = int(info.get("frame_count", 0)) if info else 0
+        if requested_frame == -1:
+            if frame_count <= 0:
+                raise RuntimeError(f"Cannot select final frame for non-animated export {export_name}")
+            selected_frame = frame_count - 1
+        else:
+            selected_frame = requested_frame
+        if frame_count and not (0 <= selected_frame < frame_count):
+            raise RuntimeError(f"Frame {selected_frame} outside {export_name} frame_count={frame_count}")
+        if not frame_count and selected_frame != 0:
+            raise RuntimeError(f"Cannot select frame {selected_frame}; export {export_name} has no frame table")
+        resolved_frames[export_name] = selected_frame
         overlay_info = collect_export_textures(main_ctx, export_name)
         if not overlay_info.get("found") or not overlay_info.get("shape_count"):
             raise RuntimeError(f"Required building overlay export missing or empty in buildings.sc: {export_name}")
@@ -247,7 +270,10 @@ def main() -> int:
     render_report = []
     exported_shape_map = {}
     for export_name, base_name in zip(args.export, args.base_export):
-        overlay = main_ctx["scene"].extract_sprite_with_offset(export_name, main_ctx["textures"])
+        selected_frame = resolved_frames[export_name]
+        overlay = main_ctx["scene"].extract_sprite_with_offset(
+            export_name, main_ctx["textures"], frame_index=selected_frame
+        )
         if overlay is None:
             raise RuntimeError(f"Required overlay rendered empty: {export_name}")
         overlay_image, overlay_x, overlay_y = overlay
@@ -285,6 +311,12 @@ def main() -> int:
             render_report.append({
                 "export_name": export_name,
                 "base_export_name": base_name,
+                "requested_frame_index": next(
+                    requested for name, requested in zip(args.export, frame_indices)
+                    if name == export_name
+                ),
+                "selected_frame_index": selected_frame,
+                "frame_info": frame_info.get(export_name),
                 "base_export_resolved": rendered_base is not None,
                 "base_scene": chosen_base_info.get("scene") if chosen_base_info else None,
                 "base_scene_sha256": chosen_base_info.get("scene_sha256") if chosen_base_info else None,
