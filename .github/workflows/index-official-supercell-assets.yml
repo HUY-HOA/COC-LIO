@@ -161,7 +161,7 @@ jobs:
           sweep_names = {row.get("export_name") for row in sweeps}
           if sweep_names != {"town_hall_lvl1", "town_hall_lvl10", "town_hall_lvl19_default_closing"}:
               raise SystemExit("Missing Town Hall animation frame contact sheets")
-          if any(not (root / row["contact_sheet"]).is_file() for row in sweeps):
+          if any(not (root / "renders" / row["contact_sheet"]).is_file() for row in sweeps):
               raise SystemExit("A Town Hall frame contact sheet is missing")
           print(json.dumps(downloaded, indent=2))
           print(json.dumps(texture_report, indent=2))
