@@ -23,6 +23,40 @@ def main() -> int:
     entities = atlas.get("entities", [])
     def one(table, name, level=None):
         return next((item for item in entities if item.get("table") == table and item.get("name") == name and (level is None or str(item.get("level")) == str(level))), None)
+    field_pairs = {(item.get("table"), item.get("field")) for item in atlas.get("field_metadata", [])}
+    required_mechanics_fields = {
+        ("logic/buildings.csv", "DamageRadius"),
+        ("logic/buildings.csv", "SecondaryTargetingClass"),
+        ("logic/buildings.csv", "DefenceTroopCharacter"),
+        ("logic/buildings.csv", "TargetingImmunityTotems"),
+        ("logic/projectiles.csv", "BounceDamageReductionPercent"),
+        ("logic/projectiles.csv", "DontTrackTarget"),
+        ("logic/projectiles.csv", "ReturningProjectile"),
+        ("logic/projectiles.csv", "ScaleDamageByDistance"),
+        ("logic/special_abilities.csv", "ImmuneToHealing"),
+        ("logic/special_abilities.csv", "ProximityRadius"),
+        ("logic/special_abilities.csv", "SelfDamagePerHit"),
+        ("logic/spells.csv", "SpeedBoost"),
+        ("logic/spells.csv", "DamageTHPercent"),
+        ("logic/spells.csv", "TornadoSpeedTowardsCenter"),
+        ("logic/spells.csv", "ShieldProtectionPercent"),
+        ("logic/spells.csv", "UnitsToSpawn"),
+    }
+    missing_mechanics = sorted(required_mechanics_fields - field_pairs)
+    if missing_mechanics:
+        errors.append(f"Expanded mechanics fields missing from atlas: {missing_mechanics}")
+    visual_fields = {field for _, field in field_pairs}
+    forbidden_visuals = sorted(field for field in visual_fields if any(token in field.casefold() for token in ("effect", "animation", "exportname", "texture", "material", "icon")))
+    if forbidden_visuals:
+        errors.append(f"Cosmetic/UI fields leaked into mechanics atlas: {forbidden_visuals[:20]}")
+    expanded_troop_links = [link for item in entities for link in item.get("links", {}).get("summoned_units", [])
+                            if link.get("field") in {"DefenceTroopCharacter", "DefenceTroopCharacter2", "BunkerTroops", "SpawnedCharAir", "SpawnedCharGround", "EvolveToCharacter", "DefensiveTroop", "GraveyardAirUnit", "GraveyardGroundUnit"}]
+    if not expanded_troop_links or not all(link.get("resolved") for link in expanded_troop_links):
+        errors.append("Expanded defender/spawn/evolution troop references did not all resolve")
+    expanded_spell_links = [link for item in entities for link in item.get("links", {}).get("spells", [])
+                            if link.get("field") in {"CastSpell", "SelfSpell", "Spell", "HitSpellOverride", "DieDamageSpell", "HeroDeathAbilitySpell"}]
+    if not expanded_spell_links or not all(link.get("resolved") for link in expanded_spell_links):
+        errors.append("Expanded spell references did not all resolve")
     expected = [
         ("logic/buildings.csv", "Cannon", 1, "AttackSpeed", "800"),
         ("logic/buildings.csv", "Archer Tower", 1, "AttackSpeed", "500"),
@@ -86,8 +120,10 @@ def main() -> int:
         errors.append(f"Attack speed index unexpectedly small: {len(attack_index)}")
     if len(projectile_index) < 100:
         errors.append(f"Projectile speed index unexpectedly small: {len(projectile_index)}")
-    if len(damage_index) < 500:
-        errors.append(f"Damage mechanics index unexpectedly small: {len(damage_index)}")
+    if len(damage_index) < 1000:
+        errors.append(f"Expanded damage mechanics index unexpectedly small: {len(damage_index)}")
+    if "category" not in (damage_index[0] if damage_index else {}):
+        errors.append("Expanded damage mechanics index is missing field category metadata")
     def has_speed(name, table, level, raw_value, mode="normal"):
         return any(row.get("name") == name and row.get("table") == table and row.get("level") == str(level)
                    and row.get("raw_value") == str(raw_value) and row.get("mode") == mode for row in attack_index)
@@ -103,8 +139,8 @@ def main() -> int:
             errors.append(f"Attack-speed index missing {name} level {level} raw {raw_value} mode {mode}")
     if len(entities) < 7000:
         errors.append(f"Expected at least 7,000 entity records, got {len(entities)}")
-    if atlas.get("candidate_field_count", 0) < 400:
-        errors.append("Expected at least 400 table/field pairs")
+    if atlas.get("candidate_field_count", 0) < 700:
+        errors.append(f"Expected at least 700 expanded table/field pairs, got {atlas.get('candidate_field_count', 0)}")
     if errors:
         for error in errors:
             print("ERROR:", error)
