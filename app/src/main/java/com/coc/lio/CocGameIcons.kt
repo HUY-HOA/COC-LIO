@@ -58,6 +58,7 @@ internal fun CocResourceIcon(
     if (artworkUrl != null) {
         AsyncImage(
             model = artworkUrl,
+            imageLoader = OfficialCocArtwork.imageLoader(context),
             contentDescription = resource,
             contentScale = ContentScale.Fit,
             modifier = modifier
