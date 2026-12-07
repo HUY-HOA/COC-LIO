@@ -34,7 +34,7 @@ def main() -> int:
         ("logic/projectiles.csv", "ReturningProjectile"),
         ("logic/projectiles.csv", "ScaleDamageByDistance"),
         ("logic/characters.csv", "ImmuneToHealing"),
-        ("logic/pets.csv", "ImmuneToHealing"),
+        ("logic/capital_characters.csv", "ImmuneToHealing"),
         ("logic/special_abilities.csv", "ImmuneToFriendlySpells"),
         ("logic/special_abilities.csv", "ProximityRadius"),
         ("logic/special_abilities.csv", "SelfDamagePerHit"),
