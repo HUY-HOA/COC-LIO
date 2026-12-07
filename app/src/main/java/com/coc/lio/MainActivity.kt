@@ -63,7 +63,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.coc.lio.data.CocAssets
 import com.coc.lio.data.CocUpgradeCatalog
 import com.coc.lio.data.CocUpgradeEntry
 import com.coc.lio.data.CocVillageMaxPlanCalculator
@@ -4984,24 +4983,9 @@ private fun VillageItemCard(item: VillageItem) {
 
 @Composable
 private fun CategoryImage(item: VillageItem, size: Int) {
-    val fallbackIcon = when (
-        CocAssets.placeholderIconName(item) ?: "ic_coc_resource"
-    ) {
-        "ic_coc_buildings" -> R.drawable.ic_coc_buildings
-        "ic_coc_wall" -> R.drawable.ic_coc_wall
-        "ic_coc_trap" -> R.drawable.ic_coc_trap
-        "ic_coc_swords" -> R.drawable.ic_coc_swords
-        "ic_coc_hero" -> R.drawable.ic_coc_hero
-        "ic_coc_spell" -> R.drawable.ic_coc_spell
-        "ic_coc_pet" -> R.drawable.ic_coc_pet
-        "ic_coc_equipment" -> R.drawable.ic_coc_equipment
-        "ic_coc_guardian" -> R.drawable.ic_coc_guardian
-        else -> R.drawable.ic_coc_resource
-    }
     Box(modifier = Modifier.size(size.dp)) {
         CocCatalogArtwork(
             item = item,
-            fallbackIconRes = fallbackIcon,
             modifier = Modifier.fillMaxSize()
         )
         CocLevelBadge(

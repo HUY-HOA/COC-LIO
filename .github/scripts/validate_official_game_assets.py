@@ -1,114 +1,271 @@
 #!/usr/bin/env python3
-"""Prevent accidental reintroduction of unverified third-party Clash artwork."""
-from pathlib import Path
+"""Verify that COC-LIO uses URL-only official Supercell artwork, not bundled images."""
+
+from __future__ import annotations
+
 import json
+import sys
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "app/src/main/java/com/coc/lio"
+APP_ASSETS = ROOT / "app/src/main/assets"
+DRAWABLE_DIR = ROOT / "app/src/main/res/drawable-nodpi"
 ERRORS: list[str] = []
+
+FANKIT_HOST = "media.ffycdn.net"
+FANKIT_PREFIX = "/eu/supercell/"
+OFFICIAL_SUPERCELL_HOSTS = {
+    "sc-clashofclans.zendesk.com",
+    "support.supercell.com",
+    "clashofclans.inbox.supercell.com",
+}
+
 
 def fail(message: str) -> None:
     ERRORS.append(message)
 
-assets_file = APP / "data/CocAssets.kt"
-cache_file = APP / "data/CocAssetCache.kt"
-if not assets_file.is_file():
-    fail("Missing CocAssets.kt placeholder mapping.")
-else:
-    source = assets_file.read_text(encoding="utf-8")
-    for forbidden in ("fun imageUrl(", "fun heroImageUrl(", "http://", "https://"):
-        if forbidden in source:
-            fail(f"CocAssets.kt must not contain remote artwork mappings: {forbidden}")
 
-if cache_file.exists():
-    fail("CocAssetCache.kt must stay deleted; game artwork cannot be downloaded from third-party mirrors.")
+def validate_url(url: str, source_type: str, label: str, optimized: bool = False) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        fail(f"{label} must use HTTPS: {url}")
+        return
 
-# Individually verified images from the official Clash of Clans Support Portal.
-official_artwork_file = APP / "OfficialCocArtwork.kt"
-if not official_artwork_file.is_file():
+    if source_type == "official_fankit":
+        if parsed.hostname != FANKIT_HOST or not parsed.path.startswith(FANKIT_PREFIX):
+            fail(f"{label} is not from the official Supercell FanKit CDN: {url}")
+        if optimized and parse_qs(parsed.query).get("width") != ["384"]:
+            fail(f"{label} must request the 384px optimized FanKit rendition: {url}")
+    elif source_type in {"official_supercell_support", "official_supercell_blog"}:
+        if parsed.hostname not in OFFICIAL_SUPERCELL_HOSTS:
+            fail(f"{label} is not from an approved official Supercell Support/Blog host: {url}")
+    else:
+        fail(f"{label} has an unknown source type: {source_type}")
+
+
+def read_json(path: Path, label: str) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(value, dict):
+            raise ValueError("top-level JSON value must be an object")
+        return value
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        fail(f"Cannot read {label}: {error}")
+        return {}
+
+
+# No artwork binary may remain in Android source resources.
+if DRAWABLE_DIR.exists():
+    for pattern in ("coc_official_*", "coc_resource_*.webp"):
+        for asset in DRAWABLE_DIR.glob(pattern):
+            fail(f"Bundled game artwork must be removed; found {asset.relative_to(ROOT)}")
+
+for obsolete in (
+    ROOT / "app/src/main/res/values/official_coc_artwork_aliases.xml",
+    ROOT / "app/src/main/res/raw/keep.xml",
+    APP_ASSETS / "official_coc_artwork/manifest.json",
+):
+    if obsolete.exists():
+        fail(f"Obsolete bundled-artwork metadata must be removed: {obsolete.relative_to(ROOT)}")
+
+runtime_path = APP_ASSETS / "coc_official_artwork.json"
+audit_path = ROOT / "artwork/official_coc_artwork/manifest.json"
+runtime = read_json(runtime_path, "runtime Supercell artwork manifest")
+audit = read_json(audit_path, "official artwork audit manifest")
+
+if runtime.get("schema_version") != 1:
+    fail("Runtime artwork manifest schema_version must be 1.")
+if runtime.get("source") != "Supercell official Clash of Clans FanKit and Support/News":
+    fail("Runtime artwork manifest must identify only official Supercell sources.")
+
+fingerprint = read_json(ROOT / "fingerprint.json", "fingerprint.json")
+fingerprint_rows = fingerprint.get("files", [])
+expected_fingerprint = {
+    "version": fingerprint.get("version"),
+    "sha1": fingerprint.get("sha"),
+    "file_count": len(fingerprint_rows) if isinstance(fingerprint_rows, list) else 0,
+    "image_directory_file_count": sum(
+        1 for row in fingerprint_rows
+        if isinstance(row, dict) and str(row.get("file", "")).startswith("image/")
+    ) if isinstance(fingerprint_rows, list) else 0,
+    "image_sctx_file_count": sum(
+        1 for row in fingerprint_rows
+        if isinstance(row, dict)
+        and str(row.get("file", "")).startswith("image/")
+        and str(row.get("file", "")).lower().endswith(".sctx")
+    ) if isinstance(fingerprint_rows, list) else 0,
+    "image_png_file_count": sum(
+        1 for row in fingerprint_rows
+        if isinstance(row, dict)
+        and str(row.get("file", "")).startswith("image/")
+        and str(row.get("file", "")).lower().endswith(".png")
+    ) if isinstance(fingerprint_rows, list) else 0,
+}
+if not fingerprint_rows or audit.get("game_fingerprint") != expected_fingerprint:
+    fail("Official artwork audit manifest does not match the supplied game fingerprint.json.")
+if runtime.get("game_version") != fingerprint.get("version"):
+    fail("Runtime artwork manifest game version does not match fingerprint.json.")
+if runtime.get("game_fingerprint_sha1") != fingerprint.get("sha"):
+    fail("Runtime artwork manifest fingerprint SHA-1 does not match fingerprint.json.")
+
+if audit.get("document_id") != 338:
+    fail("Artwork audit manifest must refer to official Clash of Clans FanKit document 338.")
+if audit.get("source_url") != "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets":
+    fail("Artwork audit manifest source URL is not the official Supercell FanKit.")
+if audit.get("image_width_parameter") != 384:
+    fail("FanKit runtime images must be requested at 384px.")
+
+items = audit.get("items", [])
+runtime_items = runtime.get("items", {})
+if not isinstance(items, list) or not isinstance(runtime_items, dict):
+    fail("Artwork catalogue and runtime item index must be valid list/object values.")
+    items = []
+    runtime_items = {}
+
+matched_count = 0
+fallback_count = 0
+expected_runtime_ids = set()
+for item in items:
+    if not isinstance(item, dict):
+        fail("Artwork catalogue contains a non-object entry.")
+        continue
+    data_id = item.get("dataId")
+    if not isinstance(data_id, int):
+        fail("Artwork catalogue entry is missing an integer dataId.")
+        continue
+
+    images = item.get("images", [])
+    if not isinstance(images, list):
+        fail(f"Artwork catalogue item {data_id} has an invalid images list.")
+        continue
+    if images:
+        matched_count += 1
+        expected_runtime_ids.add(str(data_id))
+    runtime_item = runtime_items.get(str(data_id))
+    if images and not isinstance(runtime_item, dict):
+        fail(f"Runtime manifest is missing catalogue image data for {data_id}.")
+    if not images and runtime_item is not None:
+        fail(f"Runtime manifest contains unverified artwork for unmatched item {data_id}.")
+
+    runtime_images = runtime_item.get("images", []) if isinstance(runtime_item, dict) else []
+    expected_runtime_images = []
+    for image in images:
+        if not isinstance(image, dict):
+            fail(f"Catalogue item {data_id} contains an invalid image record.")
+            continue
+        source_type = image.get("source_type", "")
+        source_url = image.get("source_url", "")
+        remote_url = image.get("url", "")
+        validate_url(source_url, source_type, f"Catalogue source {data_id}")
+        validate_url(remote_url, source_type, f"Catalogue URL {data_id}", optimized=source_type == "official_fankit")
+        if source_type in {"official_supercell_support", "official_supercell_blog"}:
+            fallback_count += 1
+        expected_runtime_images.append({
+            "level": image.get("level"),
+            "url": remote_url,
+        })
+
+    if isinstance(runtime_item, dict) and runtime_images != expected_runtime_images:
+        fail(f"Runtime image URLs or level mappings do not match audit records for item {data_id}.")
+
+if audit.get("catalog_item_count") != len(items):
+    fail("Audit catalogue item count does not match the item list.")
+if audit.get("catalog_items_matched") != matched_count:
+    fail("Audit catalogue matched count does not match verified image records.")
+if audit.get("official_supercell_fallback_images") != fallback_count:
+    fail("Official Support/Blog fallback count does not match the audit records.")
+if set(runtime_items) != expected_runtime_ids:
+    fail("Runtime manifest contains missing or extra catalogue IDs.")
+
+resource_names = (
+    "gold", "elixir", "dark_elixir", "capital_gold", "builder_gold",
+    "builder_elixir", "shiny_ore", "glowy_ore", "starry_ore",
+)
+audit_resources = audit.get("resources", {})
+runtime_resources = runtime.get("resources", {})
+if not isinstance(audit_resources, dict) or not isinstance(runtime_resources, dict):
+    fail("Official resource image mappings must be objects.")
+    audit_resources = {}
+    runtime_resources = {}
+
+for key in resource_names:
+    record = audit_resources.get(key)
+    if not isinstance(record, dict):
+        fail(f"Official FanKit resource icon missing: {key}")
+        continue
+    if record.get("source_type") != "official_fankit":
+        fail(f"Resource icon {key} must come from official Supercell FanKit.")
+    if key == "gold" and record.get("title") != "Icon_HV_Resource_Gold_1":
+        fail("Gold must use the standard Icon_HV_Resource_Gold_1 FanKit icon.")
+    if key == "capital_gold" and record.get("title") != "Icon_CC_Resource_Capital_Gold_big":
+        fail("Capital Gold must use the official big FanKit icon variant.")
+    validate_url(record.get("source_url", ""), "official_fankit", f"Resource source {key}")
+    validate_url(record.get("url", ""), "official_fankit", f"Resource URL {key}", optimized=True)
+    if runtime_resources.get(key) != record.get("url"):
+        fail(f"Runtime resource URL does not match the audited official icon for {key}.")
+
+if set(runtime_resources) != set(resource_names):
+    fail("Runtime manifest must contain exactly the nine verified resource icons.")
+
+# Runtime code must resolve only approved URLs from the generated manifest.
+artwork_file = APP / "OfficialCocArtwork.kt"
+if not artwork_file.is_file():
     fail("Missing OfficialCocArtwork.kt.")
 else:
-    official_artwork_source = official_artwork_file.read_text(encoding="utf-8")
-    expected_support_assets = {
-        "1000064": "49530518696731",  # B.O.B's Hut
-        "1000071": "CC_HeroHallLevel1.png",  # Hero Hall
-        "1000105": "58611139518491",  # Guardian Shrine
-        "1000107": "58611094815131",  # Spiky Tower
-        "1000108": "58611094818459",  # Firecracker Tower
-        "1000106": "58611596200603",  # Squad Barracks
-        "26000153": "58611139520539", # Heroic Spell
-        "28000003": "49530536905371", # Battle Machine
-        "28000005": "49530548869659", # Battle Copter
-        "4000033": "49530570759451",  # Beta Minion
-        "4000034": "49530499033243",  # Boxer Giant
-        "4000035": "49530482532635",  # Bomber
-        "4000037": "49530499728411",  # Cannon Cart
-        "4000038": "49530544660763",  # Drop Ship
-        "4000041": "49530533191835",  # Baby Dragon
-        "4000042": "49530541956635",  # Night Witch
-        "4000070": "49530554601883",  # Hog Glider
-        "4000106": "49530570946587",  # Electrofire Wizard
-    }
-    for data_id, attachment_id in expected_support_assets.items():
-        if data_id not in official_artwork_source or attachment_id not in official_artwork_source:
-            fail(f"Official Supercell artwork mapping missing for dataId {data_id}.")
-    for line in official_artwork_source.splitlines():
-        if "https://" in line and not (
-            "sc-clashofclans.zendesk.com/hc/article_attachments/" in line
-            or "https://support.supercell.com/images/CC_HeroHallLevel1.png?v=1780928813" in line
-        ):
-            fail("OfficialCocArtwork.kt contains an unapproved image URL.")
-    build_gradle = ROOT / "app/build.gradle.kts"
-    if not build_gradle.is_file():
-        fail("Missing Gradle official artwork download task.")
-    else:
-        build_source = build_gradle.read_text(encoding="utf-8")
-        for data_id, asset_marker in expected_support_assets.items():
-            if str(data_id) not in build_source or asset_marker not in build_source:
-                fail(f"Gradle build-time artwork bundle is missing dataId {data_id}.")
-        expected_resource_assets = {
-            "resource_capital_gold": "49530526075675",  # Capital Gold Mini
-        }
-        for asset_key, attachment_id in expected_resource_assets.items():
-            if asset_key not in build_source or attachment_id not in build_source:
-                fail(f"Gradle official resource artwork missing: {asset_key}.")
-        if "https://sc-clashofclans.zendesk.com/hc/article_attachments/49530526075675" not in build_source:
-            fail("Capital Gold icon must come from the official Supercell Support attachment URL.")
-        resource_icon_source = (APP / "CocGameIcons.kt").read_text(encoding="utf-8")
-        if "coc_official_resource_capital_gold" not in resource_icon_source:
-            fail("Capital Gold must use its verified official artwork when bundled.")
-        for required_build_rule in (
-            "downloadOfficialCocArtwork",
-            "generated/officialCoc/res",
-            'srcDir(officialCocGeneratedResRoot)',
-            "drawable-nodpi",
-            "10 * 1024 * 1024",
-        ):
-            if required_build_rule not in build_source:
-                fail(f"Gradle official artwork bundling rule missing: {required_build_rule}")
+    source = artwork_file.read_text(encoding="utf-8")
+    for required in ("coc_official_artwork.json", "media.ffycdn.net", "AsyncImage(", "ContentScale.Fit"):
+        if required not in source:
+            fail(f"Remote official artwork resolver is missing: {required}")
+    for forbidden in ("getIdentifier(", "painterResource(", "fallbackIconRes"):
+        if forbidden in source:
+            fail(f"OfficialCocArtwork.kt must not use bundled/vector fallback: {forbidden}")
 
-    keep_file = ROOT / "app/src/main/res/raw/keep.xml"
-    if not keep_file.is_file() or "@drawable/coc_official_*" not in keep_file.read_text(encoding="utf-8"):
-        fail("Release resource shrinker must keep generated official artwork drawables.")
+game_icons = APP / "CocGameIcons.kt"
+if not game_icons.is_file():
+    fail("Missing CocGameIcons.kt.")
+else:
+    source = game_icons.read_text(encoding="utf-8")
+    if "OfficialCocArtwork.resourceImageUrl" not in source or "AsyncImage(" not in source:
+        fail("CocResourceIcon must load resource artwork from the official remote manifest.")
 
-    if 'getIdentifier(' not in official_artwork_source or 'coc_official_${item.dataId}' not in official_artwork_source:
-        fail("Runtime must resolve packaged official artwork resources by the verified dataId.")
+for obsolete in (
+    APP / "data/CocAssets.kt",
+    APP / "AnimatedCocVillageIcon.kt",
+    APP / "data/CocAssetCache.kt",
+):
+    if obsolete.exists():
+        fail(f"Obsolete vector/third-party artwork fallback has returned: {obsolete.name}")
 
-    for required in (
-        'uri.scheme.equals("https", ignoreCase = true)',
-        'uri.host.equals(SUPPORT_HOST, ignoreCase = true)',
-        'uri.host.equals(SUPER_CELL_SUPPORT_HOST, ignoreCase = true)',
-        'path.startsWith("/images/")',
-        'path.endsWith(".png", ignoreCase = true)',
-        'path.startsWith(ATTACHMENTS_PATH)',
-        "AsyncImage(",
-        "ContentScale.Fit",
-    ):
-        if required not in official_artwork_source:
-            fail(f"Official artwork safety/display rule missing: {required}")
+main_activity = (APP / "MainActivity.kt").read_text(encoding="utf-8")
+for forbidden in ("CocAssets.placeholderIconName", "fallbackIconRes", "AnimatedCocVillageIcon", "AsyncImage"):
+    if forbidden in main_activity:
+        fail(f"MainActivity.kt contains a disallowed image loader or placeholder: {forbidden}")
+if "CocCatalogArtwork(" not in main_activity:
+    fail("MainActivity.kt must display official catalogue artwork.")
 
-# Relative image paths from community data snapshots are not artwork assets.
+# No app feature may fetch game art from third-party URLs.
+features = (APP / "AppFeatures.kt").read_text(encoding="utf-8")
+for forbidden in ("CocAssets.imageUrl", "downloadWidgetIcon", "WidgetIconPreloadWorker", "coc-widget-icons"):
+    if forbidden in features:
+        fail(f"AppFeatures.kt retains an obsolete image cache: {forbidden}")
+
+lookup = (APP / "CocApiLookupScreen.kt").read_text(encoding="utf-8")
+for guard in (
+    'uri.scheme.equals("https", ignoreCase = true)',
+    'uri.host.equals("api-assets.clashofclans.com", ignoreCase = true)',
+    '"/badges/"',
+    '"/leagues/"',
+    '"/labels/"',
+):
+    if guard not in lookup:
+        fail(f"Official Clash of Clans API image allowlist is missing guard: {guard}")
+
+# The upgrade data itself must never carry third-party image URLs.
 catalog_dir = ROOT / "app/src/main/assets/coc_upgrade"
+
+
 def find_image_metadata(node, location: str = "$") -> list[str]:
     found: list[str] = []
     if isinstance(node, dict):
@@ -121,43 +278,21 @@ def find_image_metadata(node, location: str = "$") -> list[str]:
             found.extend(find_image_metadata(value, f"{location}[{index}]"))
     return found
 
+
 for catalog_file in sorted(catalog_dir.glob("part-*.json")):
     try:
         catalog_data = json.loads(catalog_file.read_text(encoding="utf-8"))
         for location in find_image_metadata(catalog_data):
-            fail(f"{catalog_file.name} retains non-official image metadata at {location}")
+            fail(f"{catalog_file.name} retains image metadata at {location}")
     except (OSError, json.JSONDecodeError) as error:
-        fail(f"Could not verify image metadata in {catalog_file.name}: {error}")
-
-main_activity = (APP / "MainActivity.kt").read_text(encoding="utf-8")
-for forbidden in ("CocAssetCache", "CocAssetPrefetchWorker", "ImageRequest", "AsyncImage"):
-    if forbidden in main_activity:
-        fail(f"MainActivity.kt must not load remote game artwork: {forbidden}")
-
-features = (APP / "AppFeatures.kt").read_text(encoding="utf-8")
-for forbidden in ("CocAssets.imageUrl", "downloadWidgetIcon", "WidgetIconPreloadWorker", "coc-widget-icons", "AsyncImage"):
-    if forbidden in features:
-        fail(f"AppFeatures.kt must not download/cache game artwork: {forbidden}")
-
-lookup = (APP / "CocApiLookupScreen.kt").read_text(encoding="utf-8")
-required_guards = (
-    'uri.scheme.equals("https", ignoreCase = true)',
-    'uri.host.equals("api-assets.clashofclans.com", ignoreCase = true)',
-    '"/badges/"',
-    '"/leagues/"',
-    '"/labels/"',
-)
-for guard in required_guards:
-    if guard not in lookup:
-        fail(f"Official API image allowlist is missing guard: {guard}")
-
-for name in ("CocResourceAnimation.kt", "AnimatedCocVillageIcon.kt"):
-    if not (APP / name).is_file():
-        fail(f"Missing local Kotlin animation source: {name}")
+        fail(f"Could not verify {catalog_file.name}: {error}")
 
 if ERRORS:
     for error in ERRORS:
         print("ERROR:", error)
     raise SystemExit(1)
 
-print("Official artwork checks passed: third-party image loaders and catalogue paths are blocked; verified Supercell Support images are host/path allowlisted; official API badge images are allowlisted; local vector animations remain available as fallbacks.")
+print(
+    "Official artwork checks passed: URL-only manifest, approved Supercell hosts, "
+    "384px FanKit renditions, nine resource icons, and no bundled game-image binaries."
+)

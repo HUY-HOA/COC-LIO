@@ -1,0 +1,138 @@
+name: Inspect official Supercell Clash of Clans FanKit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/inspect-fankit-assets.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Inventory public Clash of Clans FanKit image assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures
+          import json
+          import math
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          BASE = "https://fankit.supercell.com"
+          DOCUMENT_ID = 338
+          LIMIT = 100
+          HEADERS = {"User-Agent": "Mozilla/5.0 COC-LIO official asset inventory",
+                     "Accept": "application/json"}
+
+          def get_json(path, attempts=5):
+              last = None
+              for attempt in range(attempts):
+                  try:
+                      req = urllib.request.Request(BASE + path, headers=HEADERS)
+                      with urllib.request.urlopen(req, timeout=30) as response:
+                          if response.status != 200:
+                              raise RuntimeError(f"HTTP {response.status}")
+                          return json.loads(response.read().decode("utf-8"))
+                  except Exception as exc:
+                      last = exc
+                      time.sleep(min(2 ** attempt, 10))
+              raise RuntimeError(f"GET {path} failed: {last}")
+
+          doc = get_json(f"/api/document/{DOCUMENT_ID}?language=en")
+          if doc.get("data", {}).get("title") != "Game assets":
+              raise RuntimeError("The public document ID did not resolve to Game assets")
+          if doc.get("data", {}).get("heading") != "Clash of Clans Fankit":
+              raise RuntimeError("Document is not the Clash of Clans FanKit")
+
+          first = get_json(f"/api/assets/search/{DOCUMENT_ID}?limit={LIMIT}&page=1&order=NEWEST")
+          total = int(first.get("total", 0))
+          if total < 1 or total > 20000:
+              raise RuntimeError(f"Unexpected public asset count: {total}")
+          pages = math.ceil(total / LIMIT)
+          page_data = {1: first}
+
+          def fetch_page(page):
+              return page, get_json(f"/api/assets/search/{DOCUMENT_ID}?limit={LIMIT}&page={page}&order=NEWEST")
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              futures = [pool.submit(fetch_page, page) for page in range(2, pages + 1)]
+              for future in concurrent.futures.as_completed(futures):
+                  page, data = future.result()
+                  page_data[page] = data
+                  if page % 10 == 0:
+                      print(f"Retrieved page {page}/{pages}", flush=True)
+
+          assets = []
+          for page in range(1, pages + 1):
+              data = page_data[page]
+              assets.extend(data.get("data") or [])
+
+          print(f"Pagination returned {len(assets)} of {total} reported records; processing received records.")
+
+          facets = get_json(f"/api/facette/list/{DOCUMENT_ID}")
+          fields = {}
+          for facet in facets.get("facettes") or []:
+              fields[facet.get("key", "")] = {
+                  "title": facet.get("title"),
+                  "values": [item.get("name") for item in facet.get("items") or []]
+              }
+
+          rows = []
+          for a in assets:
+              if not a.get("is_image"):
+                  continue
+              rows.append({
+                  "id": a.get("id"),
+                  "title": a.get("title") or a.get("computed_alternative_text") or "",
+                  "computed_alternative_text": a.get("computed_alternative_text"),
+                  "extension": a.get("ext"),
+                  "width": a.get("width"),
+                  "height": a.get("height"),
+                  "created": a.get("created"),
+                  "project": a.get("project"),
+                  "generic_url": a.get("generic_url"),
+                  "preview_url": a.get("preview_url"),
+                  "download_status": a.get("download_status")
+              })
+
+          rows.sort(key=lambda x: (x["title"].casefold(), x["id"] or 0))
+          with open("coc-fankit-inventory.json", "w", encoding="utf-8") as file:
+              json.dump({
+                  "source": "Supercell official Clash of Clans FanKit",
+                  "source_url": "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets",
+                  "document_id": DOCUMENT_ID,
+                  "document_heading": "Clash of Clans Fankit",
+                  "project_id": 160,
+                  "reported_assets": total,
+                  "image_assets": len(rows),
+                  "facets": fields,
+                  "assets": rows
+              }, file, ensure_ascii=False, indent=2)
+
+          print(f"Official COC FanKit inventory: {total} assets; {len(rows)} images.")
+          prefixes = ("building_", "building", "defence_", "defense_", "trap_", "icon_hv_", "icon_bb_",
+                      "icon_cc_", "icon_", "troop_", "spell_", "hero_", "pet_", "equipment_",
+                      "resource_", "guardian_", "squad_", "siege_", "wall_", "obstacle_")
+          candidates = [row for row in rows if row["title"].casefold().startswith(prefixes)]
+          print(f"Likely catalogue art assets: {len(candidates)}")
+          for row in candidates:
+              print("COC_ART", row["id"], row["title"], row["width"], row["height"], row["generic_url"])
+          PY
+
+      - name: Upload the public FanKit inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-supercell-coc-fankit-inventory
+          path: coc-fankit-inventory.json
+          if-no-files-found: error
+          retention-days: 7
