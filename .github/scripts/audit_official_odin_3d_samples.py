@@ -95,8 +95,9 @@ def decode_zflex(path, out):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    for arg in ("raw-root","asset-index","download-manifest","3d-csv","particle-effects-csv","output-dir","blender-script"):
+    for arg in ("raw-root","asset-index","download-manifest","particle-effects-csv","output-dir","blender-script"):
         ap.add_argument("--"+arg, required=True)
+    ap.add_argument("--3d-csv", dest="three_d_csv", required=True)
     ap.add_argument("--blender", default="blender")
     a=ap.parse_args(); raw=Path(a.raw_root); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)
     index={r["embedded_path"]:r for r in manifest_csv(a.asset_index)}
