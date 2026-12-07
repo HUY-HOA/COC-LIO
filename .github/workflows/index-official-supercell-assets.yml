@@ -10,6 +10,7 @@ on:
       - .github/scripts/download_official_visual_config_inputs.py
       - .github/scripts/build_official_building_visual_manifest.py
       - .github/scripts/prepare_sc_scene_for_parser.py
+      - .github/scripts/render_official_building_sprites.py
       - .github/workflows/index-official-supercell-assets.yml
   workflow_dispatch:
 
@@ -85,13 +86,17 @@ jobs:
           grep -F "town_hall_lvl10  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
           grep -F "town_hall_lvl19_default  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
 
-      - name: Render Town Hall level 1, 10 and 19 from official scene and textures
+      - name: Decode current Supercell SCTX ASTC payloads and render three Town Hall levels
         run: |
           set -euo pipefail
-          sc5-parser artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
+          python .github/scripts/render_official_building_sprites.py \
+            --scene artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
             --sctx-dir artifacts/official-supercell-visual-assets/raw/sc \
-            --extract town_hall_lvl1 town_hall_lvl10 town_hall_lvl19_default \
-            --output-dir artifacts/official-supercell-visual-assets/renders
+            --output-dir artifacts/official-supercell-visual-assets/renders \
+            --report artifacts/official-supercell-visual-assets/scene-info/sctx-render-report.json \
+            --export town_hall_lvl1 \
+            --export town_hall_lvl10 \
+            --export town_hall_lvl19_default
 
       - name: Verify rendered PNG output and source SHA-1 records
         run: |
@@ -120,7 +125,13 @@ jobs:
           scene_manifest = root / "raw" / "download-manifest.csv"
           if not scene_manifest.is_file():
               raise SystemExit("Missing visual asset download manifest")
+          texture_report = json.loads((root / "scene-info" / "sctx-render-report.json").read_text())
+          if not texture_report.get("textures_decoded"):
+              raise SystemExit("No referenced official SCTX texture was decoded")
+          if len(texture_report.get("renders", [])) != len(expected):
+              raise SystemExit("The exact requested Town Hall exports were not all rendered")
           print(json.dumps(downloaded, indent=2))
+          print(json.dumps(texture_report, indent=2))
           PY
 
       - name: Build per-level Town Hall visual provenance and verification report
