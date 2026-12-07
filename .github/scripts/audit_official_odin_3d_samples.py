@@ -153,9 +153,19 @@ def main():
     converted=sum(x.get("status") in ("CONVERTED","RENDERED","CONVERTED_RENDER_FAILED") for x in samples)
     rendered=sum(x.get("status")=="RENDERED" for x in samples)
     report={"schema_version":1,"source":"Supercell official Clash of Clans CDN","generated_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"game_data_version":"19.32.5","fingerprint":"0f8af5ebc59dc7b88f884643c1fb8b57928113d6","decoder":{"name":"bsx","source":"https://github.com/edwardchamblee/brawl-graphics","commit":"4adf779991e8cc0faca8e680b3251c1e1f674411","license":"GPL-3.0-or-later","usage":"Pinned external CI audit tool only; not copied into COC-LIO or bundled into APK."},"provenance":provenance,"all_required_source_hashes_verified":hashes_ok,"mortar_projectile_effect_link":effect_link,"particle_emitters_3d_zflex":zflex,"sample_models":samples,"summary":{"sample_count":len(samples),"converted_count":converted,"rendered_count":rendered,"hash_verified_count":sum(x.get("status")=="VERIFIED" for x in provenance),"zflex_status":zflex.get("status"),"mortar_effect_link_status":effect_link.get("status")},"limitations":["Third-party Odin decoder support must be validated for each CoC asset family.","A converted model does not prove pixel-perfect in-game material or lighting equivalence.","The particle CSV records effect attachment/configuration; complete simulation still needs emitter/runtime interpretation."]}
-    report["status"]="VERIFIED_SAMPLES" if hashes_ok and converted==len(samples) and effect_link.get("status")=="LINKED" else "PARTIAL"
+    conversions_ok = hashes_ok and converted == len(samples)
+    all_previews_ok = rendered == len(samples) and blender is not None
+    report["conversion_status"] = "VERIFIED" if conversions_ok else "PARTIAL"
+    report["preview_status"] = "VERIFIED" if all_previews_ok else "NOT_VERIFIED"
+    report["status"] = "VERIFIED" if conversions_ok and all_previews_ok and zflex.get("status") == "DECODED_FLEXBUFFERS" and effect_link.get("status") == "LINKED" else "PARTIAL"
     report_path=out/"official-odin-3d-audit.json"; report_path.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print(json.dumps({"report":str(report_path),"status":report["status"],"summary":report["summary"],"effect_link":effect_link,"samples":[{"path":x["source_path"],"status":x["status"],"counts":x.get("standard_glb",{}).get("counts"),"render":x.get("render",{}).get("status")} for x in samples]},ensure_ascii=False,indent=2))
-    return 0 if hashes_ok and converted==len(samples) and effect_link.get("status")=="LINKED" else 1
+    print(json.dumps({
+        "report":str(report_path),"status":report["status"],"conversion_status":report["conversion_status"],
+        "preview_status":report["preview_status"],"summary":report["summary"],"effect_link":effect_link,
+        "zflex_diagnostics": {k:zflex.get(k) for k in ("status","compression","zstd_offset","root_type","node_counts","top_keys","string_count","mortar_emitter_names","mortar_emitter_names_found_in_payload","attempts")},
+        "samples":[{"path":x["source_path"],"status":x["status"],"counts":x.get("standard_glb",{}).get("counts"),"render":x.get("render",{}).get("status"),"render_error":x.get("render",{}).get("stderr","")[-1800:]} for x in samples]
+    },ensure_ascii=False,indent=2))
+    # Conversion and provenance are required. Preview rendering is diagnostic and can be retried independently.
+    return 0 if conversions_ok and effect_link.get("status") == "LINKED" else 1
 
 if __name__=="__main__": raise SystemExit(main())
