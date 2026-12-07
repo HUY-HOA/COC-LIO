@@ -137,6 +137,43 @@ for path in local_files:
                     fail(f"{label}: cấp {level.get('level')} thiếu thời gian nâng cấp")
 
 catalog_items = [record["item"] for record in catalog.values()]
+
+# Keep the eight requested defense/supercharge records explicit in regression validation.
+supercharge_targets = {
+    1000032: ("Bomb Tower", 13),
+    1000089: ("Firespitter", 3),
+    1000027: ("Inferno Tower", 12),
+    1000077: ("Monolith", 5),
+    1000013: ("Mortar", 18),
+    1000086: ("Revenge Tower", 2),
+    1000067: ("Scattershot", 7),
+    1000102: ("Super Wizard Tower", 2),
+}
+for data_id, (expected_name, expected_regular_max) in supercharge_targets.items():
+    record = catalog.get(data_id)
+    if record is None:
+        fail(f"Thiếu đối tượng cần audit Supercharge: {expected_name} ({data_id})")
+        continue
+    item = record["item"]
+    regular_levels = sorted(
+        level.get("level")
+        for level in item.get("levels", [])
+        if isinstance(level, dict) and level.get("supercharge") is not True
+    )
+    supercharge_levels = sorted(
+        level.get("level")
+        for level in item.get("levels", [])
+        if isinstance(level, dict) and level.get("supercharge") is True
+    )
+    if item.get("name") != expected_name:
+        fail(f"ID {data_id}: tên đối tượng không khớp {expected_name}")
+    if item.get("maxLevel") != expected_regular_max:
+        fail(f"{expected_name} ({data_id}): maxLevel thường phải là {expected_regular_max}")
+    if regular_levels != list(range(1, expected_regular_max + 1)):
+        fail(f"{expected_name} ({data_id}): cấp thường phải liên tục 1–{expected_regular_max}")
+    if supercharge_levels != [1, 2]:
+        fail(f"{expected_name} ({data_id}): phải giữ riêng hai bậc Supercharge 1–2")
+
 equipment_entries = [item for item in catalog_items if item.get("category") == "hero-equipment"]
 expected_equipment_heroes = {
     "barbarian-king",
