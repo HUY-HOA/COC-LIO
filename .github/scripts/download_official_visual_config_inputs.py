@@ -20,6 +20,8 @@ REQUIRED_FILES = (
     "logic/special_abilities.csv",
     "csv/animations.csv",
     "csv/particle_effects_3d.csv",
+    "csv/3d.csv",
+    "csv/3d_environment.csv",
 )
 
 
