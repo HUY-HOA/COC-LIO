@@ -77,7 +77,7 @@ internal data class SupercellMechanicsSnapshot(
 
 internal object SupercellMechanicsCatalog {
     private const val ASSET_DIRECTORY = "supercell-mechanics"
-    private val PART_PATTERN = Regex("mechanics-v19\\.32\\.5\\.part-\\d{2}\\.b64")
+    private val PART_PATTERN = Regex("mechanics-v\\d+\\.\\d+\\.\\d+\\.part-\\d{2}\\.b64")
 
     @Volatile
     private var cached: SupercellMechanicsSnapshot? = null
@@ -349,7 +349,7 @@ internal fun SupercellMechanicsScreen() {
                     fontSize = 10.sp
                 )
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(results, key = { "\${it.table}:\${it.globalId}:\${it.level}:\${it.sourceRow}" }) { record ->
