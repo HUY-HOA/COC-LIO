@@ -85,6 +85,19 @@ class OfficialCocArtworkTest {
     }
 
     @Test
+    fun neverDisplaysOfficialImageWhoseLevelIsUnresolvedAgainstGameData() {
+        val unresolved = image("22", "UNRESOLVED")
+            .replace("\"VERIFIED\"", "\"UNRESOLVED\"")
+        val data = manifest(unresolved)
+
+        val result = OfficialCocArtwork.resolveFromManifest(data, 1000001, 22)
+
+        assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
+        assertNull(result.url)
+        assertFalse(result.isVerified)
+    }
+
+    @Test
     fun reportsUnmatchedItemsAsNotAvailable() {
         val data = manifest("", availability = "NOT_AVAILABLE")
 
