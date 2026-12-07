@@ -79,9 +79,12 @@ def main():
                    help="Exact embedded asset path to include; repeatable")
     p.add_argument("--include-prefix",action="append",default=[],
                    help="Embedded asset path prefix to include; repeatable")
+    p.add_argument("--include-any-path",action="append",default=[],
+                   help="Exact path to include even when it is not classified as a visual asset")
     a=p.parse_args(); fp=a.fingerprint.lower()
     if len(fp)!=40 or any(c not in "0123456789abcdef" for c in fp): p.error("invalid fingerprint")
     include_paths={safe_path(value) for value in a.include_path}
+    include_any_paths={safe_path(value) for value in a.include_any_path}
     include_prefixes=[]
     for value in a.include_prefix:
         prefix=value.strip()
@@ -92,11 +95,13 @@ def main():
     with Path(a.asset_index).open(encoding="utf-8-sig",newline="") as f:
         for row in csv.DictReader(f):
             embedded=row["embedded_path"]
-            if row["resource_type"] not in KINDS or not embedded:
+            if not embedded:
                 continue
-            if include_paths or include_prefixes:
-                if embedded not in include_paths and not any(embedded.startswith(prefix) for prefix in include_prefixes):
-                    continue
+            selected = embedded in include_paths or embedded in include_any_paths or any(embedded.startswith(prefix) for prefix in include_prefixes)
+            if (include_paths or include_prefixes or include_any_paths) and not selected:
+                continue
+            if row["resource_type"] not in KINDS and embedded not in include_any_paths:
+                continue
             rows.append(row)
     if not rows: raise RuntimeError("no visual assets selected from the index and path filters")
     root=Path(a.output_dir); root.mkdir(parents=True,exist_ok=True)
@@ -120,8 +125,8 @@ def main():
         "payload_bytes":sum(x["payload_bytes"] for x in results),
         "types":{kind:sum(x["resource_type"]==kind for x in results) for kind in sorted(KINDS)},
         "deferred_downloaded":sum(x["defer"] for x in results),
-        "resource_types":{kind:sum(x["resource_type"]==kind for x in results) for kind in sorted(KINDS)},
-        "filters":{"include_paths":sorted(include_paths),"include_prefixes":include_prefixes},
+        "resource_types":{kind:sum(x["resource_type"]==kind for x in results) for kind in sorted({x["resource_type"] for x in results})},
+        "filters":{"include_paths":sorted(include_paths),"include_prefixes":include_prefixes,"include_any_paths":sorted(include_any_paths)},
         "retrieved_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime())
     }
     (root/"download-summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
