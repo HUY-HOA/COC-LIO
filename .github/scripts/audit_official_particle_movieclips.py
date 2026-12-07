@@ -321,7 +321,9 @@ def main() -> int:
                 }
         results.append(row)
 
-    rendered = sum(x.get("status") == "RENDERED" for x in results)
+    rendered = sum(x.get("status") in ("RENDERED", "RENDERED_WITH_TEXTURE_FALLBACK") for x in results)
+    rendered_with_fallback = sum(x.get("status") == "RENDERED_WITH_TEXTURE_FALLBACK" for x in results)
+    fully_rendered = rendered - rendered_with_fallback
     report = {
         "schema_version": 1,
         "source": "Supercell official Clash of Clans CDN",
@@ -333,6 +335,8 @@ def main() -> int:
         "summary": {
             "referenced_movieclip_count": len(references),
             "rendered_movieclip_count": rendered,
+            "rendered_without_fallback_count": fully_rendered,
+            "rendered_with_texture_fallback_count": rendered_with_fallback,
             "source_scene_count": len(source_records),
             "source_scenes_verified": sum(x.get("status") == "VERIFIED" for x in source_records.values()),
         },
