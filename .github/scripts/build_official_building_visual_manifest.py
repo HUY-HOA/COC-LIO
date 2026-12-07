@@ -209,6 +209,14 @@ def main() -> int:
             and scene_file
             and scene_file.is_file()
         )
+        render_record = next(
+            (
+                row for row in texture_decode_report.get("renders", [])
+                if row.get("export_name") == export_name
+            ),
+            {},
+        )
+        base_export_resolved = render_record.get("base_export_resolved") is True
         rendered_path = renders_dir / f"{export_name}.png" if export_name else None
         png_valid, width, height = (
             is_valid_png(rendered_path)
@@ -261,18 +269,21 @@ def main() -> int:
                 "render_width": width,
                 "render_height": height,
                 "render_dimension_check": "SUSPICIOUS_TINY_EXPORT" if tiny_render else ("VALID_DIMENSIONS" if png_valid else "NO_RENDER"),
+                "base_export_resolved": base_export_resolved,
+                "base_export_status": render_record.get("base_export_status", "UNRESOLVED_NOT_REPORTED"),
                 "effect_and_animation_fields": effects,
                 "exact_particle_effect_matches": linked_particles,
                 "verification": {
                     "source_mapping": "VERIFIED" if scene_path and export_name and record.get("BuildingLevel") else "UNRESOLVED",
                     "download_integrity": "VERIFIED" if scene_download_valid else "UNRESOLVED",
                     "scene_export": "VERIFIED" if export_exists else "UNRESOLVED",
-                    "render_output": "UNRESOLVED" if (not png_valid or tiny_render) else "PARTIAL",
+                    "base_export": "PARTIAL" if base_export_resolved else "UNRESOLVED",
+                    "render_output": "UNRESOLVED" if (not png_valid or tiny_render or not base_export_resolved) else "PARTIAL",
                     "visual_comparison_to_live_client": "NOT_CHECKED",
                 },
                 "status": (
                     "PARTIAL"
-                    if scene_download_valid and export_exists and png_valid and not tiny_render
+                    if scene_download_valid and export_exists and png_valid and not tiny_render and base_export_resolved
                     else "UNRESOLVED"
                 ),
             }
@@ -376,6 +387,7 @@ def main() -> int:
             "No GLB is assigned to a building unless an explicit source mapping is found.",
             "A generic DestroyEffect name does not prove the building has a fire animation.",
             "Very small rendered exports are retained for evidence but marked UNRESOLVED as building artwork until their role is established.",
+            "A missing ExportNameBase is not replaced by a similarly named export; the complete building image stays UNRESOLVED until the exact base asset is located."
         ],
     }
 
