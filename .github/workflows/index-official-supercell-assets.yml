@@ -9,6 +9,7 @@ on:
       - .github/scripts/download_official_visual_assets.py
       - .github/scripts/download_official_visual_config_inputs.py
       - .github/scripts/build_official_building_visual_manifest.py
+      - .github/scripts/prepare_sc_scene_for_parser.py
       - .github/workflows/index-official-supercell-assets.yml
   workflow_dispatch:
 
@@ -64,13 +65,21 @@ jobs:
             --expected-version 19.32.5 \
             --output-dir artifacts/official-supercell-visual-assets/config
 
+      - name: Prepare a guarded SC v6 header compatibility view for parser testing
+        run: |
+          set -euo pipefail
+          python .github/scripts/prepare_sc_scene_for_parser.py \
+            --input artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+            --output artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
+            --report artifacts/official-supercell-visual-assets/scene-info/sc-v6-compatibility.json
+
       - name: Parse scene and list exact named building exports
         run: |
           set -euo pipefail
           mkdir -p artifacts/official-supercell-visual-assets/scene-info
-          sc5-parser artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+          sc5-parser artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
             --info | tee artifacts/official-supercell-visual-assets/scene-info/buildings-sc-info.txt
-          sc5-parser artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+          sc5-parser artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
             --list | tee artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
           grep -F "town_hall_lvl1  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
           grep -F "town_hall_lvl10  (id=" artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt
@@ -79,7 +88,7 @@ jobs:
       - name: Render Town Hall level 1, 10 and 19 from official scene and textures
         run: |
           set -euo pipefail
-          sc5-parser artifacts/official-supercell-visual-assets/raw/sc/buildings.sc \
+          sc5-parser artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
             --sctx-dir artifacts/official-supercell-visual-assets/raw/sc \
             --extract town_hall_lvl1 town_hall_lvl10 town_hall_lvl19_default \
             --output-dir artifacts/official-supercell-visual-assets/renders
@@ -124,6 +133,7 @@ jobs:
             --buildings-csv artifacts/official-supercell-visual-assets/config/decoded/logic/buildings.csv \
             --particle-effects-csv artifacts/official-supercell-visual-assets/config/decoded/csv/particle_effects_3d.csv \
             --exports-list artifacts/official-supercell-visual-assets/scene-info/buildings-sc-exports.txt \
+            --scene-compat-report artifacts/official-supercell-visual-assets/scene-info/sc-v6-compatibility.json \
             --raw-root artifacts/official-supercell-visual-assets/raw \
             --renders-dir artifacts/official-supercell-visual-assets/renders \
             --output artifacts/official-supercell-visual-assets/building-visual-manifest.json \
