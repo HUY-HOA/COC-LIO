@@ -56,6 +56,10 @@ jobs:
             --output-dir artifacts/official-supercell-visual-assets/raw \
             --include-path sc/buildings.sc \
             --include-prefix sc/buildings_ \
+            --include-path sc/building_bases.sc \
+            --include-prefix sc/building_bases_ \
+            --include-path sc/buildings2.sc \
+            --include-prefix sc/buildings2_ \
             --workers 16
 
       - name: Download exact official building-level and particle-effect CSV inputs
@@ -74,7 +78,19 @@ jobs:
             --output artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
             --report artifacts/official-supercell-visual-assets/scene-info/sc-v6-compatibility.json
 
-      - name: Parse scene and list exact named building exports
+      - name: Prepare additional official building/base scenes
+        run: |
+          set -euo pipefail
+          for scene in building_bases buildings2; do
+            python .github/scripts/prepare_sc_scene_for_parser.py \
+              --input "artifacts/official-supercell-visual-assets/raw/sc/${scene}.sc" \
+              --output "artifacts/official-supercell-visual-assets/parser-input/sc/${scene}.sc" \
+              --report "artifacts/official-supercell-visual-assets/scene-info/${scene}-v6-compatibility.json"
+            sc5-parser "artifacts/official-supercell-visual-assets/parser-input/sc/${scene}.sc" \
+              --list | tee "artifacts/official-supercell-visual-assets/scene-info/${scene}-exports.txt"
+          done
+
+      - name: Parse main building scene and list exact Town Hall exports
         run: |
           set -euo pipefail
           mkdir -p artifacts/official-supercell-visual-assets/scene-info
@@ -91,6 +107,8 @@ jobs:
           set -euo pipefail
           python .github/scripts/render_official_building_sprites.py \
             --scene artifacts/official-supercell-visual-assets/parser-input/sc/buildings.sc \
+            --aux-scene artifacts/official-supercell-visual-assets/parser-input/sc/building_bases.sc \
+            --aux-scene artifacts/official-supercell-visual-assets/parser-input/sc/buildings2.sc \
             --sctx-dir artifacts/official-supercell-visual-assets/raw/sc \
             --output-dir artifacts/official-supercell-visual-assets/renders \
             --report artifacts/official-supercell-visual-assets/scene-info/sctx-render-report.json \
