@@ -71,7 +71,23 @@ The sample conversion gate requires:
 - each selected external animation clip to be present in the converted GLB;
 - every selected skin texture to come from the corresponding official skins.csv row.
 
-The first sample run exposed missing texture maps for Barbarian King and an incorrect Grand Warden geometry selection. The workflow has been corrected to fetch the named Barbarian King maps and the exact Grand Warden rig/map files. The next CI run is the acceptance run for those corrections; previews from the earlier run must not be treated as final.
+The accepted visual-audit workflow run converted and rendered all nine sample models, passed the 16-clip animation gate, and generated nine valid preview PNGs. The missing King maps and the incorrect legacy Grand Warden geometry were corrected; the accepted sample now uses the exact `rig_gw_default_26_ig.glb` rig plus its diffuse, normal, material and emission maps.
+
+| Sample model | Meshes | Embedded images/textures | Embedded animations |
+|---|---:|---:|---:|
+| Builder Apprentice | 14 | 1 / 1 | 2 |
+| Dragon Duke | 9 | 1 / 1 | 2 |
+| Mortar Rocket | 1 | 1 / 1 | 0 |
+| Firecracker/Scattershot projectile | 1 | 1 / 1 | 0 |
+| Archer Queen | 17 | 1 / 1 | 2 |
+| Barbarian King | 14 | 1 / 1 | 2 |
+| Grand Warden (official rig) | 18 | 2 / 2 | 4 |
+| Royal Champion | 15 | 1 / 1 | 2 |
+| Minion Prince | 11 | 2 / 2 | 2 |
+
+The run summary is `conversion_status=VERIFIED`, `preview_status=VERIFIED`, `animation_clip_status=VERIFIED`; 9/9 converted, 9/9 rendered, 7 models with external animation clips, and 16 external clips embedded. The overall label is still `RENDERED_SAMPLES_NOT_GAME_MATCHED` because no equivalent screenshots from the live client were captured.
+
+The full fingerprint inventory classifies 3,759 GLBs under `sc3d/`; 3,337 carry the manifest's defer flag. The filename-based inventory also links six rows from `csv/3d.csv`, 48 environment records and 96 texture references. The classification of all GLBs is heuristic; only the nine sample models above have had their converted geometry/textures/previews checked in this run.
 
 The pipeline does not download all 3,759 GLBs or all 2,383 SCTX files. It inventories all references and downloads a controlled, provenance-checked sample. The complete path/identity manifest is separate from download coverage.
 
@@ -79,13 +95,17 @@ The pipeline does not download all 3,759 GLBs or all 2,383 SCTX files. It invent
 
 The official 3D configuration includes six projectile visual records with exact GlobalIDs, geometry/texture references and ParticleEffect3D links. The sample audit also resolves the Mortar Rocket and Firecracker Tower projectile emitter references against the official particle-effects table and FlexBuffers emitter payload.
 
-A completed earlier reference pass decoded the particle-emitter FlexBuffers payload, found the referenced emitter definitions and rendered two referenced SWF movieclips (including a 14-frame trail contact sheet). This is reference rendering of authored movieclips; it does not simulate in-game particle spawning, motion, collision, depth or attachment behavior.
+The accepted visual audit decoded the particle-emitter FlexBuffers payload and cross-referenced 10,269 particle-effect rows, 1,587 unique effect names and 7,321 unique emitter names. All 7,321 catalogued emitter names were found in the decoded FlexBuffers root. It rendered both referenced SWF movieclips:
+- `rocket_trail_01` → `rocket_trail_smoke` from `sc/buildings_cc.sc`;
+- `e_projectile_firecrackertower_smoketrail` → `vfx_env_building_rocketrider_Trail` from `sc/vfx_env.sc`.
+
+Both movieclips rendered without texture fallback; the particle audit status is `RENDERED`. This is reference rendering of authored movieclips; it does not simulate in-game particle spawning, motion, collision, depth or attachment behavior.
 
 ## 5. Native SC6 building reference renders
 
 The reference workflow has successfully parsed and rendered Town Hall levels 1, 10 and 19 using official SC scene/base-scene data, frame transforms, matrices and SCTX texture sources. The renderer is pinned to SC-Studio 0.6.2 commit `be656dcd12ac88d1ca7986c8985dacb812bf9506` and runs only in CI; it is not bundled into the Android application.
 
-Those reports remain `PARTIAL` for comparison to the installed game client. A valid PNG and verified source hashes establish that the reference scene was parsed and rendered, not that camera, lighting, material and pixel output are identical to the live game.
+Town Hall levels 1, 10 and 19 each produced a valid PNG; all three passed native SC6 scene parsing and source texture SHA-1 verification. Their report status deliberately remains `PARTIAL` for comparison to the installed game client. A valid PNG and verified source hashes establish that the reference scene was parsed and rendered, not that camera, lighting, material and pixel output are identical to the live game.
 
 ## 6. Source version identity
 
