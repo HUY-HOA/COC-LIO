@@ -25,6 +25,7 @@ on:
   push:
     branches:
       - main
+      - feat/official-supercell-hidden-data-extraction
     paths:
       - "app/src/main/**/*.kt"
       - "app/src/main/res/**/*.xml"
