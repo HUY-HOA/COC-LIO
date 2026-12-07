@@ -388,8 +388,8 @@ def decode_sctx(path: Path) -> tuple[Image.Image, dict]:
 
     return image, {
         "file": path.name,
-        "source_sha1": hashlib.sha1(raw).hexdigest(),
-        "source_sha256": sha256(raw),
+        "saved_payload_sha1": hashlib.sha1(raw).hexdigest(),
+        "saved_payload_sha256": sha256(raw),
         "stored_payload_sha256": sha256(stored_payload),
         "decoded_payload_sha256": sha256(decoded_payload),
         "pixel_type": pixel_type,
