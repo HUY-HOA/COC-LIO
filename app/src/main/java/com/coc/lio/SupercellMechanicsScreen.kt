@@ -283,7 +283,7 @@ internal fun SupercellMechanicsScreen() {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    snapshot?.let { "Nguồn Supercell • Dữ liệu \${it.version} • \${it.records.size} bản ghi" }
+                    snapshot?.let { "Nguồn Supercell • Dữ liệu ${it.version} • ${it.records.size} bản ghi" }
                         ?: "Đang nạp dữ liệu cấu hình chính thức…",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 10.sp
@@ -343,7 +343,7 @@ internal fun SupercellMechanicsScreen() {
             }
             else -> {
                 Text(
-                    "KẾT QUẢ • \${results.size} mục hiển thị (tối đa 100)",
+                    "KẾT QUẢ • ${results.size} mục hiển thị (tối đa 100)",
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp
@@ -352,7 +352,7 @@ internal fun SupercellMechanicsScreen() {
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(results, key = { "\${it.table}:\${it.globalId}:\${it.level}:\${it.sourceRow}" }) { record ->
+                    items(results, key = { "${it.table}:${it.globalId}:${it.level}:${it.sourceRow}" }) { record ->
                         val displayName = localizedNames[record.globalId]?.takeIf {
                             it.isNotBlank() && !it.equals(record.name, ignoreCase = true)
                         } ?: record.name
@@ -373,7 +373,7 @@ internal fun SupercellMechanicsScreen() {
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        "CẤP \${record.level.ifBlank { "—" }}",
+                                        "CẤP ${record.level.ifBlank { "—" }}",
                                         color = MaterialTheme.colorScheme.primary,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold
@@ -381,12 +381,12 @@ internal fun SupercellMechanicsScreen() {
                                 }
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    "\${record.categoryLabel} • \${record.table.substringAfterLast('/')}",
+                                    "${record.categoryLabel} • ${record.table.substringAfterLast('/')}",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 10.sp
                                 )
                                 Text(
-                                    "ID \${record.globalId.ifBlank { "—" }} • \${record.fields.size} trường cơ chế",
+                                    "ID ${record.globalId.ifBlank { "—" }} • ${record.fields.size} trường cơ chế",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 9.sp
                                 )
@@ -418,7 +418,7 @@ internal fun SupercellMechanicsScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "\${record.categoryLabel} • Cấp \${record.level.ifBlank { "—" }}",
+                        "${record.categoryLabel} • Cấp ${record.level.ifBlank { "—" }}",
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -457,10 +457,10 @@ internal fun SupercellMechanicsScreen() {
                             }
                         }
                     Spacer(Modifier.height(2.dp))
-                    Text("GlobalID: \${record.globalId.ifBlank { "—" }}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("TID: \${record.tid.ifBlank { "—" }}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Trường cấp: \${record.levelField.ifBlank { "—" }} • Dòng CSV: \${record.sourceRow}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Nguồn: Supercell CDN • Phiên bản \${snapshot?.version ?: "19.32.5"}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("GlobalID: ${record.globalId.ifBlank { "—" }}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("TID: ${record.tid.ifBlank { "—" }}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Trường cấp: ${record.levelField.ifBlank { "—" }} • Dòng CSV: ${record.sourceRow}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Nguồn: Supercell CDN • Phiên bản ${snapshot?.version ?: "19.32.5"}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Giá trị hiển thị là dữ liệu cấu hình gốc; sự tồn tại của trường không chứng minh nó đang được bật trong mọi chế độ chơi.", fontSize = 9.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
