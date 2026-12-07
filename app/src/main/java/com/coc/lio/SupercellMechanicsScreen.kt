@@ -212,22 +212,32 @@ internal object SupercellMechanicsCatalog {
         val name = table.substringAfterLast('/').removeSuffix(".csv")
         return when (name) {
             "buildings", "capital_buildings" -> "buildings"
+            "traps", "capital_traps" -> "traps"
+            "weapons" -> "weapons"
             "characters", "capital_characters", "pets", "guardians", "squads", "capital_squads" -> "troops"
             "heroes" -> "heroes"
             "special_abilities" -> "abilities"
             "projectiles", "capital_projectiles" -> "projectiles"
             "spells", "capital_spells" -> "spells"
+            "seasonal_defense", "seasonal_defense_archetypes", "seasonal_defense_modules" -> "modules"
+            "battle_modifiers" -> "modifiers"
+            "character_items", "expendable_combat_items" -> "items"
             else -> "other"
         }
     }
 
     fun categoryLabel(key: String): String = when (key) {
         "buildings" -> "Công trình"
+        "traps" -> "Bẫy"
+        "weapons" -> "Vũ khí"
         "troops" -> "Quân"
         "heroes" -> "Anh hùng"
         "abilities" -> "Kỹ năng"
         "projectiles" -> "Đạn"
         "spells" -> "Thần chú"
+        "modules" -> "Module phòng thủ"
+        "modifiers" -> "Bộ sửa đổi trận"
+        "items" -> "Vật phẩm chiến đấu"
         else -> "Khác"
     }
 
@@ -370,11 +380,16 @@ internal fun SupercellMechanicsScreen() {
     val categories = listOf(
         "all" to "TẤT CẢ",
         "buildings" to "CÔNG TRÌNH",
+        "traps" to "BẪY",
+        "weapons" to "VŨ KHÍ",
         "troops" to "QUÂN",
         "heroes" to "ANH HÙNG",
         "abilities" to "KỸ NĂNG",
         "projectiles" to "ĐẠN",
         "spells" to "THẦN CHÚ",
+        "modules" to "MODULE",
+        "modifiers" to "SỬA ĐỔI",
+        "items" to "VẬT PHẨM",
         "other" to "KHÁC"
     )
     val localizedNames = remember(context) {
@@ -442,7 +457,7 @@ internal fun SupercellMechanicsScreen() {
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Tìm tên, mã ID, kỹ năng hoặc chỉ số", fontSize = 11.sp) },
+            label = { Text("Tìm toàn bộ danh mục: tên, ID, trường hoặc giá trị", fontSize = 11.sp) },
             textStyle = MaterialTheme.typography.bodyMedium
         )
 
@@ -660,11 +675,27 @@ private fun mechanicFieldLabel(field: String): String = when (field) {
     "Damage" -> "Sát thương"
     "AltDamage" -> "Sát thương (chế độ phụ)"
     "Damage2" -> "Sát thương phụ"
+    "Damage2Radius" -> "Bán kính sát thương phụ"
     "DamageRadius" -> "Bán kính sát thương"
     "DamagePermilHp" -> "Sát thương theo tỷ lệ máu"
     "AttackSpeed" -> "AttackSpeed – giá trị gốc"
     "AltAttackSpeed" -> "AltAttackSpeed – giá trị gốc"
     "CoolDownOverride" -> "Thời gian hồi – giá trị gốc"
+    "NewTargetAttackDelay" -> "Độ trễ khi đổi mục tiêu – giá trị gốc"
+    "TargetKilledCooldownTimer" -> "Thời gian hồi sau khi hạ mục tiêu – giá trị gốc"
+    "AttackCount" -> "Số lần tấn công"
+    "NumMultiTargets" -> "Số mục tiêu tối đa"
+    "AltNumMultiTargets" -> "Số mục tiêu tối đa (chế độ phụ)"
+    "MultiHitsTarget" -> "Số lần trúng trên một mục tiêu"
+    "BurstCount" -> "Số phát trong loạt"
+    "BurstDelay" -> "Khoảng cách giữa các phát – giá trị gốc"
+    "ProjectileBounces" -> "Số lần đạn nảy"
+    "FixedTravelTime" -> "Thời gian bay cố định – giá trị gốc"
+    "MaxTravelTime" -> "Thời gian bay tối đa – giá trị gốc"
+    "DamageDelay" -> "Độ trễ sát thương – giá trị gốc"
+    "StopToTargetTime" -> "Thời gian dừng tới mục tiêu – giá trị gốc"
+    "RetargetRadius" -> "Bán kính chọn lại mục tiêu – giá trị gốc"
+    "RetargetTimer" -> "Thời gian chọn lại mục tiêu – giá trị gốc"
     "AttackRange" -> "Tầm tấn công – giá trị gốc"
     "AltAttackRange" -> "Tầm tấn công phụ – giá trị gốc"
     "MinAttackRange" -> "Tầm tấn công tối thiểu – giá trị gốc"

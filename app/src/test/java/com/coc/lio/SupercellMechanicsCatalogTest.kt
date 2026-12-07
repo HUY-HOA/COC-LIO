@@ -60,10 +60,19 @@ class SupercellMechanicsCatalogTest {
         assertEquals("troops", SupercellMechanicsCatalog.categoryForTable("logic/characters.csv"))
         assertEquals("troops", SupercellMechanicsCatalog.categoryForTable("logic/pets.csv"))
         assertEquals("troops", SupercellMechanicsCatalog.categoryForTable("logic/guardians.csv"))
+        assertEquals("traps", SupercellMechanicsCatalog.categoryForTable("logic/traps.csv"))
+        assertEquals("traps", SupercellMechanicsCatalog.categoryForTable("logic/capital_traps.csv"))
+        assertEquals("weapons", SupercellMechanicsCatalog.categoryForTable("logic/weapons.csv"))
         assertEquals("heroes", SupercellMechanicsCatalog.categoryForTable("logic/heroes.csv"))
         assertEquals("abilities", SupercellMechanicsCatalog.categoryForTable("logic/special_abilities.csv"))
         assertEquals("projectiles", SupercellMechanicsCatalog.categoryForTable("logic/projectiles.csv"))
         assertEquals("spells", SupercellMechanicsCatalog.categoryForTable("logic/spells.csv"))
+        assertEquals("modules", SupercellMechanicsCatalog.categoryForTable("logic/seasonal_defense.csv"))
+        assertEquals("modules", SupercellMechanicsCatalog.categoryForTable("logic/seasonal_defense_modules.csv"))
+        assertEquals("modules", SupercellMechanicsCatalog.categoryForTable("logic/seasonal_defense_archetypes.csv"))
+        assertEquals("modifiers", SupercellMechanicsCatalog.categoryForTable("logic/battle_modifiers.csv"))
+        assertEquals("items", SupercellMechanicsCatalog.categoryForTable("logic/expendable_combat_items.csv"))
+        assertEquals("items", SupercellMechanicsCatalog.categoryForTable("logic/character_items.csv"))
     }
 
     @Test
