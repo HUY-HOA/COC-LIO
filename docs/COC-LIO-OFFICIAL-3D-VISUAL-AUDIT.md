@@ -85,6 +85,8 @@ The accepted visual-audit workflow run converted and rendered all nine sample mo
 | Royal Champion | 15 | 1 / 1 | 2 |
 | Minion Prince | 11 | 2 / 2 | 2 |
 
+The latest final visual audit was re-run with a neutral display transform, stronger key/fill/rim illumination and tighter framing. It completed successfully as GitHub Actions run [#61](https://github.com/HUY-HOA/COC-LIO/actions/runs/47837402136); the uploaded artifact is `coc-lio-official-building-sc6-visual-audit`. The nine model previews and contact sheet are inside that artifact. This improves reference-preview readability only; it does not alter the original Supercell assets or claim a live-client visual match.
+
 The run summary is `conversion_status=VERIFIED`, `preview_status=VERIFIED`, `animation_clip_status=VERIFIED`; 9/9 converted, 9/9 rendered, 7 models with external animation clips, and 16 external clips embedded. The overall label is still `RENDERED_SAMPLES_NOT_GAME_MATCHED` because no equivalent screenshots from the live client were captured.
 
 The full fingerprint inventory classifies 3,759 GLBs under `sc3d/`; 3,337 carry the manifest's defer flag. The filename-based inventory also links six rows from `csv/3d.csv`, 48 environment records and 96 texture references. The classification of all GLBs is heuristic; only the nine sample models above have had their converted geometry/textures/previews checked in this run.
