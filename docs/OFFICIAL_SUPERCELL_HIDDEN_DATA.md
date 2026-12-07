@@ -26,14 +26,14 @@ Mỗi CSV được đối chiếu SHA-1 với manifest cùng fingerprint do CDN 
 
 `version` trong fingerprint manifest là phiên bản dữ liệu/client nội bộ do Supercell ghi trong manifest. Workflow so sánh giá trị này với `expected_version`; nếu trường `sha` không trùng fingerprint URL hoặc version không đúng, quá trình dừng trước khi tải CSV.
 - Bảng được chuẩn hóa: 23 bảng chiến đấu và thành phần liên quan.
-- Atlas chiến đấu: 23 bảng, 9.324 bản ghi theo thực thể/cấp, 487 cặp bảng/trường và 62.184 giá trị trường.
+- Atlas chiến đấu mở rộng: 23 bảng, 9.525 bản ghi theo thực thể/cấp, 885 cặp bảng/trường và 102.640 giá trị trường.
 - Atlas toàn bộ cấu hình: cả 121 bảng, 51.876 bản ghi hàng hiệu lực và 3.886 định nghĩa trường theo bảng; 120 bảng có dữ liệu hàng.
 - Chỉ mục chi phí/nâng cấp/tài nguyên: 30.222 giá trị trường.
 - Chỉ mục chiến đấu/sức khỏe/DPS/đạn/hiệu ứng: 62.710 giá trị trường.
 - Tham chiếu kỹ năng, đạn, quân triệu hồi, vũ khí, phép, module và archetype còn thiếu sau khi nối: 0 trong các nhóm liên kết đã triển khai.
 - Chỉ mục AttackSpeed/AltAttackSpeed: 3.559 dòng theo chế độ và cấp độ.
 - Chỉ mục tốc độ đạn: 609 dòng; giữ nguyên đơn vị nội bộ, không tự quy đổi.
-- Chỉ mục Damage/Damage2/DamagePermil/DieDamage: 2.239 dòng.
+- Chỉ mục sát thương mở rộng: 11.982 dòng, gồm Damage/DPS, bán kính và falloff, sát thương theo điều kiện, hệ số tăng/giảm, phản sát thương và các trường liên quan.
 
 ## Phạm vi toàn bộ CSV
 
@@ -46,14 +46,23 @@ Với mỗi hàng, bộ chỉ mục lưu cả các ô được khai báo tại c
 - Chu kỳ tấn công: AttackSpeed, AltAttackSpeed, CoolDownOverride, AltCoolDownOverride, NewTargetAttackDelay, AlternatePickNewTargetDelay.
 - Bắn loạt và nhiều mục tiêu: BurstCount, BurstDelay, AltBurstCount, AltBurstDelay, AttackCount, NumMultiTargets, ChainAttackDepth, ChainAttackDelay, ProjectileBounces.
 - Đạn: Projectile, AltProjectile, Speed, FixedTravelTime, MaxTravelTime, DamageDelay, StopToTargetTime, RetargetRadius, RetargetTimer, MaxBounceDistance.
-- Di chuyển/đẩy lùi: Speed, MovementOffsetSpeed, Pushback, PushbackTime, PushbackSpeed, ShockwavePushStrength.
-- Sát thương ít được trình bày: Damage mỗi lần đánh, Damage2, Damage2Radius, Damage2Delay, Damage2Min, Damage2FalloffStart/End, DamageMultiplierPercent, DamagePermilHp.
-- Triệu hồi: SummonTroop, SummonTroopCount, SummonTime, SummonCooldown, SummonDelay, SummonLimit, SpawnWhenDamaged, SpawnOnAttack.
+- Di chuyển/đẩy lùi: Speed, SpeedBoost/SpeedMod, MovementOffset, MovementOverride, Pushback, Jump/Leap, Tornado, RadialThrow và WallMovementCost.
+- Sát thương và điều chỉnh: Damage/Damage2, DamageRadius, falloff, DamagePermilHp, DamageTHPercent, BuildingDamagePermil, TroopDamagePermil, ExtraDamage, DamageMultiplier, DamageReduction, ExecuteHealthPermil, SpikeDamagePermilHp, ReflectedDamage và SelfDamage.
+- Triệu hồi/đơn vị phòng thủ: SummonTroop, SummonTroopCount, SummonTime, SummonCooldown, SummonDelay, SummonLimit, SecondaryTroop, DefenceTroopCharacter, BunkerTroops, SpawnedCharAir/Ground, DefensiveTroop, GraveyardUnit và EvolveToCharacter.
 - Kỹ năng và điều kiện: SpecialAbilities, SpecialAbilitiesLevel, ActivationCooldown, PreActivationDelayTime, PreDeactivationDelayTime, ActiveAfterNumBuildingsDestroyed, DeactivateAfterNumBuildingsDestroyed, MaxActivations.
-- Hiệu ứng: StunOnHitTime, StunTargetOnActivateTime, FreezeTimeMS, StunTimeMS, FrostOnHitTime, FrostOnHitPercent, ReflectCooldownMS.
-- Thành phần đội hình: Characters, Counts, Distances, SpawnPatterns, SpawnDelays, Guardian CharacterDatas, CharacterLevels, SpawnAmounts.
-- Quan hệ liên bảng: công trình/quân → kỹ năng → đạn; công trình → vũ khí; kỹ năng/đạn → phép; Guardian/Squad → quân thành phần; seasonal defense → archetype → module → kỹ năng.
+- Trạng thái và miễn nhiễm: Stun/Freeze/Frost/Poison, SlowdownDefencePercent, ShieldTime/ShieldProtectionPercent, HealOnReflect, ImmuneToHealing, ImmuneToFriendlySpells, Immunity* và Untargetable.
+- Nhắm mục tiêu và điều kiện: PreferredTarget, PreferedTargetDamageMod, SecondaryTargetingClass, TargetingImmunity*, ProximityRadius, AlertRadius, CanAttackWhileMoving, AttackMultipleBuildings, MaxHitBuildings và TargetPosRandomRadius.
+- Thành phần đội hình: Characters, Counts, Distances, SpawnPatterns, SpawnDelays, Guardian CharacterDatas, CharacterLevels, SpawnAmounts, DefenceTroopCount và AmmoCount.
+- Quan hệ liên bảng: công trình/quân → kỹ năng → đạn; công trình → vũ khí; kỹ năng/đạn → phép; Guardian/Squad → quân thành phần; công trình phòng thủ → quân đồn trú; đơn vị → mục tiêu tiến hóa; seasonal defense → archetype → module → kỹ năng.
 
+
+## Phạm vi atlas cơ chế mở rộng
+
+Atlas giữ nguyên raw value và source_row; dữ liệu kế thừa ô trống được xử lý theo từng thực thể/cấp như trước. Bộ lọc mở rộng bao phủ thêm bán kính sát thương, giảm sát thương theo nhóm mục tiêu, miễn nhiễm/không thể bị nhắm, tăng tốc/giảm tốc, cơ chế đạn quay lại/không bám mục tiêu, sát thương theo khoảng cách, đạn xuyên, bắn nhiều lần, ammo, quân phòng thủ trong bunker, quân tiến hóa, tornado, jump/leap, reflect/shield/heal và nhiều điều kiện kích hoạt. Các liên kết mới chỉ được thêm cho trường tham chiếu đã phân giải được; những giá trị số như UnitsToSpawn không bị hiểu nhầm là tên quân.
+
+
+
+Atlas cơ chế mở rộng áp dụng bộ lọc ứng viên rộng hơn trên 23 bảng gameplay, đồng thời loại các trường cosmetic/UI và một số trường chỉ phục vụ tiến trình nâng cấp. Do đó, 885 là số cặp bảng/trường trong phạm vi cơ chế đã chọn, không phải số lượng mọi cột của game. Các trường còn lại vẫn có trong full-catalog 121 CSV. Không được coi tên trường có chữ Attack/Damage/Target là bằng chứng tự thân rằng trường đó đang hiển thị cho người chơi hoặc đang được dùng trong mọi mode.
 ## Đối chiếu AttackSpeed với tài liệu Supercell
 
 Bài viết chính thức [State of Gameplay – Part 2, ngày 22/05/2026](https://supercell.com/en/games/clashofclans/blog/news/state-of-gameplay-part-2/) có bảng cân bằng ghi Attack Speed của Air Bombs và Roaster. Ví dụ Air Bombs cấp 1 đổi 3.800 → 3.400; cấp 10 đổi 2.000 → 1.600; Roaster đổi 1.800 → 1.500.
@@ -119,7 +128,7 @@ Workflow kiểm tra ba điều kiện trước khi xử lý CSV: fingerprint URL
 - normalized/mechanics-fields.csv: bảng phẳng để lọc/tìm kiếm bằng Excel hoặc Google Sheets.
 - normalized/attack-speed-index.csv: tốc độ đánh thường/phụ theo thực thể và cấp, kèm quy đổi giây với giả định ms được ghi rõ.
 - normalized/projectile-speed-index.csv: tốc độ đạn và thông số hành trình ở dạng thô.
-- normalized/damage-mechanics-index.csv: sát thương trực tiếp/phụ theo cấp, kèm ngữ cảnh tốc độ đánh và DPS.
+- normalized/damage-mechanics-index.csv: chỉ mục sát thương mở rộng, gồm giá trị gốc, nhóm cơ chế, cấp, AttackSpeed/DPS ngữ cảnh và source_row.
 - normalized/mechanics-fields.json: cùng dữ liệu phẳng ở dạng JSON.
 - normalized/REPORT_MECHANICS.md: báo cáo số lượng bảng, trường và tham chiếu.
 - normalized/full-catalog/all-table-schema.json: schema và thông tin xác minh cho toàn bộ 121 CSV.
