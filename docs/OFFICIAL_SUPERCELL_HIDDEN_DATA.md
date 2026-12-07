@@ -191,7 +191,7 @@ Nếu không nhập baseline_fingerprint, pipeline vẫn chạy self-test của 
 
 ## Tích hợp tra cứu cơ chế trong ứng dụng COC-LIO
 
-Ứng dụng bổ sung mục **Cơ chế** trên thanh điều hướng. Màn hình đọc dữ liệu ngoại tuyến từ `app/src/main/assets/supercell-mechanics/`, cho phép tìm theo tên nội bộ, tên bản địa hóa, GlobalID, TID, tên bảng, trường, giá trị gốc, nội dung liên kết liên bảng và giá trị suy dẫn; có bộ lọc Công trình, Quân, Anh hùng, Kỹ năng, Đạn và Thần chú. Chọn một bản ghi sẽ hiển thị các trường gốc, loại bảng, trường/cấp độ dùng trong CSV, GlobalID/TID và source_row. Nếu phần liên kết có hơn 100 dòng, giao diện ghi rõ số dòng còn lại thay vì cắt im lặng.
+Ứng dụng bổ sung mục **Cơ chế** trên thanh điều hướng. Màn hình đọc dữ liệu ngoại tuyến từ `app/src/main/assets/supercell-mechanics/`, cho phép tìm theo tên nội bộ, tên bản địa hóa, GlobalID, TID, tên bảng, trường, giá trị gốc, nội dung liên kết liên bảng và giá trị suy dẫn; có bộ lọc Công trình, Quân, Anh hùng, Kỹ năng, Đạn và Thần chú. Chọn một bản ghi sẽ hiển thị các trường gốc, loại bảng, trường/cấp độ dùng trong CSV, GlobalID/TID và source_row. Với kỹ năng có tham chiếu cấp dự phòng, giao diện phân biệt rõ khớp đúng cấp và khớp bằng cấp dự phòng, kèm phương pháp ánh xạ. Nếu phần liên kết có hơn 100 dòng, giao diện ghi rõ số dòng còn lại thay vì cắt im lặng.
 
 - Gói Android được tạo trực tiếp từ `normalized/mechanics-atlas.json` sau khi pipeline đã xác minh fingerprint và CSV SHA-1.
 - Dữ liệu JSON được nén GZIP, mã hóa Base64 và chia thành các tệp asset nhỏ; màn hình ghép, giải nén và đọc trực tiếp trên thiết bị, không cần gọi API mạng.
