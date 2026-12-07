@@ -52,6 +52,7 @@ jobs:
           python -m pip install --disable-pip-version-check --upgrade pip
           python -m pip install --disable-pip-version-check "git+https://github.com/rawnullbyte/SC-Studio.git@be656dcd12ac88d1ca7986c8985dacb812bf9506"
           python -m pip install --disable-pip-version-check "git+https://github.com/edwardchamblee/brawl-graphics.git@4adf779991e8cc0faca8e680b3251c1e1f674411"
+          blender --background --factory-startup --python-expr 'import sys, subprocess; print("Blender Python:", sys.version, sys.executable); subprocess.check_call([sys.executable, "-m", "ensurepip", "--upgrade"]); subprocess.check_call([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "numpy"]); import numpy; print("Blender NumPy:", numpy.__version__)'
 
       - name: Index official fingerprint and verify attachment headers
         run: |
@@ -75,6 +76,9 @@ jobs:
             --include-prefix sc3d/apprenticebuilder_default_ \
             --include-prefix sc3d/dragonduke_default_ \
             --include-prefix sc3d/mortar_rocket_01 \
+            --include-prefix sc3d/merged_archer_scattershot_projectile_lvl1 \
+            --include-prefix sc/vfx_env_ \
+            --include-path sc/vfx_env.sc \
             --include-any-path data/particle_emitters_3d.zflex \
             --include-any-path csv/particle_effects_3d_logic.scindex \
             --include-any-path csv/particle_emitters_logic.scindex \
