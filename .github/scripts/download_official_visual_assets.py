@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor,as_completed
 from pathlib import Path,PurePosixPath
 CDN="https://game-assets.clashofclans.com"
 PREFIXES=("base-attachments/","attachments/")
-KINDS={"raster_image","supercell_texture","scene_or_sprite"}
+KINDS={"raster_image","supercell_texture","scene_or_sprite","3d_model"}
 
 def fetch(url):
     error=None
@@ -75,14 +75,30 @@ def main():
     p.add_argument("--asset-index",required=True)
     p.add_argument("--output-dir",default="artifacts/official-supercell-visual-assets/raw")
     p.add_argument("--workers",type=int,default=16)
+    p.add_argument("--include-path",action="append",default=[],
+                   help="Exact embedded asset path to include; repeatable")
+    p.add_argument("--include-prefix",action="append",default=[],
+                   help="Embedded asset path prefix to include; repeatable")
     a=p.parse_args(); fp=a.fingerprint.lower()
     if len(fp)!=40 or any(c not in "0123456789abcdef" for c in fp): p.error("invalid fingerprint")
+    include_paths={safe_path(value) for value in a.include_path}
+    include_prefixes=[]
+    for value in a.include_prefix:
+        prefix=value.strip()
+        if not prefix or prefix.startswith("/") or "\\" in prefix or ".." in PurePosixPath(prefix).parts:
+            p.error(f"unsafe include prefix: {value!r}")
+        include_prefixes.append(prefix)
     rows=[]
     with Path(a.asset_index).open(encoding="utf-8-sig",newline="") as f:
         for row in csv.DictReader(f):
-            if row["resource_type"] in KINDS and row["embedded_path"]:
-                rows.append(row)
-    if not rows: raise RuntimeError("no visual assets selected from the index")
+            embedded=row["embedded_path"]
+            if row["resource_type"] not in KINDS or not embedded:
+                continue
+            if include_paths or include_prefixes:
+                if embedded not in include_paths and not any(embedded.startswith(prefix) for prefix in include_prefixes):
+                    continue
+            rows.append(row)
+    if not rows: raise RuntimeError("no visual assets selected from the index and path filters")
     root=Path(a.output_dir); root.mkdir(parents=True,exist_ok=True)
     results=[]; failures=[]
     with ThreadPoolExecutor(max_workers=max(1,min(a.workers,48))) as pool:
@@ -104,6 +120,8 @@ def main():
         "payload_bytes":sum(x["payload_bytes"] for x in results),
         "types":{kind:sum(x["resource_type"]==kind for x in results) for kind in sorted(KINDS)},
         "deferred_downloaded":sum(x["defer"] for x in results),
+        "resource_types":{kind:sum(x["resource_type"]==kind for x in results) for kind in sorted(KINDS)},
+        "filters":{"include_paths":sorted(include_paths),"include_prefixes":include_prefixes},
         "retrieved_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime())
     }
     (root/"download-summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
