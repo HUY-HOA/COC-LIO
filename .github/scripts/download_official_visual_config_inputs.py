@@ -16,6 +16,9 @@ EXTRACTOR = ROOT / ".github/scripts/extract_official_supercell_data.py"
 CDN = "https://game-assets.clashofclans.com"
 REQUIRED_FILES = (
     "logic/buildings.csv",
+    "logic/building_variants.csv",
+    "logic/special_abilities.csv",
+    "csv/animations.csv",
     "csv/particle_effects_3d.csv",
 )
 
