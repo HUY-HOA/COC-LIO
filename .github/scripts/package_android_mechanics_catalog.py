@@ -71,7 +71,7 @@ def main() -> int:
     field_metadata = atlas.get("field_metadata")
     if not isinstance(field_metadata, list) or len(field_metadata) < 800:
         raise RuntimeError("Official mechanics field metadata is incomplete")
-    linked_record_count = sum(bool(record["k"]) for record in records)
+    linked_record_count = sum(any(bool(value) for value in record["k"].values()) for record in records)
     derived_record_count = sum(bool(record["d"]) for record in records)
     payload = {
         "version": version,
@@ -79,6 +79,8 @@ def main() -> int:
         "source": atlas.get("source", "Supercell official Clash of Clans game asset CDN"),
         "record_count": len(records),
         "mechanics_field_value_count": field_value_count,
+        "linked_record_count": linked_record_count,
+        "derived_record_count": derived_record_count,
         "field_metadata": field_metadata,
         "records": records,
     }
@@ -95,6 +97,10 @@ def main() -> int:
         raise RuntimeError("Android mechanics payload lost raw field values")
     if not all(isinstance(record.get("k"), dict) and isinstance(record.get("d"), dict) for record in round_trip_records):
         raise RuntimeError("Android mechanics payload lost linked or derived mechanics data")
+    actual_link_count = sum(any(bool(value) for value in (record.get("k") or {}).values()) for record in round_trip_records)
+    actual_derived_count = sum(bool(record.get("d")) for record in round_trip_records)
+    if actual_link_count != linked_record_count or actual_derived_count != derived_record_count:
+        raise RuntimeError("Android mechanics payload changed relationship or derived-record counts during compression")
 
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
