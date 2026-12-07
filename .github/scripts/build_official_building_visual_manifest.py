@@ -133,6 +133,7 @@ def main() -> int:
     parser.add_argument("--asset-index", required=True)
     parser.add_argument("--download-manifest", required=True)
     parser.add_argument("--buildings-csv", required=True)
+    parser.add_argument("--particle-effects-csv", required=True)
     parser.add_argument("--exports-list", required=True)
     parser.add_argument("--raw-root", required=True)
     parser.add_argument("--renders-dir", required=True)
@@ -145,6 +146,13 @@ def main() -> int:
     index_rows = read_csv(Path(args.asset_index))
     downloaded = read_downloaded(Path(args.download_manifest))
     entities = parse_buildings(Path(args.buildings_csv))
+    particle_rows = read_csv(Path(args.particle_effects_csv))
+    particle_lookup: dict[str, list[dict]] = {}
+    for particle in particle_rows:
+        for field in ("Name", "Emitter"):
+            value = particle.get(field, "").strip()
+            if value:
+                particle_lookup.setdefault(value.casefold(), []).append(particle)
     entity = entities.get(args.entity_id)
     if entity is None:
         raise RuntimeError(f"Building GlobalID {args.entity_id} not found in official logic/buildings.csv")
@@ -210,6 +218,21 @@ def main() -> int:
             for key, value in record.items()
             if value and ("Effect" in key or "Animation" in key)
         }
+        linked_particles = []
+        for field_name, effect_name in effects.items():
+            for particle in particle_lookup.get(effect_name.casefold(), []):
+                linked_particles.append({
+                    "building_field": field_name,
+                    "referenced_name": effect_name,
+                    "particle_name": particle.get("Name"),
+                    "emitter": particle.get("Emitter"),
+                    "global_id": particle.get("GlobalID"),
+                    "match_type": "EXACT_NAME_OR_EMITTER",
+                })
+        linked_particles = list({
+            (row["building_field"], row["particle_name"], row["emitter"], row["global_id"]): row
+            for row in linked_particles
+        }.values())
         selected.append(
             {
                 "level": level,
@@ -233,6 +256,7 @@ def main() -> int:
                 "render_width": width,
                 "render_height": height,
                 "effect_and_animation_fields": effects,
+                "exact_particle_effect_matches": linked_particles,
                 "verification": {
                     "source_mapping": "VERIFIED" if scene_path and export_name and record.get("BuildingLevel") else "UNRESOLVED",
                     "download_integrity": "VERIFIED" if scene_download_valid else "UNRESOLVED",
@@ -268,10 +292,24 @@ def main() -> int:
             if value and ("Effect" in key or "Animation" in key)
         }
     )
+    exact_particle_matches = [
+        particle
+        for row in selected
+        for particle in row.get("exact_particle_effect_matches", [])
+    ]
     fire_candidates = [
-        value
-        for value in effect_fields
-        if re.search(r"fire|flame|burn|smoke|spark|ember", value, re.I)
+        {
+            "building_field": particle["building_field"],
+            "particle_name": particle["particle_name"],
+            "emitter": particle["emitter"],
+            "global_id": particle["global_id"],
+        }
+        for particle in exact_particle_matches
+        if re.search(
+            r"fire|flame|burn|smoke|spark|ember",
+            " ".join(str(particle.get(key) or "") for key in ("particle_name", "emitter")),
+            re.I,
+        )
     ]
 
     # The snapshot contains the full indexed GLB inventory. An absent name match
@@ -315,8 +353,9 @@ def main() -> int:
         "effects": {
             "source_fields": effect_fields,
             "possible_fire_related_names_only": fire_candidates,
-            "fire_effect_status": "UNRESOLVED",
-            "note": "No fire VFX is asserted without a verified relationship to this entity and level.",
+            "exact_particle_effect_matches": exact_particle_matches,
+            "fire_effect_status": "PARTIAL" if fire_candidates else "UNRESOLVED",
+            "note": "Only exact Name/Emitter references from official csv/particle_effects_3d.csv are linked; no visual fire effect is claimed until the corresponding scene/particle system is decoded.",
         },
         "quality_status": (
             "PARTIAL"
