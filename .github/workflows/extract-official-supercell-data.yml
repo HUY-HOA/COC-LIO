@@ -141,9 +141,9 @@ jobs:
       - name: Package offline Android mechanics catalogue
         run: |
           set -euo pipefail
-          python .github/scripts/package_android_mechanics_catalog.py \\
-            --atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \\
-            --manifest artifacts/official-supercell-data/fingerprint.json \\
+          python .github/scripts/package_android_mechanics_catalog.py \
+            --atlas artifacts/official-supercell-data/normalized/mechanics-atlas.json \
+            --manifest artifacts/official-supercell-data/fingerprint.json \
             --output-dir app/src/main/assets/supercell-mechanics
 
       - name: Publish verified Android mechanics assets to the PR branch
