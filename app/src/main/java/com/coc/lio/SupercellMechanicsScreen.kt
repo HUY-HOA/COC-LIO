@@ -260,6 +260,10 @@ internal object SupercellMechanicsCatalog {
                         record.fields.forEach { (field, value) ->
                             append(' ').append(field).append(' ').append(value)
                         }
+                        append(' ').append(record.linksJson)
+                        record.derived.forEach { (field, value) ->
+                            append(' ').append(field).append(' ').append(value)
+                        }
                     }
                     val normalizedText = normalize(searchable)
                     normalized.split(' ').all { token -> normalizedText.contains(token) }
@@ -364,7 +368,12 @@ private fun linkedMechanicsDisplayLines(linksJson: String): List<String> {
         }
     }
     root.optJSONObject("weapon")?.let { appendEntry(it, "Vũ khí liên kết") }
-    return output.take(100)
+    val maxVisibleLines = 100
+    return if (output.size > maxVisibleLines) {
+        output.take(maxVisibleLines) + "… Còn ${output.size - maxVisibleLines} dòng liên kết khác."
+    } else {
+        output
+    }
 }
 
 @Composable
