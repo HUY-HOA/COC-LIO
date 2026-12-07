@@ -242,12 +242,30 @@ if not artwork_file.is_file():
     fail("Missing OfficialCocArtwork.kt.")
 else:
     source = artwork_file.read_text(encoding="utf-8")
-    for required in ("coc_official_artwork.json", "media.ffycdn.net", "AsyncImage(", "ContentScale.Fit"):
+    for required in (
+        "coc_official_artwork.json",
+        "media.ffycdn.net",
+        "AsyncImage(",
+        "ContentScale.Fit",
+        "resolveFromManifest(",
+        "MISSING_LEVEL_ARTWORK",
+        "sourceProvider",
+        "sourceUrl",
+        "ImageRequest.Builder(context)",
+        "CachePolicy.ENABLED",
+        "maxSizeBytes(128L * 1024L * 1024L)",
+    ):
         if required not in source:
             fail(f"Remote official artwork resolver is missing: {required}")
-    for forbidden in ("getIdentifier(", "painterResource(", "fallbackIconRes"):
+    for forbidden in (
+        "getIdentifier(",
+        "painterResource(",
+        "fallbackIconRes",
+        "levelOneOrBase",
+        "firstAvailable",
+    ):
         if forbidden in source:
-            fail(f"OfficialCocArtwork.kt must not use bundled/vector fallback: {forbidden}")
+            fail(f"OfficialCocArtwork.kt must not use bundled/vector or wrong-level fallback: {forbidden}")
 
 game_icons = APP / "CocGameIcons.kt"
 if not game_icons.is_file():
