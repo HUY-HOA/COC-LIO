@@ -38,7 +38,20 @@ Các nguồn cộng đồng chỉ là dữ liệu bổ sung/đối chiếu và �
 - Nguồn và ngày snapshot của các override được giữ tại `currentMaxLevelSource` và `currentMaxLevelSnapshotDate`.
 - Cấp người chơi thực tế chỉ được lấy từ JSON làng; không suy ra từ cấp tối đa trong catalog.
 
-Tám đối tượng cần rà soát — Bomb Tower (1000032), Firespitter (1000089), Inferno Tower (1000027), Monolith (1000077), Mortar (1000013), Revenge Tower (1000086), Scattershot (1000067) và Super Wizard Tower (1000102) — đang được biểu diễn bằng cấp thường riêng và hai bậc Supercharge lồng trong metadata của cấp thường cuối. Các bậc Supercharge không được tính thành cấp thường trùng lặp.
+Tám đối tượng cần rà soát được xác minh theo bảng sau. Tất cả đều có cấp thường liên tục đến `maxLevel` và hai bậc Supercharge được lưu riêng:
+
+| Đối tượng | Data ID | MAX cấp thường | Supercharge tiers |
+|---|---:|---:|---:|
+| Bomb Tower | 1000032 | 13 | 1–2 |
+| Firespitter | 1000089 | 3 | 1–2 |
+| Inferno Tower | 1000027 | 12 | 1–2 |
+| Monolith | 1000077 | 5 | 1–2 |
+| Mortar | 1000013 | 18 | 1–2 |
+| Revenge Tower | 1000086 | 2 | 1–2 |
+| Scattershot | 1000067 | 7 | 1–2 |
+| Super Wizard Tower | 1000102 | 2 | 1–2 |
+
+Validator cũng kiểm tra đủ 71 `currentMaxLevelOverrides`: mỗi ID phải tồn tại, chỉ thuộc Home Village, có dữ liệu cấp thường liên tục từ cấp đầu tiên đang có đến cấp override; các ngưỡng Town Hall phải liên kết với một override hợp lệ. Các bậc Supercharge không được tính thành cấp thường trùng lặp.
 
 ## 2. Artwork chính thức
 
