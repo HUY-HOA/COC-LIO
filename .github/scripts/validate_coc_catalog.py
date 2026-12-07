@@ -382,7 +382,7 @@ if not official_artwork_file.is_file():
     fail("Thiếu bộ phân giải ảnh Supercell OfficialCocArtwork.kt")
 else:
     artwork_source = official_artwork_file.read_text(encoding="utf-8")
-    for required in ("coc_official_artwork.json", "OfficialCocArtwork.imageUrl", "AsyncImage(", "media.ffycdn.net"):
+    for required in ("coc_official_artwork.json", "OfficialCocArtwork.resolve(context, item)", "MISSING_LEVEL_ARTWORK", "AsyncImage(", "media.ffycdn.net"):
         if required not in artwork_source:
             fail(f"OfficialCocArtwork.kt thiếu cơ chế ảnh Supercell từ xa: {required}")
     for forbidden in ("AnimatedCocVillageIcon(", "fallbackIconRes", "getIdentifier(", "painterResource("):
@@ -395,10 +395,39 @@ if not runtime_artwork_manifest.is_file():
 else:
     try:
         runtime_artwork = json.loads(runtime_artwork_manifest.read_text(encoding="utf-8"))
-        if runtime_artwork.get("schema_version") != 1:
-            fail("Runtime artwork manifest có schema_version không hợp lệ")
+        if runtime_artwork.get("schema_version") != 2:
+            fail("Runtime artwork manifest phải dùng schema_version 2")
         if len(runtime_artwork.get("resources", {})) != 9:
             fail("Runtime artwork manifest phải có đủ 9 biểu tượng tài nguyên")
+        runtime_items = runtime_artwork.get("items", {})
+        expected_runtime_ids = {str(data_id) for data_id in catalog}
+        if not isinstance(runtime_items, dict) or set(runtime_items) != expected_runtime_ids:
+            fail("Runtime artwork manifest phải có đủ 246 ID, kể cả ID NOT_AVAILABLE")
+        elif len(runtime_items) == len(catalog):
+            for data_id, record in runtime_items.items():
+                if not isinstance(record, dict):
+                    fail(f"Runtime artwork {data_id}: metadata không hợp lệ")
+                    continue
+                images = record.get("images", [])
+                if not isinstance(images, list):
+                    fail(f"Runtime artwork {data_id}: images phải là mảng")
+                    continue
+                expected_status = "AVAILABLE" if images else "NOT_AVAILABLE"
+                if record.get("availability") != expected_status:
+                    fail(f"Runtime artwork {data_id}: sai availability")
+                if record.get("verificationStatus") != ("VERIFIED" if images else "NOT_AVAILABLE"):
+                    fail(f"Runtime artwork {data_id}: sai verificationStatus")
+                for image in images:
+                    if not isinstance(image, dict):
+                        fail(f"Runtime artwork {data_id}: bản ghi ảnh không hợp lệ")
+                        continue
+                    expected_type = "ENTITY_ICON" if image.get("level") is None else "LEVEL_ARTWORK"
+                    if image.get("assetType") != expected_type:
+                        fail(f"Runtime artwork {data_id}: assetType không khớp level")
+                    if image.get("sourceProvider") != "Supercell" or image.get("verificationStatus") != "VERIFIED":
+                        fail(f"Runtime artwork {data_id}: thiếu provenance Supercell VERIFIED")
+                    if not image.get("sourceType") or not image.get("sourceUrl") or not image.get("url"):
+                        fail(f"Runtime artwork {data_id}: thiếu metadata nguồn hoặc URL")
     except (OSError, json.JSONDecodeError) as error:
         fail(f"Không đọc được runtime artwork manifest: {error}")
 
@@ -429,6 +458,32 @@ if integrity.get("localIdCount") != len(catalog):
     fail(f"source.json localIdCount không khớp: {integrity.get('localIdCount')} != {len(catalog)}")
 if integrity.get("superchargeItemCount") != supercharge_item_count:
     fail(f"source.json superchargeItemCount không khớp: {integrity.get('superchargeItemCount')} != {supercharge_item_count}")
+
+max_level_overrides = source.get("currentMaxLevelOverrides", {})
+unlock_hall_overrides = source.get("currentMaxUnlockHallOverrides", {})
+if not isinstance(max_level_overrides, dict) or not max_level_overrides:
+    fail("source.json thiếu currentMaxLevelOverrides dạng object")
+else:
+    for data_id, level in max_level_overrides.items():
+        if not data_id.isdigit() or int(data_id) not in catalog:
+            fail(f"currentMaxLevelOverrides chứa ID không có trong catalog: {data_id}")
+        if not isinstance(level, int) or level < 1:
+            fail(f"currentMaxLevelOverrides[{data_id}] không phải cấp hợp lệ")
+if not isinstance(unlock_hall_overrides, dict):
+    fail("source.json currentMaxUnlockHallOverrides phải là object")
+else:
+    for data_id, hall in unlock_hall_overrides.items():
+        if not data_id.isdigit() or int(data_id) not in catalog:
+            fail(f"currentMaxUnlockHallOverrides chứa ID không có trong catalog: {data_id}")
+        if not isinstance(hall, int) or hall < 1:
+            fail(f"currentMaxUnlockHallOverrides[{data_id}] không phải cấp Nhà chính hợp lệ")
+if not source.get("currentMaxLevelSource") or not source.get("currentMaxLevelSnapshotDate"):
+    fail("source.json thiếu provenance/ngày snapshot của currentMaxLevelOverrides")
+catalog_source_file = ROOT / "app/src/main/java/com/coc/lio/data/CocUpgradeCatalog.kt"
+if catalog_source_file.is_file():
+    catalog_code = catalog_source_file.read_text(encoding="utf-8")
+    if "private val currentMaxLevelOverrides" in catalog_code or "private val currentMaxUnlockHallOverrides" in catalog_code:
+        fail("currentMaxLevelOverrides phải được đọc từ source.json, không khai báo cứng trong Kotlin")
 
 print(f"Danh mục nội bộ: {len(catalog)} ID; {normal_level_count} cấp thường; {supercharge_count} bậc Siêu cường hóa ở {supercharge_item_count} công trình.")
 print(f"Ánh xạ tên: {len(set(catalog) & name_ids)}/{len(catalog)}; vector ảnh game thay thế: đã loại bỏ.")
