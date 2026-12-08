@@ -18,6 +18,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from PIL import Image, ImageOps, ImageSequence
+import cairosvg
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app/src/main/assets"
@@ -104,8 +105,17 @@ def max_dimension(path: str) -> int:
 
 def optimize(payload: bytes, limit: int, quality: int) -> tuple[bytes, dict]:
     try:
-        source = Image.open(io.BytesIO(payload))
-        source_format = (source.format or "unknown").upper()
+        is_svg = b"<svg" in payload[:8192].lower()
+        if is_svg:
+            # Rasterize vector logos before the shared WebP optimizer. CairoSVG
+            # keeps SVG paths crisp at the requested output size and preserves
+            # transparent backgrounds.
+            raster = cairosvg.svg2png(bytestring=payload, output_width=limit)
+            source = Image.open(io.BytesIO(raster))
+            source_format = "SVG"
+        else:
+            source = Image.open(io.BytesIO(payload))
+            source_format = (source.format or "unknown").upper()
         original_size = source.size
         count = int(getattr(source, "n_frames", 1))
         frames, durations = [], []
