@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -12,7 +14,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
+import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun CocGameIcon(
@@ -27,10 +34,7 @@ internal fun CocGameIcon(
     )
 }
 
-/**
- * Loads all nine resource icons from the URL-only official Supercell artwork manifest.
- * Coil handles memory/disk caching; image files are not bundled in the app source or APK.
- */
+/** Loads official resource icons from the local WebP bundle embedded in the APK. */
 @Composable
 internal fun CocResourceIcon(
     resource: String,
@@ -51,13 +55,33 @@ internal fun CocResourceIcon(
     }
 
     val context = LocalContext.current
-    val artworkUrl = remember(resourceKey) {
-        resourceKey?.let { OfficialCocArtwork.resourceImageUrl(context, it) }
+    val asset = remember(resourceKey) {
+        resourceKey?.let { OfficialCocArtwork.resourceAsset(context, it) }
+    }
+    val imageFile by produceState<File?>(
+        initialValue = null,
+        asset?.first,
+        asset?.second
+    ) {
+        value = if (asset != null) {
+            withContext(Dispatchers.IO) {
+                CocArtworkBundle.materialize(context, asset.first, asset.second)
+            }
+        } else {
+            null
+        }
     }
 
-    if (artworkUrl != null) {
+    if (imageFile != null) {
+        val request = remember(imageFile) {
+            ImageRequest.Builder(context)
+                .data(imageFile)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
         AsyncImage(
-            model = artworkUrl,
+            model = request,
             imageLoader = OfficialCocArtwork.imageLoader(context),
             contentDescription = resource,
             contentScale = ContentScale.Fit,
