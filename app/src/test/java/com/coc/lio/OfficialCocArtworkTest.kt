@@ -11,7 +11,7 @@ class OfficialCocArtworkTest {
     private fun image(
         level: String,
         assetType: String,
-        title: String = "Test artwork",
+        title: String = "Icon_HV_Test_artwork",
         sourceUrl: String = "https://media.ffycdn.net/eu/supercell/source.png?width={width}"
     ) = """
         {
@@ -178,6 +178,21 @@ class OfficialCocArtworkTest {
         val result = resolve(data, category = "defense", level = 2)
 
         assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
+        assertNull(result.url)
+    }
+
+
+    @Test
+    fun rejectsVerifiedAssetWhenTitleDoesNotDeclareBase() {
+        val data = manifest(
+            image("null", "ENTITY_ICON", title = "Hero_Equipment_Test_Item"),
+            base = "home",
+            category = "troop"
+        )
+
+        val result = resolve(data, base = "home", level = null)
+
+        assertEquals("INVALID_MAPPING", result.verificationStatus)
         assertNull(result.url)
     }
 
