@@ -175,3 +175,28 @@ internal fun CocArtworkLibraryImage(
         )
     }
 }
+
+
+/**
+ * Cosmetic preview card image. The skin/scenery icon is deliberately used as
+ * the preview artwork; thumbnail.webp is only a same-item fallback.
+ */
+@Composable
+internal fun CocCosmeticPreview(
+    category: String,
+    itemFolder: String,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null
+) {
+    val context = LocalContext.current
+    val asset = remember(category, itemFolder) {
+        CocArtworkLibrary.previewAsset(context, category, itemFolder)
+    }
+    if (asset != null) {
+        CocArtworkLibraryImage(
+            asset = asset,
+            modifier = modifier,
+            contentDescription = contentDescription ?: asset.displayName
+        )
+    }
+}
