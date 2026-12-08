@@ -127,6 +127,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -146,6 +147,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.coc.lio.data.DeletedVillageRecord
 import com.coc.lio.data.VillageItem
@@ -4976,9 +4979,17 @@ private fun ExtraEntriesCard(entries: List<VillageExtraItem>) {
                     cosmeticEntries.distinctBy { it.sectionKey to it.dataId }.forEach { extra ->
                         val category = if (extra.sectionKey.startsWith("skins")) "skins" else "sceneries"
                         val dataId = extra.dataId ?: return@forEach
-                        val icon = remember(category, dataId) {
-                            CocArtworkLibrary.iconAssetForId(context, category, dataId)
+                        val iconState by produceState<Pair<Boolean, CocArtworkLibraryAsset?>>(
+                            initialValue = false to null,
+                            category,
+                            dataId
+                        ) {
+                            val resolved = withContext(Dispatchers.IO) {
+                                CocArtworkLibrary.iconAssetForId(context, category, dataId)
+                            }
+                            value = true to resolved
                         }
+                        val icon = iconState.second
                         Column(
                             modifier = Modifier.width(72.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -4998,13 +5009,19 @@ private fun ExtraEntriesCard(entries: List<VillageExtraItem>) {
                                         modifier = Modifier.fillMaxSize().padding(3.dp),
                                         contentDescription = extra.name
                                     )
-                                } else {
+                                } else if (iconState.first) {
                                     Text(
                                         "THIẾU\nICON",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 7.sp,
                                         fontWeight = FontWeight.Bold,
                                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                } else {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(13.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
