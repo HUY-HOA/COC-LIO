@@ -207,7 +207,13 @@ def max_dimension(path: str) -> int:
 
 def optimize(payload: bytes, limit: int, quality: int) -> tuple[bytes, dict]:
     try:
-        is_svg = b"<svg" in payload[:8192].lower()
+        prefix = payload[:8192].lstrip(bytes((0xEF, 0xBB, 0xBF, 0x20, 0x09, 0x0D, 0x0A)))
+        lowered = prefix.lower()
+        is_svg = (
+            lowered.startswith(b"<svg")
+            or lowered.startswith(b"<!doctype svg")
+            or (lowered.startswith(b"<?xml") and re.search(rb"<svg(?:\s|>)", lowered) is not None)
+        )
         if is_svg:
             # Rasterize vector logos before the shared WebP optimizer. CairoSVG
             # keeps SVG paths crisp at the requested output size and preserves
