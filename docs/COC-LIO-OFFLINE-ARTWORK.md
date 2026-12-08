@@ -43,6 +43,12 @@ The old COC-LIO image source is pinned to chiefpansancolt/clash-of-clans-data co
 
 The dimensions above are storage ceilings, not a promise that every source has that resolution. The generator never upscales small originals.
 
+## Cosmetic preview images
+
+For hero skins and sceneries, the preview card uses the item's own `icon.webp` as its representative image. A full-size preview is not required. If that exact item's folder has no icon, the selector may use that same folder's `thumbnail.webp`, then `preview.webp`. It never searches another item's folder or substitutes a different skin/scenery.
+
+The app-facing helper is `CocArtworkLibrary.previewAsset(context, category, itemFolder)`; the composable `CocCosmeticPreview` displays the selected local asset from the APK bundle.
+
 ## APK storage and runtime
 
 The generated files are:
