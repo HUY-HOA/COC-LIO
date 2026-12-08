@@ -90,18 +90,19 @@ internal object CocArtworkLibrary {
                         for (category in listOf("skins", "sceneries")) {
                             val entries = iconIndex?.optJSONObject(category)
                             put(category, buildMap {
-                                entries?.keys()?.forEach { id ->
-                                    val dataId = id.toIntOrNull()
-                                    val path = entries.optString(id).takeIf { it.isNotBlank() }
-                                    if (dataId != null && path != null &&
-                                        path.startsWith("$category/") &&
-                                        path.endsWith("/icon.webp")
-                                    ) {
-                                        put(dataId, path)
+                                entries?.let { objectIndex ->
+                                    objectIndex.keys().forEach { id ->
+                                        val dataId = id.toIntOrNull()
+                                        val path = objectIndex.optString(id).takeIf { it.isNotBlank() }
+                                        if (dataId != null && path != null &&
+                                            path.startsWith("$category/") &&
+                                            path.endsWith("/icon.webp")
+                                        ) {
+                                            put(dataId, path)
+                                        }
                                     }
                                 }
-                            })
-                        }
+                            }                        }
                     }
                     cachedAssets = parsed
                 }
