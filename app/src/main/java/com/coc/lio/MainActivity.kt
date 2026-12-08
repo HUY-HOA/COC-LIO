@@ -689,12 +689,20 @@ private fun CocLioApp(
     var accountProfileReady by remember { mutableStateOf(false) }
     var googleSignInSubmitting by remember { mutableStateOf(false) }
     var accountProfileError by remember { mutableStateOf<String?>(null) }
+    var isRestoringGoogleSession by remember { mutableStateOf(true) }
+    var isLoadingProfileData by remember { mutableStateOf(false) }
+    var sessionRestoreNeedsRetry by remember { mutableStateOf(false) }
+    var sessionRestoreAttempt by remember { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sessionRestoreAttempt) {
+        isRestoringGoogleSession = true
+        sessionRestoreNeedsRetry = false
+        accountProfileError = null
         try {
             val restored = CocCloudApi.restoreSession(context)
             if (restored != null) {
                 val savedProfile = AccountProfileStore.active(context)
+                isLoadingProfileData = true
                 googleAccountEmail = restored.email
                 activeProfile = if (
                     savedProfile != "local" &&
@@ -703,20 +711,37 @@ private fun CocLioApp(
                 accountProfileReadyForEmail = restored.email
                 accountProfileReady = true
             } else {
+                isLoadingProfileData = false
                 activeProfile = "local"
                 googleAccountEmail = null
                 accountProfileReadyForEmail = null
                 accountProfileReady = false
             }
         } catch (error: Exception) {
-            activeProfile = "local"
-            googleAccountEmail = null
-            accountProfileReadyForEmail = null
-            accountProfileReady = false
+            val cachedEmail = CocCloudApi.cachedEmail(context)
+            if (!cachedEmail.isNullOrBlank()) {
+                val savedProfile = AccountProfileStore.active(context)
+                googleAccountEmail = cachedEmail
+                activeProfile = if (
+                    savedProfile != "local" &&
+                    savedProfile.equals(cachedEmail, ignoreCase = true)
+                ) savedProfile else cachedEmail
+                accountProfileReadyForEmail = null
+                accountProfileReady = false
+                sessionRestoreNeedsRetry = true
+            } else {
+                isLoadingProfileData = false
+                activeProfile = "local"
+                googleAccountEmail = null
+                accountProfileReadyForEmail = null
+                accountProfileReady = false
+            }
             accountProfileError = appErrorMessage(
                 error.message,
                 "Không thể kết nối máy chủ xác thực để xác minh phiên đăng nhập."
             )
+        } finally {
+            isRestoringGoogleSession = false
         }
     }
     val isGoogleSignedIn = activeProfile != "local" &&
@@ -852,15 +877,20 @@ private fun CocLioApp(
     )
 
     LaunchedEffect(activeProfile) {
-        AppPreferences.setNotificationsEnabled(context, activeProfile, false)
-        AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
-        history = VillageStore.loadAll(context, activeProfile)
-        current = history.firstOrNull()
-        deletedVillages = VillageStore.loadDeleted(context, activeProfile)
-        pinnedTags = VillageStore.pinnedTags(context, activeProfile)
-        AccountProfileStore.markLastUsed(context, activeProfile)
-        lastUsedAt = AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L
-        UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
+        if (activeProfile != "local") isLoadingProfileData = true
+        try {
+            AppPreferences.setNotificationsEnabled(context, activeProfile, false)
+            AppPreferences.setBubbleNotificationsEnabled(context, activeProfile, false)
+            history = VillageStore.loadAll(context, activeProfile)
+            current = history.firstOrNull()
+            deletedVillages = VillageStore.loadDeleted(context, activeProfile)
+            pinnedTags = VillageStore.pinnedTags(context, activeProfile)
+            AccountProfileStore.markLastUsed(context, activeProfile)
+            lastUsedAt = AccountProfileStore.lastUsedAt(context, activeProfile) ?: 0L
+            UpgradeReminderScheduler.scheduleAll(context, history, activeProfile, false)
+        } finally {
+            isLoadingProfileData = false
+        }
     }
 
     LaunchedEffect(isGoogleSignedIn) {
@@ -968,6 +998,8 @@ private fun CocLioApp(
         AccountActivityTracker.start(context)
         AccountProfileStore.setActive(context, googleAccount.email)
         googleAccountEmail = googleAccount.email
+        isLoadingProfileData = true
+        sessionRestoreNeedsRetry = false
         accountProfileReady = true
         accountProfileReadyForEmail = googleAccount.email
         googleSignInSubmitting = false
@@ -986,6 +1018,10 @@ private fun CocLioApp(
             GoogleAccountAuth.signOut(context)
             AccountProfileStore.setActive(context, null)
             googleAccountEmail = null
+            isLoadingProfileData = false
+            sessionRestoreNeedsRetry = false
+            accountProfileReady = false
+            accountProfileReadyForEmail = null
             interactiveGoogleSignIn = false
             activeProfile = "local"
             selectedTab = 2
@@ -1030,7 +1066,7 @@ private fun CocLioApp(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (isGoogleSignedIn && selectedTab == 2 && current != null) {
+            if (isGoogleSignedIn && !isLoadingProfileData && selectedTab == 2 && current != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1061,7 +1097,7 @@ private fun CocLioApp(
             }
         },
         bottomBar = {
-            if (isGoogleSignedIn) {
+            if (isGoogleSignedIn && !isLoadingProfileData) {
             CompositionLocalProvider(LocalRippleConfiguration provides null) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
@@ -1125,33 +1161,49 @@ private fun CocLioApp(
             }
         }
     ) { innerPadding ->
-        if (!isGoogleSignedIn) {
-            if (isPreparingGoogleAccount && !googleSignInSubmitting) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "ĐANG ĐỒNG BỘ HỒ SƠ TÀI KHOẢN...",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
-                    )
-                }
-            } else {
+        val gateModifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        when {
+            isRestoringGoogleSession || interactiveGoogleSignIn || googleSignInSubmitting -> {
+                GoogleSessionLoadingScreen(
+                    modifier = gateModifier,
+                    message = if (interactiveGoogleSignIn || googleSignInSubmitting) {
+                        "ĐANG XÁC THỰC TÀI KHOẢN GOOGLE..."
+                    } else {
+                        "ĐANG KIỂM TRA PHIÊN ĐĂNG NHẬP..."
+                    }
+                )
+            }
+            sessionRestoreNeedsRetry -> {
+                GoogleSessionRetryScreen(
+                    modifier = gateModifier,
+                    message = accountProfileError,
+                    onRetry = { sessionRestoreAttempt += 1 }
+                )
+            }
+            isPreparingGoogleAccount -> {
+                GoogleSessionLoadingScreen(
+                    modifier = gateModifier,
+                    message = "ĐANG ĐỒNG BỘ HỒ SƠ TÀI KHOẢN..."
+                )
+            }
+            !isGoogleSignedIn -> {
                 GoogleLoginStartScreen(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
-                    isBusy = googleSignInSubmitting || interactiveGoogleSignIn,
+                    modifier = gateModifier,
+                    isBusy = false,
                     readError = accountProfileError,
                     onGoogleSignIn = { signInWithGoogle() }
                 )
             }
-        } else {
+            isLoadingProfileData -> {
+                GoogleSessionLoadingScreen(
+                    modifier = gateModifier,
+                    message = "ĐANG TẢI DỮ LIỆU ĐÃ LƯU..."
+                )
+            }
+            else -> {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1437,6 +1489,71 @@ private fun GoogleLoginStartScreen(
                     enabled = !isBusy,
                     loading = isBusy
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoogleSessionLoadingScreen(
+    modifier: Modifier = Modifier,
+    message: String
+) {
+    Box(
+        modifier = modifier.padding(18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 3.dp
+            )
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun GoogleSessionRetryScreen(
+    modifier: Modifier = Modifier,
+    message: String?,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = modifier.padding(18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        NeonPanel(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            glow = CocCyan,
+            innerPadding = 16.dp
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "CHƯA XÁC MINH ĐƯỢC PHIÊN",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    message ?: "Không thể kết nối máy chủ để xác minh tài khoản. Hãy kiểm tra mạng và thử lại.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp
+                )
+                Button(onClick = onRetry) {
+                    Text("THỬ KẾT NỐI LẠI")
+                }
             }
         }
     }
