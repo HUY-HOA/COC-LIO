@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/coc-data-artwork-audit') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/coc-data-artwork-audit' && github.event.pull_request.head.repo.full_name == 'HUY-HOA/COC-LIO')
+    if: (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/fix/coc-data-artwork-audit' || github.ref == 'refs/heads/chore/reset-coc-artwork')) || (github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'fix/coc-data-artwork-audit' || github.event.pull_request.head.ref == 'chore/reset-coc-artwork') && github.event.pull_request.head.repo.full_name == 'HUY-HOA/COC-LIO')
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
@@ -48,18 +48,8 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Generate and validate offline artwork bundle
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          python3 -m pip install --disable-pip-version-check Pillow==11.1.0 CairoSVG==2.7.1 zstandard==0.23.0 texture2ddecoder==1.0.6
-          python3 .github/scripts/build_coc_artwork_bundle.py \
-            --workers 12 \
-            --quality 88 \
-            --max-total-mib 120
-          python3 .github/scripts/validate_coc_artwork_bundle.py \
-            --output "$RUNNER_TEMP/coc-offline-artwork-qa.json" \
-            --contact-sheet-dir "$RUNNER_TEMP/coc-offline-artwork-contact-sheets"
+      # Game artwork packaging is intentionally disabled on this reset branch.
+      # The APK will retain the COC-LIO launcher icon, but no Clash of Clans artwork bundle.
 
       - name: Verify Android and Worker use the same Google Web OAuth Client ID
         shell: bash
