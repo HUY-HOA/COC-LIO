@@ -35,6 +35,25 @@ OLD_REPO = "chiefpansancolt/clash-of-clans-data"
 OLD_COMMIT = "7afaa0375e5865c04021836a3a4192ffcfea092d"
 OLD_ROOT = f"https://raw.githubusercontent.com/{OLD_REPO}/{OLD_COMMIT}/"
 OLD_TREE = f"https://api.github.com/repos/{OLD_REPO}/git/trees/{OLD_COMMIT}?recursive=1"
+
+# Exact icon files published separately from scenery screenshots/views.
+EXTRA_COSMETIC_ICONS = [
+    {
+        "key": "community_cosmetic:sceneries/money_in_the_bank_scenery/icon.webp",
+        "url": "https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Money-in-the-Bank-Scenery-Icon.webp",
+        "category": "sceneries",
+        "sourcePath": "sceneries/money_in_the_bank_scenery/icon.webp",
+        "displayName": "Money in the Bank Scenery",
+    },
+    {
+        "key": "community_cosmetic:sceneries/cosmic_portals_scenery/icon.webp",
+        "url": "https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Cosmic-Portals-Scenery-Icon.webp",
+        "category": "sceneries",
+        "sourcePath": "sceneries/cosmic_portals_scenery/icon.webp",
+        "displayName": "Cosmic Portals Scenery",
+    },
+]
+
 ALLOWED_HOSTS = {
     "media.ffycdn.net", "sc-clashofclans.zendesk.com",
     "support.supercell.com", "clashofclans.inbox.supercell.com",
@@ -352,6 +371,17 @@ def main() -> None:
             }
     tasks.extend(official_tasks.values())
 
+    # Use only the exact image labelled "Icon" for these two scenery items.
+    # Normal, zoomed-out and village views are never included.
+    for extra in EXTRA_COSMETIC_ICONS:
+        tasks.append({
+            "key": extra["key"], "url": extra["url"],
+            "sourceProvider": "Clash of Clans Baselinks",
+            "sourceType": "community_cosmetic_icon",
+            "sourcePath": extra["sourcePath"], "category": extra["category"],
+            "maxDimension": 1024, "title": extra["displayName"],
+        })
+
     for key, url in fankit.get("resources", {}).items():
         if key in RESOURCE_KEYS and allowed_official(url):
             tasks.append({
@@ -426,6 +456,24 @@ def main() -> None:
         }
         library.append(record)
         ck_map[row["path"]] = record
+
+    # Add the separate scenery icon files as normal exact library assets.
+    for extra in EXTRA_COSMETIC_ICONS:
+        info = processed[extra["key"]]
+        library.append({
+            "path": extra["sourcePath"],
+            "displayName": extra["displayName"],
+            "category": extra["category"],
+            "assetPath": info["assetPath"],
+            "sha256": info["sha256"],
+            "width": info["width"],
+            "height": info["height"],
+            "bytes": info["bytes"],
+            "animated": info["animated"],
+            "sourceProvider": "Clash of Clans Baselinks",
+            "sourceType": "community_cosmetic_icon",
+            "sourceUrl": extra["url"],
+        })
 
     audit_by_id = {int(row["dataId"]): row for row in audit.get("items", [])}
     source_counts = {"official_fankit": 0, "clashking_assets": 0, "legacy_clash_data": 0}
@@ -679,6 +727,11 @@ def main() -> None:
             "legacy_clash_data": {
                 "repository": OLD_REPO, "commit": OLD_COMMIT,
                 "policy": "Only exact Base/category/slug/level image paths are used as a fallback.",
+            },
+            "community_cosmetic_icons": {
+                "provider": "Clash of Clans Baselinks",
+                "policy": "Only the exact icon image is included; no scenery preview, normal view, zoomed-out view, village view or thumbnail.",
+                "items": [extra["url"] for extra in EXTRA_COSMETIC_ICONS],
             },
         },
         "library_count": len(library), "unique_image_count": len(archive_data),
