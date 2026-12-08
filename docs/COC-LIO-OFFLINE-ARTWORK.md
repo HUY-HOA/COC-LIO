@@ -18,18 +18,18 @@ There is no nearest-level fallback. A Home Village image cannot be assigned to a
 
 ## Image library coverage
 
-The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 contains 2,914 curated image records in 29 categories. COC-LIO keeps the curated library but deliberately excludes scenery thumbnails: the APK contains 2,840 records after removing 74 scenery thumbnail files. For cosmetic items, only `icon.webp` is packed and displayed.
+The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 contains 2,914 curated image records in 29 categories. COC-LIO keeps the curated image library but removes all 74 scenery thumbnail files. It adds the two separately published scenery icons for Money in the Bank and Cosmic Portals, for a total of 2,842 library records after generation. Hero skins and sceneries use only `icon.webp`; they never use preview images or thumbnails.
 
-Current source comparison against the same pinned `static_data.json`:
+Current comparison against the pinned ClashKing `static_data.json` plus the two exact additional scenery icons:
 
-| Cosmetic type | Game item IDs | Exact icon folders | Item IDs with icon | Missing |
+| Cosmetic type | Game item IDs | Exact icon files | Item IDs with icon | Missing |
 |---|---:|---:|---:|---:|
 | Hero skins | 295 | 279 | 277 | 18 |
-| Sceneries | 79 | 74 | 77 | 2 |
+| Sceneries | 79 | 76 | 79 | 0 |
 
-Repeated scenery IDs named "Classic Scenery" share the same scenery icon. The 18 skin IDs without a matching icon are: Manga Fury Queen, Manga Fury Prince, Manga Fury King, Manga Fury Champion, Alexa Queen, Shroud Queen, Manga Fury Warden, Undertaker Warden, Spider Warden, Manga Fury Duke, KANE DUKE, Behemoth Duke, Uso Prince, Nasty Prince, King Rhodes, Savage King, Sky Champion and Terror Champion.
+Three static scenery IDs named "Classic Scenery" share the same exact icon file. The additional Money in the Bank and Cosmic Portals images come from pages that separately label the exact file as "Icon", not from their normal-view, zoomed-out-view or village-view images.
 
-The current missing scenery IDs are Money in the Bank Scenery and Cosmic Portals Scenery. The generator and validator publish these coverage gaps in the QA manifest/report rather than substituting a different image.
+The 18 skin IDs still without a matching icon are: Manga Fury Queen, Manga Fury Prince, Manga Fury King, Manga Fury Champion, Alexa Queen, Shroud Queen, Manga Fury Warden, Undertaker Warden, Spider Warden, Manga Fury Duke, KANE DUKE, Behemoth Duke, Uso Prince, Nasty Prince, King Rhodes, Savage King, Sky Champion and Terror Champion. Full-body character renders are not substituted for these icons.
 
 The complete remaining library includes:
 - Buildings, troops, spells, traps, heroes, pets, equipment, guardians and helpers.
@@ -57,9 +57,13 @@ The dimensions above are storage ceilings, not a promise that every source has t
 
 ## Cosmetic icon-only display
 
-Hero skins and sceneries use only the exact item's `icon.webp`. No preview image, scenery thumbnail, or alternate artwork is used as a fallback. Scenery `thumbnail.webp` files are excluded from the APK to reduce storage. If an item has no exact icon, its image remains unavailable and is listed in `cosmetic_icon_coverage`; COC-LIO does not show a substitute.
+Hero skins and sceneries use only the exact item's `icon.webp`. No preview image, scenery thumbnail, or full-body character render is used as a fallback. Scenery `thumbnail.webp` files are excluded from the APK to reduce storage. If a skin has no exact icon, its image remains unavailable and is listed in `cosmetic_icon_coverage`; COC-LIO does not show a substitute.
 
-The app-facing lookup is `CocArtworkLibrary.iconAsset(context, category, itemFolder)`; the composable `CocCosmeticIcon` displays that local icon from the APK bundle.
+Two missing scenery icons are included from Clash of Clans Baselinks, where the source pages label the icon separately:
+- [Money in the Bank Scenery Icon](https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Money-in-the-Bank-Scenery-Icon.webp)
+- [Cosmic Portals Scenery Icon](https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Cosmic-Portals-Scenery-Icon.webp)
+
+The source pages distinguish these icon images from normal, zoomed-out and village views. The app-facing lookup is `CocArtworkLibrary.iconAsset(context, category, itemFolder)`; the composable `CocCosmeticIcon` displays that local icon from the APK bundle.
 
 ## APK storage and runtime
 
