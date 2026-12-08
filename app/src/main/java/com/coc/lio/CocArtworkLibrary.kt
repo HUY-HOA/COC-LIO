@@ -53,6 +53,9 @@ internal object CocArtworkLibrary {
     @Volatile
     private var cachedAssets: List<CocArtworkLibraryAsset>? = null
 
+    @Volatile
+    private var cachedCosmeticIconPaths: Map<String, Map<Int, String>>? = null
+
     private fun load(context: Context): List<CocArtworkLibraryAsset> {
         cachedAssets?.let { return it }
         return synchronized(this) {
@@ -82,6 +85,24 @@ internal object CocArtworkLibrary {
                         if (asset.isValid) add(asset)
                     }
                 }.also { parsed ->
+                    val iconIndex = manifest.optJSONObject("cosmetic_icon_index")
+                    cachedCosmeticIconPaths = buildMap {
+                        for (category in listOf("skins", "sceneries")) {
+                            val entries = iconIndex?.optJSONObject(category)
+                            put(category, buildMap {
+                                entries?.keys()?.forEach { id ->
+                                    val dataId = id.toIntOrNull()
+                                    val path = entries.optString(id).takeIf { it.isNotBlank() }
+                                    if (dataId != null && path != null &&
+                                        path.startsWith("$category/") &&
+                                        path.endsWith("/icon.webp")
+                                    ) {
+                                        put(dataId, path)
+                                    }
+                                }
+                            })
+                        }
+                    }
                     cachedAssets = parsed
                 }
             }.getOrDefault(emptyList())
@@ -127,6 +148,21 @@ internal object CocArtworkLibrary {
         }
     }
 
+    /** Resolve only an exact icon.webp by the game's numeric cosmetic data ID. */
+    fun iconAssetForId(
+        context: Context,
+        category: String,
+        dataId: Int
+    ): CocArtworkLibraryAsset? {
+        if (dataId < 0) return null
+        val key = category.trim().lowercase()
+        if (key !in setOf("skins", "sceneries")) return null
+        val assets = load(context)
+        val path = cachedCosmeticIconPaths?.get(key)?.get(dataId) ?: return null
+        return assets.firstOrNull { it.path == path && it.category == key &&
+            it.path.endsWith("/icon.webp") }
+    }
+
     fun localFile(context: Context, asset: CocArtworkLibraryAsset): File? {
         if (!asset.isValid) return null
         return CocArtworkBundle.materialize(context, asset.assetPath, asset.sha256)
@@ -169,19 +205,19 @@ internal fun CocArtworkLibraryImage(
 }
 
 /**
- * Displays only the exact skin/scenery icon packaged in the APK.
- * No thumbnail or preview fallback is allowed.
+ * Displays only the exact skin/scenery icon for the game's numeric data ID.
+ * No preview, scenery thumbnail, or full-body artwork fallback is allowed.
  */
 @Composable
 internal fun CocCosmeticIcon(
     category: String,
-    itemFolder: String,
+    dataId: Int,
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
     val context = LocalContext.current
-    val asset = remember(category, itemFolder) {
-        CocArtworkLibrary.iconAsset(context, category, itemFolder)
+    val asset = remember(category, dataId) {
+        CocArtworkLibrary.iconAssetForId(context, category, dataId)
     }
     if (asset != null) {
         CocArtworkLibraryImage(
