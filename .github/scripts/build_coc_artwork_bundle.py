@@ -90,6 +90,57 @@ def slug(value: str, separator: str = "_") -> str:
     return value.strip(separator)
 
 
+def cosmetic_key(value: str) -> str:
+    """Normalize names/folders only for cross-source cosmetic coverage audits."""
+    return re.sub(r"[^a-z0-9]", "", str(value).casefold())
+
+
+def build_cosmetic_icon_coverage(static_data: dict, library: list[dict]) -> dict:
+    """Compare static game cosmetic IDs against exact icon.webp files."""
+    result = {}
+    for category in ("skins", "sceneries"):
+        rows = static_data.get(category, [])
+        icon_records = [
+            record for record in library
+            if record.get("category") == category
+            and PurePosixPath(record.get("path", "")).name.casefold() == "icon.webp"
+        ]
+        icon_by_key = {
+            cosmetic_key(PurePosixPath(record["path"]).parent.name): record["path"]
+            for record in icon_records
+        }
+        matched, missing = [], []
+        for row in rows:
+            item = {
+                "dataId": row.get("_id"),
+                "name": row.get("name", ""),
+                "iconPath": icon_by_key.get(cosmetic_key(row.get("name", ""))),
+            }
+            if item["iconPath"]:
+                matched.append(item)
+            else:
+                missing.append({"dataId": item["dataId"], "name": item["name"]})
+        referenced_keys = {
+            cosmetic_key(row.get("name", ""))
+            for row in rows
+            if cosmetic_key(row.get("name", "")) in icon_by_key
+        }
+        orphan_paths = sorted(
+            path for key, path in icon_by_key.items()
+            if key not in referenced_keys
+        )
+        result[category] = {
+            "static_item_count": len(rows),
+            "icon_file_count": len(icon_records),
+            "items_with_icon": len(matched),
+            "items_missing_icon": len(missing),
+            "coverage_percent": round(100 * len(matched) / len(rows), 2) if rows else 100.0,
+            "missing_items": missing,
+            "unmatched_icon_paths": orphan_paths,
+        }
+    return result
+
+
 def max_dimension(path: str) -> int:
     group = path.split("/", 1)[0]
     if group in {"sceneries", "landscape", "capital-base", "capital_house_parts"}:
@@ -246,6 +297,10 @@ def main() -> None:
         {"path": row["path"], "display_name": row.get("display_name", ""),
          "sha": row["sha"], "animated": bool(row.get("animated")), "category": group}
         for group, rows in ck_manifest["assets"].items() for row in rows
+        # Cosmetic cards use icon.webp only. Do not pack scenery thumbnails or
+        # any alternate preview files; they are neither selected nor displayed.
+        if group not in {"skins", "sceneries"}
+        or PurePosixPath(row["path"]).name.casefold() == "icon.webp"
     ]
     static_index = build_static_index(ck_static)
     catalog = load_catalog()
@@ -605,6 +660,7 @@ def main() -> None:
     for record in library:
         categories[record["category"]] = categories.get(record["category"], 0) + 1
     missing_ids = sorted({record["dataId"] for record in missing})
+    cosmetic_icon_coverage = build_cosmetic_icon_coverage(ck_static, library)
     result = {
         "schema_version": 1,
         "game_version": audit.get("game_fingerprint", {}).get("version"),
@@ -631,6 +687,7 @@ def main() -> None:
         "catalog_items_missing_images": len(missing_ids),
         "missing_catalog_ids": missing_ids, "missing_catalog_slots": missing,
         "source_counts": source_counts, "resources": resources,
+        "cosmetic_icon_coverage": cosmetic_icon_coverage,
         "catalog": catalogue_out, "library": library,
         "archive_entries": archive_entries,
         "bundle_sha256": digest(ZIP_PATH.read_bytes()),
@@ -648,6 +705,14 @@ def main() -> None:
     log(f"  Catalogue items with images: {result['catalog_items_with_images']}/{len(catalogue_out)}")
     log(f"  Missing exact slots: {len(missing)} across {len(missing_ids)} item IDs")
     log(f"  Sources: {source_counts}")
+    for cosmetic_category, coverage in cosmetic_icon_coverage.items():
+        log(
+            f"  {cosmetic_category} icon coverage: "
+            f"{coverage['items_with_icon']}/{coverage['static_item_count']} "
+            f"({coverage['coverage_percent']}%)"
+        )
+        if coverage["missing_items"]:
+            log(f"    Missing {cosmetic_category} icons: {coverage['missing_items']}")
     log(f"  Bundle size: {bundle_bytes:,} bytes ({result['bundle_mib']} MiB)")
     if missing:
         log("Some item/level images remain unavailable; no wrong image or neighbouring level was substituted.")
