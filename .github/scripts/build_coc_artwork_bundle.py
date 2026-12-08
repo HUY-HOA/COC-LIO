@@ -433,7 +433,7 @@ def main() -> None:
             source_counts["legacy_clash_data"] += 1
             return True
 
-        if group in LEVEL_GROUPS and static and base_matches(base, row):
+        if group in LEVEL_GROUPS and static and base_matches(base, row) and item["levels"]:
             village_dir = "builder-base" if base == "builder" else "home-village"
             entity_slug = slug(str(row.get("name") or item["name"]))
             prefix = f"{group}/{village_dir}/{entity_slug}/"
