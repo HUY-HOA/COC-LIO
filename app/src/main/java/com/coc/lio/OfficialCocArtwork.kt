@@ -191,7 +191,7 @@ internal object OfficialCocArtwork {
 
         val title = selected.optString("title").takeIf { it.isNotBlank() }
         val declaredBase = title?.let(::titleBase)
-        if (declaredBase != null && declaredBase != normalizedBase) {
+        if (declaredBase != normalizedBase) {
             return OfficialArtworkResolution(
                 dataId = dataId,
                 requestedLevel = requestedLevel,
