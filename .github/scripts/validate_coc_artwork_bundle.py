@@ -212,6 +212,22 @@ def main() -> None:
                 f"{provider}/{source_type}"
             )
 
+    cosmetic_icon_index = manifest.get("cosmetic_icon_index", {})
+    for category in ("skins", "sceneries"):
+        id_index = cosmetic_icon_index.get(category, {})
+        coverage = cosmetic_icon_coverage.get(category, {})
+        if len(id_index) != coverage.get("items_with_icon", -1):
+            fail(f"{category} ID-to-icon index does not match reported coverage.")
+        for data_id, icon_path in id_index.items():
+            if (
+                not str(data_id).isdigit()
+                or not isinstance(icon_path, str)
+                or not icon_path.startswith(f"{category}/")
+                or not icon_path.endswith("/icon.webp")
+                or icon_path not in set(library_paths)
+            ):
+                fail(f"Invalid {category} icon index entry: {data_id} -> {icon_path}")
+
     missing_archive_paths = []
     corrupt_images = []
     oversize_images = []
