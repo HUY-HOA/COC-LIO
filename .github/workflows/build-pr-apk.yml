@@ -1,9 +1,8 @@
 name: Build signed COC-LIO APK for owner PR
 
+# Manual only. No preview/release APK is built automatically from pull-request updates.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -104,5 +103,5 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-# Owner requested BUILD APK for PR #54. This workflow only uploads an artifact;
-# it never publishes a GitHub Release or merges the pull request.
+# Run this workflow only after the owner explicitly requests BUILD APK.
+# It uploads a preview artifact only; it never publishes a GitHub Release.
