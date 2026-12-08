@@ -1,7 +1,10 @@
 name: Build signed COC-LIO APK for owner PR
 
-# Manual only. No preview/release APK is built automatically from pull-request updates.
+# Pull requests trigger a skipped preview job only. An APK can be built only by manual dispatch.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/coc-data-artwork-audit' && github.event.pull_request.user.login == 'HUY-HOA'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/coc-data-artwork-audit'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
