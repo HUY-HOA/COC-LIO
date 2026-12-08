@@ -89,8 +89,9 @@ internal object CocArtworkBundle {
             try {
                 descriptor = context.assets.openFd(BUNDLE_ASSET)
                 if (descriptor.length < 0L || offset + size > descriptor.length) return null
-                source = FileInputStream(descriptor.fileDescriptor)
-                source.channel.position(descriptor.startOffset + offset)
+                val input = FileInputStream(descriptor.fileDescriptor)
+                source = input
+                input.channel.position(descriptor.startOffset + offset)
 
                 val digest = MessageDigest.getInstance("SHA-256")
                 FileOutputStream(temporary).use { output ->
@@ -98,7 +99,7 @@ internal object CocArtworkBundle {
                     var remaining = size
                     while (remaining > 0L) {
                         val requested = minOf(buffer.size.toLong(), remaining).toInt()
-                        val count = source.read(buffer, 0, requested)
+                        val count = input.read(buffer, 0, requested)
                         if (count <= 0) error("Unexpected end of embedded artwork bundle.")
                         output.write(buffer, 0, count)
                         digest.update(buffer, 0, count)
