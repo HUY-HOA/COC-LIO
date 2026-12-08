@@ -18,7 +18,7 @@ There is no nearest-level fallback. A Home Village image cannot be assigned to a
 
 ## Image library coverage
 
-The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 contains 2,914 curated image records in 29 categories. COC-LIO keeps the curated image library but removes all 74 scenery thumbnail files. It adds the two separately published scenery icons for Money in the Bank and Cosmic Portals, for a total of 2,842 library records after generation. Hero skins and sceneries use only `icon.webp`; they never use preview images or thumbnails. The 18 previously missing hero-skin icons are now sourced from the official v19.32.2 game-client fingerprint as `image/skin_icons/*.sctx`, verified against each fingerprint SHA-1, decoded to PNG during CI, then optimized and embedded as WebP.
+The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 contains 2,914 curated image records in 29 categories. COC-LIO keeps the curated image library but removes all 74 scenery thumbnail files. It adds the two separately published scenery icons for Money in the Bank and Cosmic Portals, for a total of 2,860 library records after generation (including 18 official game-client skin icons). Hero skins and sceneries use only `icon.webp`; they never use preview images or thumbnails. The 18 previously missing hero-skin icons are now sourced from the official v19.32.2 game-client fingerprint as `image/skin_icons/*.sctx`, verified against each fingerprint SHA-1, decoded to PNG during CI, then optimized and embedded as WebP.
 
 Current comparison against the pinned ClashKing `static_data.json`, the official game-client skin icon textures, and the two exact additional scenery icons:
 
