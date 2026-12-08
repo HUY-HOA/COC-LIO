@@ -102,7 +102,8 @@ internal object CocArtworkLibrary {
                                         }
                                     }
                                 }
-                            }                        }
+                            })
+                        }
                     }
                     cachedAssets = parsed
                 }
