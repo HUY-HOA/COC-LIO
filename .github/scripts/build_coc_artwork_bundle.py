@@ -156,6 +156,10 @@ def build_cosmetic_icon_coverage(static_data: dict, library: list[dict]) -> dict
             "coverage_percent": round(100 * len(matched) / len(rows), 2) if rows else 100.0,
             "missing_items": missing,
             "unmatched_icon_paths": orphan_paths,
+            "id_to_icon": {
+                str(item["dataId"]): item["iconPath"]
+                for item in matched if item.get("dataId") is not None
+            },
         }
     return result
 
@@ -741,6 +745,10 @@ def main() -> None:
         "missing_catalog_ids": missing_ids, "missing_catalog_slots": missing,
         "source_counts": source_counts, "resources": resources,
         "cosmetic_icon_coverage": cosmetic_icon_coverage,
+        "cosmetic_icon_index": {
+            category: coverage["id_to_icon"]
+            for category, coverage in cosmetic_icon_coverage.items()
+        },
         "catalog": catalogue_out, "library": library,
         "archive_entries": archive_entries,
         "bundle_sha256": digest(ZIP_PATH.read_bytes()),
