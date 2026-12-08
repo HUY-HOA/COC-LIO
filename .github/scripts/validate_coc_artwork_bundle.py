@@ -174,6 +174,31 @@ def main() -> None:
     if missing_categories:
         fail(f"Required image categories missing from library: {sorted(missing_categories)}")
 
+    # Skins and sceneries must use their icon.webp only. Thumbnails/previews are
+    # intentionally excluded from the APK and must never become fallbacks.
+    cosmetic_non_icons = [
+        record.get("path")
+        for record in library
+        if record.get("category") in {"skins", "sceneries"}
+        and PurePosixPath(record.get("path", "")).name.casefold() != "icon.webp"
+    ]
+    if cosmetic_non_icons:
+        fail(
+            "Cosmetic library contains non-icon artwork (thumbnail/preview forbidden): "
+            f"{cosmetic_non_icons[:20]}"
+        )
+
+    cosmetic_icon_coverage = manifest.get("cosmetic_icon_coverage", {})
+    for category in ("skins", "sceneries"):
+        coverage = cosmetic_icon_coverage.get(category, {})
+        static_count = coverage.get("static_item_count")
+        with_icon = coverage.get("items_with_icon")
+        missing_count = coverage.get("items_missing_icon")
+        if not all(isinstance(value, int) for value in (static_count, with_icon, missing_count)):
+            fail(f"Missing/invalid {category} icon coverage report.")
+        elif with_icon + missing_count != static_count:
+            fail(f"{category} icon coverage totals do not reconcile.")
+
     library_paths = [record.get("path") for record in library]
     if len(library_paths) != len(set(library_paths)):
         fail("Duplicate source paths exist in the library manifest.")
@@ -318,6 +343,8 @@ def main() -> None:
         "catalogue_items": len(catalogue),
         "catalogue_items_with_images": sum(bool(item.get("images")) for item in catalogue.values()),
         "category_counts": dict(category_counts),
+        "cosmetic_icon_coverage": cosmetic_icon_coverage,
+        "cosmetic_non_icon_assets": len(cosmetic_non_icons),
         "catalogue_source_counts": manifest.get("source_counts"),
         "catalogue_missing_ids": manifest.get("missing_catalog_ids", []),
         "catalogue_missing_slots": manifest.get("missing_catalog_slots", []),
@@ -330,6 +357,15 @@ def main() -> None:
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    for category in ("skins", "sceneries"):
+        coverage = cosmetic_icon_coverage.get(category, {})
+        if coverage.get("items_missing_icon", 0):
+            print(
+                f"WARNING: {category}: {coverage.get('items_with_icon', 0)}/"
+                f"{coverage.get('static_item_count', 0)} static items have an icon; "
+                "no thumbnail/preview fallback will be used.",
+                file=sys.stderr,
+            )
     if ERRORS:
         for error in ERRORS:
             print("ERROR:", error, file=sys.stderr)
