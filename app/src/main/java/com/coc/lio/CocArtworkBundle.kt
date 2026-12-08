@@ -87,11 +87,12 @@ internal object CocArtworkBundle {
             var descriptor: AssetFileDescriptor? = null
             var source: FileInputStream? = null
             try {
-                descriptor = context.assets.openFd(BUNDLE_ASSET)
-                if (descriptor.length < 0L || offset + size > descriptor.length) return null
-                val input = FileInputStream(descriptor.fileDescriptor)
+                val assetDescriptor = context.assets.openFd(BUNDLE_ASSET)
+                descriptor = assetDescriptor
+                if (assetDescriptor.length < 0L || offset + size > assetDescriptor.length) return null
+                val input = FileInputStream(assetDescriptor.fileDescriptor)
                 source = input
-                input.channel.position(descriptor.startOffset + offset)
+                input.channel.position(assetDescriptor.startOffset + offset)
 
                 val digest = MessageDigest.getInstance("SHA-256")
                 FileOutputStream(temporary).use { output ->
