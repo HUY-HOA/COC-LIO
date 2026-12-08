@@ -3,6 +3,8 @@ package com.coc.lio
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +23,6 @@ import coil.request.ImageRequest
 import com.coc.lio.data.CocUpgradeCatalog
 import com.coc.lio.data.VillageItem
 import java.io.File
-import java.net.URI
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,37 +32,27 @@ internal data class OfficialArtworkResolution(
     val resolvedLevel: Int?,
     val assetType: String?,
     val verificationStatus: String,
-    val url: String? = null,
+    val assetPath: String? = null,
+    val sha256: String? = null,
     val sourceProvider: String? = null,
     val sourceType: String? = null,
-    val sourceUrl: String? = null,
-    val assetId: Long? = null,
     val title: String? = null
 ) {
     val isVerified: Boolean
-        get() = verificationStatus == "VERIFIED" && !url.isNullOrBlank()
+        get() = verificationStatus == "VERIFIED" &&
+            assetPath?.matches(Regex("""^images/[0-9a-f]{64}\.webp$""")) == true &&
+            sha256?.matches(Regex("[0-9a-f]{64}")) == true
 }
 
 /**
- * Resolves only exact item/Base/category/role/level mappings.
- *
- * It intentionally does not fall back to level 1, a neighboring level,
- * an entity portrait, a transformed form, or the first available image.
+ * Resolves exact item/Base/category/role/level mappings from the bundled pack.
+ * No neighbouring-level or cross-village fallback is permitted.
  */
 internal object OfficialCocArtwork {
-    private const val MANIFEST_FILE = "coc_official_artwork.json"
-
-    private val allowedHosts = setOf(
-        "media.ffycdn.net",
-        "sc-clashofclans.zendesk.com",
-        "support.supercell.com",
-        "clashofclans.inbox.supercell.com"
-    )
-
-    private val allowedSourceTypes = setOf(
-        "official_fankit",
-        "official_supercell_support",
-        "official_supercell_blog"
+    private const val MANIFEST_FILE = "coc_artwork_bundle.json"
+    private val entityIconCategories = setOf(
+        "troop", "siege-machine", "squad", "spell", "hero",
+        "pet", "hero-equipment", "guardian"
     )
 
     @Volatile
@@ -76,8 +67,8 @@ internal object OfficialCocArtwork {
             cachedImageLoader ?: ImageLoader.Builder(context.applicationContext)
                 .diskCache {
                     DiskCache.Builder()
-                        .directory(File(context.cacheDir, "official-coc-artwork"))
-                        .maxSizeBytes(128L * 1024L * 1024L)
+                        .directory(File(context.cacheDir, "coc-artwork-coil"))
+                        .maxSizeBytes(96L * 1024L * 1024L)
                         .build()
                 }
                 .build()
@@ -91,24 +82,13 @@ internal object OfficialCocArtwork {
             cachedManifest ?: runCatching {
                 context.assets.open(MANIFEST_FILE).bufferedReader().use { reader ->
                     JSONObject(reader.readText())
+                }.also { parsed ->
+                    require(parsed.optInt("schema_version") == 1)
+                    require(parsed.optString("bundle_file") == "coc_artwork_bundle.zip")
+                    cachedManifest = parsed
                 }
-            }.getOrNull()?.also { cachedManifest = it }
+            }.getOrNull()
         }
-    }
-
-    /**
-     * FanKit source URLs may retain the literal "{width}" template token.
-     * Replace only that token for URI validation; keep the original URL as provenance.
-     */
-    private fun approvedUrl(value: String?): String? {
-        val url = value?.takeIf { it.isNotBlank() } ?: return null
-        val parseableUrl = url.replace("{width}", "384")
-        val uri = runCatching { URI(parseableUrl) }.getOrNull() ?: return null
-        val host = uri.host?.lowercase() ?: return null
-        if (!uri.scheme.equals("https", ignoreCase = true) || host !in allowedHosts) return null
-        if (uri.userInfo != null || (uri.port != -1 && uri.port != 443) || uri.fragment != null) return null
-        if (host == "media.ffycdn.net" && !uri.path.orEmpty().startsWith("/eu/supercell/")) return null
-        return url
     }
 
     private fun titleBase(title: String): String? {
@@ -122,14 +102,13 @@ internal object OfficialCocArtwork {
         }
     }
 
-    private fun isAmbiguousMultiLevelTitle(title: String): Boolean =
-        Regex("(?i)(?:^|_)(?:level|lvl)_?\\d+(?:_\\d+)+$").containsMatchIn(title)
-
-    private fun isTransformedFormTitle(title: String): Boolean {
-        val normalized = title.lowercase()
-        return normalized.contains("druid") && normalized.contains("bear") ||
-            normalized.contains("transformed_form") ||
-            normalized.contains("transformedform")
+    private fun validSource(provider: String, type: String): Boolean = when (provider) {
+        "Supercell" -> type in setOf(
+            "official_fankit", "official_supercell_support", "official_supercell_blog"
+        )
+        "ClashKing" -> type == "clashking_assets"
+        "chiefpansancolt/clash-of-clans-data" -> type == "legacy_clash_data"
+        else -> false
     }
 
     internal fun resolveFromManifest(
@@ -139,22 +118,22 @@ internal object OfficialCocArtwork {
         expectedCategory: String,
         requestedLevel: Int?
     ): OfficialArtworkResolution {
-        val itemRecord = manifest
-            ?.optJSONObject("items")
-            ?.optJSONObject(dataId.toString())
+        if (manifest?.optInt("schema_version") != 1) {
+            return OfficialArtworkResolution(dataId, requestedLevel, null, null, "INVALID_MANIFEST")
+        }
+        val itemRecord = manifest.optJSONObject("catalog")?.optJSONObject(dataId.toString())
             ?: return OfficialArtworkResolution(dataId, requestedLevel, null, null, "NOT_AVAILABLE")
 
         val normalizedBase = expectedBase.trim().lowercase()
+        val normalizedCategory = expectedCategory.trim().lowercase()
         val manifestBase = itemRecord.optString("base").trim().lowercase()
         val manifestCategory = itemRecord.optString("category").trim().lowercase()
         if (normalizedBase !in setOf("home", "builder") ||
             manifestBase != normalizedBase ||
             manifestCategory.isBlank() ||
-            manifestCategory != expectedCategory.trim().lowercase()
+            manifestCategory != normalizedCategory
         ) {
-            return OfficialArtworkResolution(
-                dataId, requestedLevel, null, null, "INVALID_MAPPING"
-            )
+            return OfficialArtworkResolution(dataId, requestedLevel, null, null, "INVALID_MAPPING")
         }
 
         if (itemRecord.optString("availability") != "AVAILABLE") {
@@ -168,18 +147,22 @@ internal object OfficialCocArtwork {
             .asSequence()
             .mapNotNull { images.optJSONObject(it) }
             .firstOrNull { image ->
-                val hasLevel = image.has("level") && !image.isNull("level")
+                val hasLevel = !image.isNull("level") && image.has("level")
                 val roleMatches = if (requestedLevel == null) {
                     !hasLevel && image.optString("assetType") == "ENTITY_ICON"
                 } else {
-                    hasLevel &&
+                    val exactLevel = hasLevel &&
                         image.optInt("level", -1) == requestedLevel &&
-                        image.optString("assetType") == "LEVEL_ARTWORK" &&
-                        image.optString("progressionType", "NORMAL") == "NORMAL" &&
-                        !isAmbiguousMultiLevelTitle(image.optString("title")) &&
-                        !isTransformedFormTitle(image.optString("title"))
+                        image.optString("assetType") == "LEVEL_ARTWORK"
+                    val validGenericIcon = normalizedCategory in entityIconCategories &&
+                        !hasLevel && image.optString("assetType") == "ENTITY_ICON"
+                    exactLevel || validGenericIcon
                 }
-                roleMatches && image.optString("verificationStatus") == "VERIFIED"
+                roleMatches &&
+                    image.optInt("dataId", -1) == dataId &&
+                    image.optString("base").trim().lowercase() == normalizedBase &&
+                    image.optString("category").trim().lowercase() == normalizedCategory &&
+                    image.optString("verificationStatus") == "VERIFIED"
             }
             ?: return OfficialArtworkResolution(
                 dataId = dataId,
@@ -189,72 +172,53 @@ internal object OfficialCocArtwork {
                 verificationStatus = if (requestedLevel == null) "NO_ENTITY_ICON" else "MISSING_LEVEL_ARTWORK"
             )
 
+        val assetPath = selected.optString("assetPath").takeIf {
+            it.matches(Regex("""^images/[0-9a-f]{64}\.webp$"""))
+        }
+        val checksum = selected.optString("sha256").takeIf {
+            it.matches(Regex("[0-9a-f]{64}"))
+        }
+        val sourceProvider = selected.optString("sourceProvider")
+        val sourceType = selected.optString("sourceType")
         val title = selected.optString("title").takeIf { it.isNotBlank() }
-        val declaredBase = title?.let(::titleBase)
-        if (declaredBase != normalizedBase) {
+
+        if (sourceProvider == "Supercell" && title != null && titleBase(title) != normalizedBase) {
             return OfficialArtworkResolution(
-                dataId = dataId,
-                requestedLevel = requestedLevel,
-                resolvedLevel = null,
-                assetType = selected.optString("assetType").takeIf { it.isNotBlank() },
-                verificationStatus = "INVALID_MAPPING",
-                title = title
+                dataId, requestedLevel, null, selected.optString("assetType"),
+                "INVALID_MAPPING", sourceProvider = sourceProvider, sourceType = sourceType, title = title
             )
         }
 
-        val sourceProvider = selected.optString("sourceProvider").takeIf { it.isNotBlank() }
-        val sourceType = selected.optString("sourceType").takeIf { it.isNotBlank() }
-        val sourceUrl = approvedUrl(selected.optString("sourceUrl"))
-        val url = approvedUrl(selected.optString("url"))
-        val verificationStatus = selected.optString("verificationStatus")
-
-        if (sourceProvider != "Supercell" ||
-            sourceType == null ||
-            sourceType !in allowedSourceTypes ||
-            sourceUrl == null ||
-            url == null ||
-            verificationStatus != "VERIFIED"
+        if (assetPath == null || checksum == null ||
+            assetPath.substringAfterLast('/').removeSuffix(".webp") != checksum ||
+            !validSource(sourceProvider, sourceType)
         ) {
             return OfficialArtworkResolution(
-                dataId = dataId,
-                requestedLevel = requestedLevel,
-                resolvedLevel = null,
-                assetType = selected.optString("assetType").takeIf { it.isNotBlank() },
-                verificationStatus = "INVALID_SOURCE",
-                sourceProvider = sourceProvider,
-                sourceType = sourceType,
-                sourceUrl = sourceUrl,
-                assetId = selected.optLong("assetId", -1L).takeIf { it > 0L },
-                title = title
+                dataId, requestedLevel, null, selected.optString("assetType"),
+                "INVALID_SOURCE", sourceProvider = sourceProvider, sourceType = sourceType, title = title
             )
         }
 
-        val resolvedLevel = if (selected.isNull("level")) null else selected.optInt("level")
         return OfficialArtworkResolution(
             dataId = dataId,
             requestedLevel = requestedLevel,
-            resolvedLevel = resolvedLevel,
+            resolvedLevel = if (selected.isNull("level")) null else selected.optInt("level"),
             assetType = selected.optString("assetType"),
             verificationStatus = "VERIFIED",
-            url = url,
+            assetPath = assetPath,
+            sha256 = checksum,
             sourceProvider = sourceProvider,
             sourceType = sourceType,
-            sourceUrl = sourceUrl,
-            assetId = selected.optLong("assetId", -1L).takeIf { it > 0L },
             title = title
         )
     }
 
     fun resolve(context: Context, item: VillageItem): OfficialArtworkResolution {
         val catalogEntry = CocUpgradeCatalog.all(context)[item.dataId]
-            ?: return OfficialArtworkResolution(
-                item.dataId, item.level, null, null, "INVALID_MAPPING"
-            )
+            ?: return OfficialArtworkResolution(item.dataId, item.level, null, null, "INVALID_MAPPING")
 
         if (catalogEntry.base != item.base) {
-            return OfficialArtworkResolution(
-                item.dataId, item.level, null, null, "INVALID_MAPPING"
-            )
+            return OfficialArtworkResolution(item.dataId, item.level, null, null, "INVALID_MAPPING")
         }
 
         return resolveFromManifest(
@@ -266,21 +230,23 @@ internal object OfficialCocArtwork {
         )
     }
 
-    fun imageUrl(context: Context, item: VillageItem): String? =
-        resolve(context, item).takeIf { it.isVerified }?.url
-
-    fun resourceImageUrl(context: Context, resourceKey: String): String? =
-        approvedUrl(
-            manifest(context)
-                ?.optJSONObject("resources")
-                ?.optString(resourceKey)
-        )
+    fun resourceAsset(context: Context, resourceKey: String): Pair<String, String>? {
+        val resource = manifest(context)?.optJSONObject("resources")?.optJSONObject(resourceKey) ?: return null
+        if (resource.optString("verificationStatus") != "VERIFIED" ||
+            resource.optString("sourceProvider") != "Supercell" ||
+            resource.optString("sourceType") != "official_fankit"
+        ) return null
+        val path = resource.optString("assetPath")
+        val checksum = resource.optString("sha256")
+        if (!path.matches(Regex("""^images/[0-9a-f]{64}\.webp$""")) ||
+            !checksum.matches(Regex("[0-9a-f]{64}")) ||
+            path.substringAfterLast('/').removeSuffix(".webp") != checksum
+        ) return null
+        return path to checksum
+    }
 }
 
-/**
- * Shows exact official artwork. Missing or invalid artwork uses a neutral,
- * accessible placeholder while preserving the requested image bounds.
- */
+/** Displays verified local artwork extracted from the APK's embedded pack. */
 @Composable
 internal fun CocCatalogArtwork(
     item: VillageItem,
@@ -290,41 +256,50 @@ internal fun CocCatalogArtwork(
     val resolution = remember(item.dataId, item.base, item.level) {
         OfficialCocArtwork.resolve(context, item)
     }
+    val artworkFile by produceState<File?>(
+        initialValue = null,
+        resolution.assetPath,
+        resolution.sha256
+    ) {
+        value = if (resolution.isVerified) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                CocArtworkBundle.materialize(context, resolution.assetPath, resolution.sha256)
+            }
+        } else {
+            null
+        }
+    }
 
-    if (resolution.isVerified && resolution.url != null) {
-        val imageRequest = remember(resolution.url) {
+    if (artworkFile != null && resolution.isVerified) {
+        val imageRequest = remember(artworkFile) {
             ImageRequest.Builder(context)
-                .data(resolution.url)
+                .data(artworkFile)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .diskCachePolicy(CachePolicy.ENABLED)
-                .networkCachePolicy(CachePolicy.ENABLED)
                 .build()
         }
         AsyncImage(
             model = imageRequest,
             imageLoader = OfficialCocArtwork.imageLoader(context),
-            contentDescription = buildString {
-                append(item.name)
-                item.level?.let { append(" — cấp $it") }
-                append(" — ")
-                append(resolution.assetType)
-            },
+            contentDescription = item.name + (item.level?.let { " — cấp " + it } ?: ""),
             contentScale = ContentScale.Fit,
             modifier = modifier
         )
     } else {
         Box(
             modifier = modifier.semantics {
-                contentDescription = if (item.level == null) {
-                    "${item.name} — chưa có ảnh đại diện đã xác minh"
+                contentDescription = if (resolution.isVerified) {
+                    item.name + " — đang mở ảnh offline"
+                } else if (item.level == null) {
+                    item.name + " — chưa có ảnh đại diện đã xác minh"
                 } else {
-                    "${item.name} cấp ${item.level} — chưa có artwork cấp đã xác minh"
+                    item.name + " cấp " + item.level + " — chưa có artwork cấp đã xác minh"
                 }
             },
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "ẢNH\nCHƯA CÓ",
+                text = if (resolution.isVerified) "…" else "ẢNH\nCHƯA CÓ",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 8.sp,
                 lineHeight = 9.sp
