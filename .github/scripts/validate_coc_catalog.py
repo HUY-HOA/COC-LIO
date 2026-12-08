@@ -419,7 +419,7 @@ if not official_artwork_file.is_file():
     fail("Thiếu bộ phân giải ảnh Supercell OfficialCocArtwork.kt")
 else:
     artwork_source = official_artwork_file.read_text(encoding="utf-8")
-    for required in ("coc_official_artwork.json", "OfficialCocArtwork.resolve(context, item)", "MISSING_LEVEL_ARTWORK", "AsyncImage(", "media.ffycdn.net"):
+    for required in ("coc_official_artwork.json", "OfficialCocArtwork.resolve(context, item)", "MISSING_LEVEL_ARTWORK", "expectedBase", "expectedCategory", "CocUpgradeCatalog.all(context)", "AsyncImage(", "media.ffycdn.net"):
         if required not in artwork_source:
             fail(f"OfficialCocArtwork.kt thiếu cơ chế ảnh Supercell từ xa: {required}")
     for forbidden in ("AnimatedCocVillageIcon(", "fallbackIconRes", "getIdentifier(", "painterResource("):
@@ -453,56 +453,120 @@ else:
                 valid_levels = {
                     row.get("level")
                     for row in game_record.get("levels", [])
-                    if isinstance(row, dict) and isinstance(row.get("level"), int)
+                    if isinstance(row, dict)
+                    and isinstance(row.get("level"), int)
+                    and row.get("supercharge") is not True
                 }
                 verified_count = 0
                 unresolved_count = 0
+                review_count = 0
+                rejected_count = 0
                 for image in images:
                     if not isinstance(image, dict):
                         fail(f"Runtime artwork {data_id}: bản ghi ảnh không hợp lệ")
                         continue
                     level = image.get("level")
-                    if level is None:
+                    title = str(image.get("title") or "")
+                    has_home = re.search(r"(?:^|_)HV(?:_|$)", title, re.I) is not None
+                    has_builder = re.search(r"(?:^|_)BB(?:_|$)", title, re.I) is not None
+                    if has_home and has_builder:
+                        declared_base = "MIXED"
+                    elif has_home:
+                        declared_base = "home"
+                    elif has_builder:
+                        declared_base = "builder"
+                    else:
+                        declared_base = None
+                    item_base = game_record.get("base")
+
+                    is_transformed = (
+                        ("druid" in title.casefold() and "bear" in title.casefold())
+                        or "transformed_form" in title.casefold()
+                        or "transformedform" in title.casefold()
+                    )
+                    is_ambiguous = re.search(
+                        r"_(?:level|lvl)_?\d+(?:_\d+)+$", title, re.I
+                    ) is not None
+
+                    if is_transformed:
+                        expected_type = "TRANSFORMED_FORM"
+                        expected_image_status = "NEEDS_REVIEW"
+                        if image.get("reviewReason") != "TRANSFORMED_FORM_REQUIRES_CONTEXTUAL_MAPPING":
+                            fail(f"Runtime artwork {data_id}: transformed form thiếu review reason")
+                        if image.get("form") != "BEAR":
+                            fail(f"Runtime artwork {data_id}: form Druid Bear phải được ghi rõ")
+                    elif declared_base is not None and declared_base != item_base:
+                        expected_type = "ENTITY_ICON" if level is None else "LEVEL_ARTWORK"
+                        expected_image_status = "REJECTED"
+                        if image.get("rejectionReason") != "ASSET_BASE_MISMATCH":
+                            fail(f"Runtime artwork {data_id}: sai Base phải mang trạng thái REJECTED")
+                    elif is_ambiguous:
+                        expected_type = "UNRESOLVED"
+                        expected_image_status = "NEEDS_REVIEW"
+                        if image.get("reviewReason") != "AMBIGUOUS_MULTI_NUMBER_LEVEL_SUFFIX":
+                            fail(f"Runtime artwork {data_id}: title cấp mơ hồ phải NEEDS_REVIEW")
+                    elif declared_base is None:
+                        expected_type = "ENTITY_ICON" if level is None else "LEVEL_ARTWORK"
+                        expected_image_status = "NEEDS_REVIEW"
+                        if image.get("reviewReason") != "BASE_NOT_DECLARED_REQUIRES_MANUAL_REVIEW":
+                            fail(f"Runtime artwork {data_id}: thiếu bằng chứng Base phải NEEDS_REVIEW")
+                    elif level is None:
                         expected_type = "ENTITY_ICON"
                         expected_image_status = "VERIFIED"
-                    elif not isinstance(level, int) or level not in valid_levels:
+                    elif not isinstance(level, int):
                         expected_type = "UNRESOLVED"
                         expected_image_status = "UNRESOLVED"
-                    else:
+                    elif level in valid_levels:
                         expected_type = "LEVEL_ARTWORK"
                         expected_image_status = "VERIFIED"
+                    else:
+                        expected_type = "UNRESOLVED"
+                        expected_image_status = "UNRESOLVED"
+
                     if image.get("assetType") != expected_type:
                         fail(f"Runtime artwork {data_id}: assetType không khớp level {level}")
                     if image.get("verificationStatus") != expected_image_status:
                         fail(f"Runtime artwork {data_id}: verificationStatus không khớp level {level}")
                     if image.get("sourceProvider") != "Supercell":
                         fail(f"Runtime artwork {data_id}: provider phải là Supercell")
-                    if expected_image_status == "UNRESOLVED":
+                    if expected_image_status == "VERIFIED":
+                        verified_count += 1
+                    elif expected_image_status == "UNRESOLVED":
                         unresolved_count += 1
                         if image.get("unresolvedReason") != "FANKIT_LEVEL_NOT_PRESENT_IN_GAME_CATALOG":
                             fail(f"Runtime artwork {data_id}: thiếu unresolvedReason cho level {level}")
-                    else:
-                        verified_count += 1
+                    elif expected_image_status == "NEEDS_REVIEW":
+                        review_count += 1
+                    elif expected_image_status == "REJECTED":
+                        rejected_count += 1
                     if not image.get("sourceType") or not image.get("sourceUrl") or not image.get("url"):
                         fail(f"Runtime artwork {data_id}: thiếu metadata nguồn hoặc URL")
 
                 expected_availability = "AVAILABLE" if verified_count else "NOT_AVAILABLE"
                 if record.get("availability") != expected_availability:
                     fail(f"Runtime artwork {data_id}: sai availability")
-                if verified_count and unresolved_count:
+                if verified_count and (unresolved_count or review_count or rejected_count):
                     expected_item_status = "PARTIALLY_VERIFIED"
                 elif verified_count:
                     expected_item_status = "VERIFIED"
+                elif review_count:
+                    expected_item_status = "NEEDS_REVIEW"
                 elif unresolved_count:
                     expected_item_status = "UNRESOLVED"
+                elif rejected_count:
+                    expected_item_status = "REJECTED"
                 else:
                     expected_item_status = "NOT_AVAILABLE"
                 if record.get("verificationStatus") != expected_item_status:
                     fail(f"Runtime artwork {data_id}: sai verificationStatus")
-                if record.get("verifiedImageCount") != verified_count:
-                    fail(f"Runtime artwork {data_id}: sai verifiedImageCount")
-                if record.get("unresolvedImageCount") != unresolved_count:
-                    fail(f"Runtime artwork {data_id}: sai unresolvedImageCount")
+                for key, expected in (
+                    ("verifiedImageCount", verified_count),
+                    ("unresolvedImageCount", unresolved_count),
+                    ("needsReviewImageCount", review_count),
+                    ("rejectedImageCount", rejected_count),
+                ):
+                    if record.get(key) != expected:
+                        fail(f"Runtime artwork {data_id}: sai {key}")
     except (OSError, json.JSONDecodeError) as error:
         fail(f"Không đọc được runtime artwork manifest: {error}")
 
