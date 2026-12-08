@@ -13262,6 +13262,12 @@
   },
   "unmatched": [
     {
+      "dataId": 1000033,
+      "name": "Wall",
+      "category": "wall",
+      "base": "builder"
+    },
+    {
       "dataId": 1000037,
       "name": "Gold Mine",
       "category": "resource",
@@ -13286,8 +13292,32 @@
       "base": "builder"
     },
     {
+      "dataId": 1000047,
+      "name": "B.O.T.O’s Shack",
+      "category": "other",
+      "base": "builder"
+    },
+    {
+      "dataId": 1000071,
+      "name": "Hero Hall",
+      "category": "army",
+      "base": "home"
+    },
+    {
       "dataId": 1000079,
       "name": "Multi-Gear Tower",
+      "category": "defense",
+      "base": "home"
+    },
+    {
+      "dataId": 1000089,
+      "name": "Firespitter",
+      "category": "defense",
+      "base": "home"
+    },
+    {
+      "dataId": 1000097,
+      "name": "Crafting Station",
       "category": "defense",
       "base": "home"
     },
@@ -13295,6 +13325,132 @@
       "dataId": 1000102,
       "name": "Super Wizard Tower",
       "category": "defense",
+      "base": "home"
+    },
+    {
+      "dataId": 1000105,
+      "name": "Guardian Shrine",
+      "category": "army",
+      "base": "home"
+    },
+    {
+      "dataId": 1000106,
+      "name": "Squad Barracks",
+      "category": "army",
+      "base": "home"
+    },
+    {
+      "dataId": 1000107,
+      "name": "Spiky Tower",
+      "category": "defense",
+      "base": "home"
+    },
+    {
+      "dataId": 1000108,
+      "name": "Firecracker Tower",
+      "category": "defense",
+      "base": "home"
+    },
+    {
+      "dataId": 4000023,
+      "name": "Baby Dragon",
+      "category": "troop",
+      "base": "home"
+    },
+    {
+      "dataId": 4000052,
+      "name": "Battle Blimp",
+      "category": "siege-machine",
+      "base": "home"
+    },
+    {
+      "dataId": 4000109,
+      "name": "Ruin Witch",
+      "category": "troop",
+      "base": "home"
+    },
+    {
+      "dataId": 4000123,
+      "name": "Druid",
+      "category": "troop",
+      "base": "home"
+    },
+    {
+      "dataId": 4000132,
+      "name": "Thrower",
+      "category": "troop",
+      "base": "home"
+    },
+    {
+      "dataId": 4000135,
+      "name": "Troop Launcher",
+      "category": "siege-machine",
+      "base": "home"
+    },
+    {
+      "dataId": 4000177,
+      "name": "Meteor Golem",
+      "category": "troop",
+      "base": "home"
+    },
+    {
+      "dataId": 4000188,
+      "name": "Sky Wagon",
+      "category": "siege-machine",
+      "base": "home"
+    },
+    {
+      "dataId": 4000195,
+      "name": "Barch Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000196,
+      "name": "Giant Wizard Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000197,
+      "name": "Wall Breaker Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000198,
+      "name": "Minion Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000199,
+      "name": "Balloon Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000200,
+      "name": "Golem Witch Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000201,
+      "name": "Hog Rider Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000202,
+      "name": "Miner Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
+      "dataId": 4000203,
+      "name": "Healer Squad",
+      "category": "squad",
       "base": "home"
     },
     {
@@ -13310,14 +13466,224 @@
       "base": "home"
     },
     {
+      "dataId": 4000206,
+      "name": "Baby Dragon Squad",
+      "category": "squad",
+      "base": "home"
+    },
+    {
       "dataId": 12000020,
       "name": "Giga Bomb",
       "category": "trap",
       "base": "home"
     },
     {
+      "dataId": 26000123,
+      "name": "Angry Spell",
+      "category": "spell",
+      "base": "home"
+    },
+    {
+      "dataId": 26000153,
+      "name": "Heroic Spell",
+      "category": "spell",
+      "base": "home"
+    },
+    {
+      "dataId": 28000006,
+      "name": "Minion Prince",
+      "category": "hero",
+      "base": "home"
+    },
+    {
+      "dataId": 28000007,
+      "name": "Dragon Duke",
+      "category": "hero",
+      "base": "home"
+    },
+    {
+      "dataId": 73000017,
+      "name": "Greedy Raven",
+      "category": "pet",
+      "base": "home"
+    },
+    {
+      "dataId": 90000000,
+      "name": "Barbarian Puppet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000001,
+      "name": "Rage Vial",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000002,
+      "name": "Archer Puppet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000003,
+      "name": "Invisibility Vial",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000004,
+      "name": "Eternal Tome",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000005,
+      "name": "Life Gem",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000006,
+      "name": "Seeking Shield",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000007,
+      "name": "Royal Gem",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000008,
+      "name": "Earthquake Boots",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000009,
+      "name": "Hog Rider Puppet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000010,
+      "name": "Giant Gauntlet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000011,
+      "name": "Vampstache",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000012,
+      "name": "Haste Vial",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000013,
+      "name": "Rocket Spear",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000014,
+      "name": "Spiky Ball",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000015,
+      "name": "Frozen Arrow",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000016,
+      "name": "Electro Fangs",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000017,
+      "name": "Giant Arrow",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000019,
+      "name": "Heroic Torch",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000020,
+      "name": "Healer Puppet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000022,
+      "name": "Fireball",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000024,
+      "name": "Rage Gem",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000032,
+      "name": "Snake Bracelet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000034,
+      "name": "Healing Tome",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000035,
+      "name": "Dark Crown",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000039,
+      "name": "Magic Mirror",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000040,
+      "name": "Electro Boots",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000041,
+      "name": "Lavaloon Puppet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
       "dataId": 90000042,
       "name": "Henchmen Puppet",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000043,
+      "name": "Dark Orb",
       "category": "hero-equipment",
       "base": "home"
     },
@@ -13334,8 +13700,56 @@
       "base": "home"
     },
     {
+      "dataId": 90000048,
+      "name": "Action Figure",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000049,
+      "name": "Meteor Staff",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000050,
+      "name": "Frost Flake",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000051,
+      "name": "Stick Horse",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000052,
+      "name": "Fire Heart",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000053,
+      "name": "Rocket Backpack",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
       "dataId": 90000056,
       "name": "Stun Blaster",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000057,
+      "name": "Flame Blower",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
+      "dataId": 90000059,
+      "name": "Monolith Arrow",
       "category": "hero-equipment",
       "base": "home"
     },
@@ -13346,9 +13760,45 @@
       "base": "home"
     },
     {
+      "dataId": 90000061,
+      "name": "Portal Pendant",
+      "category": "hero-equipment",
+      "base": "home"
+    },
+    {
       "dataId": 93000000,
       "name": "Builder's Apprentice",
       "category": "other",
+      "base": "home"
+    },
+    {
+      "dataId": 93000001,
+      "name": "Lab Assistant",
+      "category": "other",
+      "base": "home"
+    },
+    {
+      "dataId": 93000002,
+      "name": "Prospector",
+      "category": "other",
+      "base": "home"
+    },
+    {
+      "dataId": 107000000,
+      "name": "Longshot",
+      "category": "guardian",
+      "base": "home"
+    },
+    {
+      "dataId": 107000001,
+      "name": "Smasher",
+      "category": "guardian",
+      "base": "home"
+    },
+    {
+      "dataId": 107000008,
+      "name": "Logger",
+      "category": "guardian",
       "base": "home"
     }
   ],
