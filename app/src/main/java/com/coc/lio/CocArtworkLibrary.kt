@@ -103,17 +103,13 @@ internal object CocArtworkLibrary {
         load(context).firstOrNull { it.path == sourcePath }
 
     /**
-     * Selects the representative artwork for a cosmetic preview card.
-     *
-     * Supercell/ClashKing commonly publish an icon for a skin or scenery rather
-     * than a full-size in-game preview. COC-LIO intentionally uses that icon as
-     * the preview image. The thumbnail is only a fallback when icon.webp is
-     * absent. The lookup is restricted to the exact category and item folder.
+     * Returns only the exact item's icon.webp for hero skins and sceneries.
+     * Thumbnails and preview images are deliberately never used as fallbacks.
      *
      * itemFolder can be either "amber_half-time_champion" or
      * "skins/amber_half-time_champion".
      */
-    fun previewAsset(
+    fun iconAsset(
         context: Context,
         category: String,
         itemFolder: String
@@ -126,13 +122,9 @@ internal object CocArtworkLibrary {
         val prefix = if (folder.startsWith("$categoryKey/")) "$folder/"
             else "$categoryKey/$folder/"
 
-        val exactPaths = listOf(
-            prefix + "icon.webp",
-            prefix + "thumbnail.webp",
-            prefix + "preview.webp"
-        )
-        val assets = load(context).associateBy { it.path }
-        return exactPaths.firstNotNullOfOrNull { assets[it] }
+        return load(context).firstOrNull { asset ->
+            asset.path == prefix + "icon.webp" && asset.category == categoryKey
+        }
     }
 
     fun localFile(context: Context, asset: CocArtworkLibraryAsset): File? {
@@ -176,13 +168,12 @@ internal fun CocArtworkLibraryImage(
     }
 }
 
-
 /**
- * Cosmetic preview card image. The skin/scenery icon is deliberately used as
- * the preview artwork; thumbnail.webp is only a same-item fallback.
+ * Displays only the exact skin/scenery icon packaged in the APK.
+ * No thumbnail or preview fallback is allowed.
  */
 @Composable
-internal fun CocCosmeticPreview(
+internal fun CocCosmeticIcon(
     category: String,
     itemFolder: String,
     modifier: Modifier = Modifier,
@@ -190,7 +181,7 @@ internal fun CocCosmeticPreview(
 ) {
     val context = LocalContext.current
     val asset = remember(category, itemFolder) {
-        CocArtworkLibrary.previewAsset(context, category, itemFolder)
+        CocArtworkLibrary.iconAsset(context, category, itemFolder)
     }
     if (asset != null) {
         CocArtworkLibraryImage(
