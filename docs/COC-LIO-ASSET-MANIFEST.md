@@ -67,12 +67,17 @@ Validator cũng kiểm tra đủ 71 `currentMaxLevelOverrides`: mỗi ID phải 
 
 | Chỉ số | Giá trị |
 |---|---:|
+| Chỉ số | Số lượng |
+|---|---:|
 | ID catalog có trong manifest audit | 246 |
-| ID có ít nhất một artwork đã ánh xạ | 231 |
-| ID chưa có artwork khớp chính xác | 15 |
-| Bản ghi artwork theo đối tượng/cấp từ FanKit | 921 |
-| Ảnh cấp đã xác minh khớp catalog | 919 |
-| Ảnh chính thức có level mapping chưa xác minh | 2 |
+| ID có ít nhất một candidate artwork | 231 |
+| ID chưa có candidate artwork | 15 |
+| Bản ghi candidate artwork từ FanKit/nguồn Supercell được liệt kê | 921 |
+| Mapping `VERIFIED` | 783 |
+| Mapping `NEEDS_REVIEW` | 135 |
+| Mapping `UNRESOLVED` | 2 |
+| Mapping `REJECTED` | 1 |
+| ID có ít nhất một mapping `VERIFIED` | 156 |
 | Icon tài nguyên | 9 |
 | Tổng URL artwork/runtime records | 930 |
 
@@ -93,17 +98,25 @@ FanKit có 2 tài nguyên đúng tên đối tượng nhưng tên file chỉ c�
 
 Ghi chú phát hành Supercell ngày 16/11/2026 nêu Archer Tower level 21 là cấp dùng để hợp nhất tạo Firecracker Tower và Dark Elixir Storage có cấp tối đa 14. Do đó không được tự động nhận hai tên file FanKit trên thành cấp trong game. Nguồn: [The Clash of Titans Update Is Rolling Out](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/).
 
-Tổng hợp: vẫn có 231/246 ID có ít nhất một ảnh cấp đã xác minh; trong 921 bản ghi FanKit được chọn, 919 ảnh map cấp hợp lệ và 2 ảnh được giữ ở trạng thái unresolved.
+Tổng hợp sau khi áp dụng rule nghiêm ngặt: 156/246 ID còn ít nhất một mapping `VERIFIED`; trong 921 candidate, 783 mapping được xác minh theo item/Base/role/level, 135 giữ ở `NEEDS_REVIEW`, 2 ở `UNRESOLVED` và 1 ở `REJECTED`.
 
 ### Metadata và quy tắc phân giải
 
-Runtime manifest schema 2 tại `app/src/main/assets/coc_official_artwork.json` giữ đủ 246 ID. Mỗi mục có trạng thái availability; mỗi ảnh có URL, asset ID, tên asset, nguồn, loại nguồn, cấp và trạng thái xác minh. Ảnh chính thức nhưng level không tồn tại trong catalog được gắn `UNRESOLVED`, không được tính vào số ảnh đã xác minh và không được render.
+Runtime manifest schema 2 tại `app/src/main/assets/coc_official_artwork.json` giữ đủ 246 ID. Mỗi item có Base/category/availability; mỗi image record giữ URL, asset ID, title gốc, source type, level, role và trạng thái mapping. Các candidate không đủ bằng chứng vẫn được lưu trong audit/runtime với trạng thái riêng nhưng resolver không render chúng.
 
 - `ENTITY_ICON`: ảnh đại diện không gắn cấp.
-- `LEVEL_ARTWORK`: ảnh được ánh xạ cho một cấp cụ thể.
-- `VERIFIED`: URL và provenance đi qua danh sách nguồn chính thức cho phép.
-- `NOT_AVAILABLE`: chưa có ảnh chính thức đúng đối tượng.
-- `MISSING_LEVEL_ARTWORK`: có dữ liệu của đối tượng nhưng không có ảnh khớp cấp được yêu cầu.
+- `LEVEL_ARTWORK`: artwork gắn với một cấp thường cụ thể.
+- `TRANSFORMED_FORM`: dạng biến hình; không thay thế ảnh cấp thường hoặc portrait.
+- `VERIFIED`: mapping được xác minh theo item, Base, role và level; không đồng nghĩa binary đã được kiểm MIME/kích thước/SHA-256.
+- `NEEDS_REVIEW`: thiếu bằng chứng Base, title level mơ hồ hoặc cần review ngữ cảnh biến hình.
+- `UNRESOLVED`: level/title không khớp dữ liệu catalog hiện tại.
+- `REJECTED`: mapping sai Base hoặc vi phạm invariant.
+- `NOT_AVAILABLE`: chưa có candidate artwork phù hợp.
+- `MISSING_LEVEL_ARTWORK`: request cấp N không có ảnh đúng cấp N.
+
+Resolver đối chiếu `dataId + Base + category + role + level`; Base/category lấy từ catalog hiện hành. Không fallback sang Level 1, cấp gần nhất, ảnh đầu tiên, portrait hoặc Base khác. Asset title không khai báo Base không được render trước khi có bằng chứng khác và review thủ công.
+
+**Giới hạn còn lại:** trạng thái mapping và trạng thái xác minh binary chưa được tách thành đầy đủ asset registry/runtime schema. Các file binary chưa được tải và kiểm MIME, kích thước, content length, SHA-256 theo từng asset. Do đó, không được hiểu `VERIFIED` hiện tại là toàn bộ yêu cầu asset verification đã đạt.
 
 Resolver không được fallback âm thầm về cấp 1 hoặc ảnh đầu tiên. Khi yêu cầu cấp N, chỉ ảnh có `level == N` được chấp nhận; khi yêu cầu ảnh đại diện, chỉ ảnh có `level == null` được chấp nhận.
 
@@ -129,12 +142,12 @@ Fingerprint `19.32.2` có 10.899 mục. Inventory theo phần mở rộng đã �
 ## 4. Thay đổi trong nhánh kiểm toán
 
 1. Di chuyển 71 override `currentMaxLevel` và 4 ngưỡng Town Hall sang `source.json`; Kotlin đọc metadata nguồn duy nhất.
-2. Chuyển runtime artwork manifest sang schema 2, bao gồm cả ID chưa có ảnh và provenance từng ảnh.
-3. Sửa resolver để chỉ trả artwork đúng cấp hoặc entity icon không cấp; không fallback sang ảnh cấp 1/ảnh đầu tiên.
-4. Bổ sung 5 unit tests cho phân giải đúng cấp, ảnh đại diện, cấp thiếu và ID chưa có ảnh.
-5. Mở rộng validator cho 246 ID, trạng thái thiếu, asset type, provenance và metadata max-level.
+2. Giữ runtime artwork manifest schema 2 cho đủ 246 ID và đồng bộ trạng thái candidate.
+3. Sửa resolver exact-match theo dataId/Base/category/role/level; không fallback sang ảnh sai cấp, sai Base hoặc sai role.
+4. Thêm test cho cross-Base, category mismatch, Druid Bear, title đa cấp, asset thiếu Base evidence và URL FanKit `{width}`.
+5. Mở rộng matcher/validator để lọc Base, nhận dạng form, alias cấp có bằng chứng và trạng thái `NEEDS_REVIEW`/`REJECTED`.
 6. Bật Coil memory/disk/network caching với giới hạn disk cache 128 MiB.
-7. Cập nhật tài liệu nguồn và coverage.
+7. Cập nhật manifest, báo cáo coverage và tài liệu nguồn; binary MIME/hash và visual QA vẫn là bước nghiệm thu còn lại.
 
 ## 5. Các phần chưa nghiệm thu
 
