@@ -168,7 +168,7 @@ def classify_artwork_levels(item_records: list[dict], level_index: dict[str, set
         for image in item["images"]:
             title = image.get("title") or ""
             level = image.get("level")
-            declared_base = matcher_base = None
+            declared_base = None
             has_home = re.search(r"(?:^|_)HV(?:_|$)", title, re.I) is not None
             has_builder = re.search(r"(?:^|_)BB(?:_|$)", title, re.I) is not None
             if has_home and has_builder:
@@ -413,6 +413,34 @@ def main() -> None:
             for item in item_records
             for image in item["images"]
             if image.get("verification_status") == "UNRESOLVED"
+        ],
+        "needs_review_mappings": [
+            {
+                "dataId": item["dataId"],
+                "name": item["name"],
+                "base": item["base"],
+                "level": image["level"],
+                "asset_id": image["asset_id"],
+                "title": image["title"],
+                "reason": image["review_reason"],
+            }
+            for item in item_records
+            for image in item["images"]
+            if image.get("verification_status") == "NEEDS_REVIEW"
+        ],
+        "rejected_mappings": [
+            {
+                "dataId": item["dataId"],
+                "name": item["name"],
+                "base": item["base"],
+                "level": image["level"],
+                "asset_id": image["asset_id"],
+                "title": image["title"],
+                "reason": image["rejection_reason"],
+            }
+            for item in item_records
+            for image in item["images"]
+            if image.get("verification_status") == "REJECTED"
         ],
         "unmatched": [
             {
