@@ -1,6 +1,6 @@
 name: Build signed COC-LIO APK for owner PR
 
-# Pull requests trigger a skipped preview job only. An APK can be built only by manual dispatch.
+# Owner PR #54 builds a signed preview APK after the build workflow's own artwork and Android checks pass.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/coc-data-artwork-audit'
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/coc-data-artwork-audit') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/coc-data-artwork-audit' && github.event.pull_request.head.repo.full_name == 'HUY-HOA/COC-LIO')
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
@@ -60,6 +60,22 @@ jobs:
           python3 .github/scripts/validate_coc_artwork_bundle.py \
             --output "$RUNNER_TEMP/coc-offline-artwork-qa.json" \
             --contact-sheet-dir "$RUNNER_TEMP/coc-offline-artwork-contact-sheets"
+
+      - name: Verify Android and Worker use the same Google Web OAuth Client ID
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          android = ET.parse("app/src/main/res/values/strings.xml").getroot()
+          android_id = next((item.text or "").strip() for item in android.findall("string") if item.attrib.get("name") == "default_web_client_id")
+          worker = json.loads(Path("backend/wrangler.jsonc").read_text(encoding="utf-8"))
+          worker_id = worker.get("vars", {}).get("GOOGLE_CLIENT_ID", "").strip()
+          if not android_id or android_id != worker_id:
+              raise SystemExit("Android default_web_client_id does not match backend vars.GOOGLE_CLIENT_ID")
+          print("Google Web OAuth Client ID matches in Android and Cloudflare Worker configuration.")
 
       - name: Prepare Android release signing key
         id: signing
@@ -119,5 +135,5 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-# Run this workflow only after the owner explicitly requests BUILD APK.
-# It uploads a preview artifact only; it never publishes a GitHub Release.
+# For owner PR #54, run only on the exact project branch and upload a preview artifact.
+# This workflow never publishes a GitHub Release.
