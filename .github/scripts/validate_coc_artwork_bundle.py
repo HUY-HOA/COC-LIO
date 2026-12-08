@@ -186,6 +186,11 @@ def main() -> None:
     archive_entry_names = set()
     actual_offsets = {}
 
+    animated_assets = {
+        record.get("assetPath")
+        for record in library
+        if record.get("animated") is True
+    }
     with zipfile.ZipFile(BUNDLE_PATH, "r") as archive:
         bad_entry = archive.testzip()
         if bad_entry:
@@ -212,6 +217,8 @@ def main() -> None:
                 digest_from_path = info.filename.rsplit("/", 1)[-1].removesuffix(".webp")
                 if row.get("sha256") != digest_from_path:
                     fail(f"Archive hash index does not match image path: {info.filename}")
+                if info.file_size > 12 * 1024 * 1024:
+                    fail(f"Single image exceeds the app's 12 MiB extraction guard: {info.filename}")
                 payload = archive.read(info.filename)
                 actual_sha = sha256(payload)
                 if actual_sha != digest_from_path:
@@ -222,6 +229,8 @@ def main() -> None:
                     fail(f"Decoded image is not WebP: {info.filename}")
                 if image.width < 1 or image.height < 1:
                     fail(f"Invalid image dimensions: {info.filename}")
+                if info.filename in animated_assets and getattr(image, "n_frames", 1) < 2:
+                    fail(f"Source marks image animated but packed WebP has only one frame: {info.filename}")
                 if actual_sha not in seen_hashes:
                     seen_hashes.add(actual_sha)
             except Exception as exc:
