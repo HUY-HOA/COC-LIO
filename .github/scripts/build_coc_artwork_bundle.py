@@ -459,6 +459,12 @@ def main() -> None:
         elif group in ENTITY_GROUPS and static and (
             group not in {"troops", "heroes"} or base_matches(base, row)
         ):
+            # Some data files expose true per-level art for siege machines or units.
+            # Include only exact, verified levels; the resolver may use a verified
+            # entity icon for levels that have no separate visual.
+            for level in item["levels"]:
+                official(level, "LEVEL_ARTWORK")
+
             if not official(None, "ENTITY_ICON"):
                 entity_slug = slug(str(row.get("name") or item["name"]))
                 if group == "troops":
@@ -483,6 +489,19 @@ def main() -> None:
                             "dataId": data_id, "name": item["name"], "base": base,
                             "category": category, "level": None,
                         })
+        elif group in LEVEL_GROUPS and static and base_matches(base, row) and not item["levels"]:
+            # Single-instance facilities (e.g. helper buildings) have no upgrade
+            # level in the app catalogue. Prefer explicit FanKit entity art, then
+            # use that building's own level-1 render as its exact representation.
+            if not official(None, "ENTITY_ICON"):
+                village_dir = "builder-base" if base == "builder" else "home-village"
+                entity_slug = slug(str(row.get("name") or item["name"]))
+                candidate = f"{group}/{village_dir}/{entity_slug}/level_1.webp"
+                if not community(candidate, None, "ENTITY_ICON"):
+                    missing.append({
+                        "dataId": data_id, "name": item["name"], "base": base,
+                        "category": category, "level": None,
+                    })
         else:
             missing.append({
                 "dataId": data_id, "name": item["name"], "base": base,
@@ -582,6 +601,8 @@ def main() -> None:
         "missing_catalog_ids": missing_ids, "missing_catalog_slots": missing,
         "source_counts": source_counts, "resources": resources,
         "catalog": catalogue_out, "library": library,
+        "archive_entries": archive_entries,
+        "bundle_sha256": digest(ZIP_PATH.read_bytes()),
         "bundle_bytes": bundle_bytes, "bundle_mib": round(bundle_bytes / 1048576, 2),
         "unique_image_bytes": sum(map(len, archive_data.values())),
         "category_counts": categories,
