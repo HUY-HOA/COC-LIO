@@ -27,7 +27,7 @@ Current source comparison against the same pinned `static_data.json`:
 | Hero skins | 295 | 279 | 277 | 18 |
 | Sceneries | 79 | 74 | 77 | 2 |
 
-Repeated scenery IDs named "Classic Scenery" share the same scenery icon. The 18 skin IDs without a matching icon are: P.E.K.K.A King, Champions' Champion, Clash-A-Rama Champion, Clash-A-Rama King, Clash-A-Rama Queen, P.E.Q.Q.A, Manga Fury Queen, Clash-A-Rama Warden, Clash-A-Rama Prince, Manga Fury Prince, Manga Fury King, Manga Fury Champion, Manga Fury Warden, Manga Fury Duke, Alexa Queen, Shroud Queen, Undertaker Warden, Spider Warden, KANE DUKE, Behemoth Duke, Uso Prince, Nasty Prince, King Rhodes, Savage King, Sky Champion and Terror Champion.
+Repeated scenery IDs named "Classic Scenery" share the same scenery icon. The 18 skin IDs without a matching icon are: Manga Fury Queen, Manga Fury Prince, Manga Fury King, Manga Fury Champion, Alexa Queen, Shroud Queen, Manga Fury Warden, Undertaker Warden, Spider Warden, Manga Fury Duke, KANE DUKE, Behemoth Duke, Uso Prince, Nasty Prince, King Rhodes, Savage King, Sky Champion and Terror Champion.
 
 The current missing scenery IDs are Money in the Bank Scenery and Cosmic Portals Scenery. The generator and validator publish these coverage gaps in the QA manifest/report rather than substituting a different image.
 
