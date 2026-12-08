@@ -31,7 +31,7 @@ The old COC-LIO image source is pinned to chiefpansancolt/clash-of-clans-data co
 
 ## Image normalization
 
-- Encoding: WebP.
+- Encoding: WebP. SVG logo assets are rasterized with CairoSVG before optimization.
 - Quality: 88 (configurable within the generator's allowed 70–95 range).
 - Maximum longest edge: 512 px by default.
 - Sceneries, landscape and large Clan Capital artwork: up to 1,024 px.
@@ -56,9 +56,9 @@ The JSON index records each image's path, size, SHA-256 and byte offset in the Z
 
 ## Generate and verify
 
-Requirements: Python 3 and Pillow.
+Requirements: Python 3, Pillow and CairoSVG (for rasterizing SVG logos).
 
-    python3 -m pip install Pillow==11.1.0
+    python3 -m pip install Pillow==11.1.0 CairoSVG==2.7.1
 
     GITHUB_TOKEN=... python3 .github/scripts/build_coc_artwork_bundle.py \
       --workers 12 \
