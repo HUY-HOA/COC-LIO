@@ -111,14 +111,22 @@ def image_record(spec: dict) -> dict:
         raise RuntimeError(f"Official artwork URL missing for {spec.get('item_name') or asset.get('title')}")
 
     url = approved_image_url(source_template, source_type)
-    return {
+    title = asset.get("title") or spec.get("item_name") or ""
+    record = {
         "level": spec.get("level"),
         "asset_id": int(asset["id"]) if asset.get("id") is not None else None,
-        "title": asset.get("title") or spec.get("item_name") or "",
+        "title": title,
         "source_type": source_type,
         "source_url": source_template,
         "url": url,
     }
+    # Explicit ampersand pairs in the official title are source-level alias evidence.
+    alias_match = __import__("re").search(r"_(?:level|lvl)_?(\d+)\s*&\s*(\d+)$", title, __import__("re").I)
+    if alias_match and record["asset_id"] is not None:
+        record["alias_group"] = f"fankit-asset-{record['asset_id']}"
+        record["alias_levels"] = [int(alias_match.group(1)), int(alias_match.group(2))]
+        record["alias_evidence"] = "OFFICIAL_FANKIT_TITLE_EXPLICIT_LEVEL_PAIR"
+    return record
 
 
 def load_catalog_level_index() -> dict[str, set[int]]:
@@ -140,7 +148,9 @@ def load_catalog_level_index() -> dict[str, set[int]]:
             levels = {
                 row.get("level")
                 for row in item.get("levels", [])
-                if isinstance(row, dict) and isinstance(row.get("level"), int)
+                if isinstance(row, dict)
+                and isinstance(row.get("level"), int)
+                and row.get("supercharge") is not True
             }
             level_index[key] = levels
     return level_index
@@ -271,6 +281,9 @@ def main() -> None:
                 "sourceUrl": image["source_url"],
                 "url": image["url"],
                 "verificationStatus": image["verification_status"],
+                **({"aliasGroup": image["alias_group"]} if image.get("alias_group") else {}),
+                **({"aliasLevels": image["alias_levels"]} if image.get("alias_levels") else {}),
+                **({"aliasEvidence": image["alias_evidence"]} if image.get("alias_evidence") else {}),
                 **({"unresolvedReason": image["unresolved_reason"]} if image.get("unresolved_reason") else {}),
             })
         has_verified = item["verified_image_count"] > 0
