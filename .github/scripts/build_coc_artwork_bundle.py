@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import struct
 import time
 import urllib.parse
 import urllib.request
@@ -388,6 +389,7 @@ def main() -> None:
             image = matches[0]
             info = processed["official:" + image["url"]]
             chosen.append({
+                "dataId": data_id, "base": base, "category": category,
                 "level": level, "assetType": asset_type, "assetPath": info["assetPath"],
                 "sha256": info["sha256"], "sourceProvider": "Supercell",
                 "sourceType": image["source_type"], "sourceUrl": image.get("source_url", image["url"]),
@@ -403,6 +405,7 @@ def main() -> None:
             if not info:
                 return False
             chosen.append({
+                "dataId": data_id, "base": base, "category": category,
                 "level": level, "assetType": asset_type, "assetPath": info["assetPath"],
                 "sha256": info["sha256"], "sourceProvider": "ClashKing",
                 "sourceType": "clashking_assets", "sourceUrl": info["sourceUrl"],
@@ -419,6 +422,7 @@ def main() -> None:
             if not info:
                 return False
             chosen.append({
+                "dataId": data_id, "base": base, "category": category,
                 "level": level, "assetType": asset_type, "assetPath": info["assetPath"],
                 "sha256": info["sha256"], "sourceProvider": OLD_REPO,
                 "sourceType": "legacy_clash_data", "sourceUrl": OLD_ROOT + path,
@@ -472,7 +476,8 @@ def main() -> None:
                     community(found, None, "ENTITY_ICON")
                 else:
                     old = next((path for _, path in old_candidates
-                                if path.endswith(f"/{slug(str(row.get('name') or item['name']), '-')}/icon.png")), None)
+                                if path.startswith(f"images/{'builder' if base == 'builder' else 'home'}/")
+                                and path.endswith(f"/{slug(str(row.get('name') or item['name']), '-')}/icon.png")), None)
                     if not old or not legacy(old, None, "ENTITY_ICON"):
                         missing.append({
                             "dataId": data_id, "name": item["name"], "base": base,
@@ -487,7 +492,10 @@ def main() -> None:
         catalogue_out[str(data_id)] = {
             "name": item["name"], "base": base, "category": category,
             "availability": "AVAILABLE" if chosen else "NOT_AVAILABLE",
-            "verificationStatus": "VERIFIED" if chosen else "NOT_AVAILABLE",
+            "verificationStatus": (
+                "PARTIALLY_VERIFIED" if chosen and any(row["dataId"] == data_id for row in missing)
+                else "VERIFIED" if chosen else "NOT_AVAILABLE"
+            ),
             "images": chosen,
         }
 
@@ -509,10 +517,25 @@ def main() -> None:
             if not path.startswith("images/") or ".." in PurePosixPath(path).parts:
                 raise RuntimeError(f"Unsafe ZIP entry: {path}")
             archive.writestr(path, payload)
+    archive_entries = {}
     with zipfile.ZipFile(ZIP_PATH, "r") as archive:
         if archive.testzip():
             raise RuntimeError("Artwork ZIP integrity test failed.")
         names = set(archive.namelist())
+        for info in archive.infolist():
+            if info.compress_type != zipfile.ZIP_STORED:
+                raise RuntimeError(f"Artwork entry must be stored without a second compression layer: {info.filename}")
+            archive.fp.seek(info.header_offset)
+            local_header = archive.fp.read(30)
+            if len(local_header) != 30:
+                raise RuntimeError(f"Invalid local ZIP header: {info.filename}")
+            filename_length, extra_length = struct.unpack_from("<HH", local_header, 26)
+            data_offset = info.header_offset + 30 + filename_length + extra_length
+            archive_entries[info.filename] = {
+                "offset": data_offset,
+                "size": info.file_size,
+                "sha256": info.filename.rsplit("/", 1)[-1].removesuffix(".webp"),
+            }
         for record in library:
             if record["assetPath"] not in names:
                 raise RuntimeError(f"Missing library image in ZIP: {record['path']}")
