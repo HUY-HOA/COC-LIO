@@ -72,6 +72,7 @@ Validator cũng kiểm tra đủ 71 `currentMaxLevelOverrides`: mỗi ID phải 
 | ID catalog có trong manifest audit | 246 |
 | ID có ít nhất một candidate artwork | 231 |
 | ID chưa có candidate artwork | 15 |
+| ID chưa có mapping `VERIFIED` | 90 |
 | Bản ghi candidate artwork từ FanKit/nguồn Supercell được liệt kê | 921 |
 | Mapping `VERIFIED` | 783 |
 | Mapping `NEEDS_REVIEW` | 135 |
@@ -79,13 +80,15 @@ Validator cũng kiểm tra đủ 71 `currentMaxLevelOverrides`: mỗi ID phải 
 | Mapping `REJECTED` | 1 |
 | ID có ít nhất một mapping `VERIFIED` | 156 |
 | Icon tài nguyên | 9 |
-| Tổng URL artwork/runtime records | 930 |
+| URL ảnh duy nhất thuộc mapping `VERIFIED` | 751 |
+| URL runtime duy nhất, gồm 9 icon tài nguyên | 760 |
+| Tổng URL artwork/runtime records (bao gồm candidate chưa render) | 930 |
 
-Danh sách 15 ID hiện chưa có artwork chính thức khớp chính xác:
+Danh sách 15 ID chưa có bất kỳ candidate artwork nào từ nguồn đã kiểm kê:
 
 `1000037`, `1000038`, `1000043`, `1000044`, `1000079`, `1000102`, `4000204`, `4000205`, `12000020`, `90000042`, `90000044`, `90000047`, `90000056`, `90000060`, `93000000`.
 
-Các ID này được giữ trong runtime manifest với trạng thái `NOT_AVAILABLE`. Không dùng ảnh gần giống hoặc ảnh cấp khác để lấp chỗ trống.
+Các ID này được giữ trong runtime manifest với trạng thái `NOT_AVAILABLE`. Không dùng ảnh gần giống hoặc ảnh cấp khác để lấp chỗ trống. Ngoài 15 ID không có candidate, còn 75 ID có candidate nhưng chưa có mapping `VERIFIED` do thiếu bằng chứng Base/role/level hoặc đang ở trạng thái review/rejected/unresolved. Tổng cộng 90/246 ID hiện chưa có ảnh đủ điều kiện render; danh sách đầy đủ nằm trong mảng `unmatched` của audit manifest.
 
 ### Hai tài nguyên FanKit có mapping cấp chưa xác minh
 
@@ -116,7 +119,7 @@ Runtime manifest schema 2 tại `app/src/main/assets/coc_official_artwork.json` 
 
 Resolver đối chiếu `dataId + Base + category + role + level`; Base/category lấy từ catalog hiện hành. Không fallback sang Level 1, cấp gần nhất, ảnh đầu tiên, portrait hoặc Base khác. Asset title không khai báo Base không được render trước khi có bằng chứng khác và review thủ công.
 
-**Giới hạn còn lại:** trạng thái mapping và trạng thái xác minh binary chưa được tách thành đầy đủ asset registry/runtime schema. Các file binary chưa được tải và kiểm MIME, kích thước, content length, SHA-256 theo từng asset. Do đó, không được hiểu `VERIFIED` hiện tại là toàn bộ yêu cầu asset verification đã đạt.
+**Phân biệt mapping và binary:** `VERIFIED` chỉ xác nhận việc ghép item/Base/category/role/level với nguồn chính thức. PR #54 bổ sung job CI tải 760 URL runtime duy nhất (751 URL artwork thuộc mapping `VERIFIED` và 9 icon tài nguyên), sau đó kiểm HTTP 200, MIME đối chiếu định dạng ảnh thực giải mã, byte size, Content-Length khi server cung cấp, kích thước pixel và SHA-256. CI cũng tạo contact sheet JPEG để rà soát nhanh toàn bộ ảnh đã tải. Báo cáo JSON chứa hash/metadata theo từng URL và các contact sheet được upload thành artifact `official-coc-artwork-binary-qa` trong 14 ngày; kết quả cụ thể phải căn cứ lần chạy CI của commit hiện tại. Báo cáo này không tự biến `verificationStatus` trong runtime thành trạng thái pin hash, cũng không thay thế kiểm thử cache/offline trên Android thật.
 
 Resolver không được fallback âm thầm về cấp 1 hoặc ảnh đầu tiên. Khi yêu cầu cấp N, chỉ ảnh có `level == N` được chấp nhận; khi yêu cầu ảnh đại diện, chỉ ảnh có `level == null` được chấp nhận.
 
@@ -154,7 +157,7 @@ Fingerprint `19.32.2` có 10.899 mục. Inventory theo phần mở rộng đã �
 - Chưa tải và giải mã toàn bộ 3D/texture/animation từ fingerprint.
 - Chưa xác định toàn bộ liên kết asset 3D với từng Data ID và từng cấp.
 - Chưa khôi phục/kiểm tra hiệu ứng flame, smoke, glow, sparks và destruction cho các công trình liên quan.
-- Chưa lưu SHA-256 riêng cho từng ảnh binary runtime; validator hiện kiểm tra URL, nguồn, cấp và fingerprint, không chứng minh hash của nội dung ảnh đã tải.
+- Kiểm tra binary SHA-256/MIME/size đã được thêm vào CI PR #54; chỉ được coi là đạt khi job `Validate Android sources` của head commit hiện tại thành công và artifact `official-coc-artwork-binary-qa` có đủ báo cáo. Hash ở artifact là bằng chứng kiểm toán theo lần chạy, không được runtime app pin/đối chiếu lại khi tải ảnh.
 - Chưa chạy kiểm thử mất mạng/cache trên thiết bị Android thật.
 - Chưa so sánh ảnh ở từng cấp với ảnh chụp game thực tế.
 - Chưa hoàn thành audit giao diện mọi danh mục, so sánh cấp, trang 3D và animation.
