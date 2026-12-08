@@ -102,6 +102,39 @@ internal object CocArtworkLibrary {
     fun find(context: Context, sourcePath: String): CocArtworkLibraryAsset? =
         load(context).firstOrNull { it.path == sourcePath }
 
+    /**
+     * Selects the representative artwork for a cosmetic preview card.
+     *
+     * Supercell/ClashKing commonly publish an icon for a skin or scenery rather
+     * than a full-size in-game preview. COC-LIO intentionally uses that icon as
+     * the preview image. The thumbnail is only a fallback when icon.webp is
+     * absent. The lookup is restricted to the exact category and item folder.
+     *
+     * itemFolder can be either "amber_half-time_champion" or
+     * "skins/amber_half-time_champion".
+     */
+    fun previewAsset(
+        context: Context,
+        category: String,
+        itemFolder: String
+    ): CocArtworkLibraryAsset? {
+        val categoryKey = category.trim().lowercase()
+        if (categoryKey !in setOf("skins", "sceneries")) return null
+
+        val folder = itemFolder.trim().trim('/')
+        if (folder.isBlank() || folder.contains("..") || folder.contains('\\')) return null
+        val prefix = if (folder.startsWith("$categoryKey/")) "$folder/"
+            else "$categoryKey/$folder/"
+
+        val exactPaths = listOf(
+            prefix + "icon.webp",
+            prefix + "thumbnail.webp",
+            prefix + "preview.webp"
+        )
+        val assets = load(context).associateBy { it.path }
+        return exactPaths.firstNotNullOfOrNull { assets[it] }
+    }
+
     fun localFile(context: Context, asset: CocArtworkLibraryAsset): File? {
         if (!asset.isValid) return null
         return CocArtworkBundle.materialize(context, asset.assetPath, asset.sha256)
