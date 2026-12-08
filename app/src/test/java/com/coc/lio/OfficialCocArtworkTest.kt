@@ -2,28 +2,40 @@ package com.coc.lio
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfficialCocArtworkTest {
+    private val checksum = "a".repeat(64)
+    private val assetPath get() = "images/$checksum.webp"
+
     private fun image(
-        level: String,
-        assetType: String,
-        title: String = "Icon_HV_Test_artwork",
-        sourceUrl: String = "https://media.ffycdn.net/eu/supercell/source.png?width={width}"
-    ) = """
+        level: String = "2",
+        assetType: String = "LEVEL_ARTWORK",
+        dataId: Int = 1000001,
+        base: String = "home",
+        category: String = "troop",
+        provider: String = "ClashKing",
+        sourceType: String = "clashking_assets",
+        verification: String = "VERIFIED",
+        path: String = assetPath,
+        sha: String = checksum,
+        title: String = "Icon_HV_Test_Artwork"
+    ): String = """
         {
+          "dataId": $dataId,
+          "base": "$base",
+          "category": "$category",
           "level": $level,
           "assetType": "$assetType",
-          "assetId": 123,
-          "title": "$title",
-          "sourceProvider": "Supercell",
-          "sourceType": "official_fankit",
-          "sourceUrl": "$sourceUrl",
-          "url": "https://media.ffycdn.net/eu/supercell/art.png?width=384",
-          "verificationStatus": "VERIFIED"
+          "assetPath": "$path",
+          "sha256": "$sha",
+          "sourceProvider": "$provider",
+          "sourceType": "$sourceType",
+          "verificationStatus": "$verification",
+          "title": "$title"
         }
     """.trimIndent()
 
@@ -35,17 +47,18 @@ class OfficialCocArtworkTest {
     ) = JSONObject(
         """
         {
-          "schema_version": 2,
-          "items": {
+          "schema_version": 1,
+          "bundle_file": "coc_artwork_bundle.zip",
+          "catalog": {
             "1000001": {
               "name": "Test item",
               "base": "$base",
               "category": "$category",
               "availability": "$availability",
-              "verificationStatus": "$availability",
               "images": [$images]
             }
-          }
+          },
+          "archive_entries": {}
         }
         """.trimIndent()
     )
@@ -55,38 +68,36 @@ class OfficialCocArtworkTest {
         base: String = "home",
         category: String = "troop",
         level: Int? = 2
-    ) = OfficialCocArtwork.resolveFromManifest(
-        data, 1000001, base, category, level
-    )
+    ) = OfficialCocArtwork.resolveFromManifest(data, 1000001, base, category, level)
 
     @Test
-    fun resolvesOnlyTheRequestedLevel() {
+    fun resolvesOnlyTheExactRequestedLevel() {
         val data = manifest(
-            image("1", "LEVEL_ARTWORK") + "," + image("2", "LEVEL_ARTWORK")
+            image(level = "1") + "," + image(level = "2")
         )
 
         val result = resolve(data)
 
         assertEquals("VERIFIED", result.verificationStatus)
         assertEquals(2, result.resolvedLevel)
-        assertEquals("LEVEL_ARTWORK", result.assetType)
+        assertEquals(assetPath, result.assetPath)
         assertTrue(result.isVerified)
     }
 
     @Test
-    fun doesNotFallBackToLevelOneWhenRequestedLevelIsMissing() {
-        val data = manifest(image("1", "LEVEL_ARTWORK"))
+    fun neverFallsBackToAnotherLevel() {
+        val data = manifest(image(level = "1"))
 
-        val result = resolve(data)
+        val result = resolve(data, level = 2)
 
         assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
-        assertNull(result.url)
+        assertNull(result.assetPath)
         assertFalse(result.isVerified)
     }
 
     @Test
-    fun resolvesEntityIconOnlyForLevelAgnosticRequest() {
-        val data = manifest(image("null", "ENTITY_ICON"))
+    fun resolvesEntityIconForLevelAgnosticRequest() {
+        val data = manifest(image(level = "null", assetType = "ENTITY_ICON"))
 
         val result = resolve(data, level = null)
 
@@ -97,124 +108,169 @@ class OfficialCocArtworkTest {
     }
 
     @Test
-    fun doesNotUseEntityIconAsLevelArtwork() {
-        val data = manifest(image("null", "ENTITY_ICON"))
+    fun usesEntityIconForTroopWhenNoExactLevelArtExists() {
+        val data = manifest(image(level = "null", assetType = "ENTITY_ICON"))
 
-        val result = resolve(data, level = 1)
-
-        assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
-        assertNull(result.url)
-    }
-
-    @Test
-    fun neverDisplaysOfficialImageWhoseLevelIsUnresolvedAgainstGameData() {
-        val unresolved = image("22", "UNRESOLVED")
-            .replace("\"VERIFIED\"", "\"UNRESOLVED\"")
-        val data = manifest(unresolved)
-
-        val result = resolve(data, level = 22)
-
-        assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
-        assertNull(result.url)
-        assertFalse(result.isVerified)
-    }
-
-    @Test
-    fun rejectsManifestBaseMismatch() {
-        val data = manifest(image("null", "ENTITY_ICON"), base = "builder")
-
-        val result = resolve(data, base = "home", level = null)
-
-        assertEquals("INVALID_MAPPING", result.verificationStatus)
-        assertNull(result.url)
-    }
-
-    @Test
-    fun rejectsManifestCategoryMismatch() {
-        val data = manifest(image("null", "ENTITY_ICON"), category = "defense")
-
-        val result = resolve(data, category = "troop", level = null)
-
-        assertEquals("INVALID_MAPPING", result.verificationStatus)
-        assertNull(result.url)
-    }
-
-    @Test
-    fun rejectsBuilderBaseAssetForHomeVillageBabyDragon() {
-        val data = manifest(
-            image("null", "ENTITY_ICON", title = "Icon_BB_Baby_Dragon"),
-            base = "home",
-            category = "troop"
-        )
-
-        val result = resolve(data, base = "home", level = null)
-
-        assertEquals("INVALID_MAPPING", result.verificationStatus)
-        assertNull(result.url)
-    }
-
-    @Test
-    fun doesNotUseDruidBearFormAsDruidLevelArtwork() {
-        val data = manifest(
-            image("6", "LEVEL_ARTWORK", title = "Troop_HV_Druid_Bear_lvl6"),
-            base = "home",
-            category = "troop"
-        )
-
-        val result = resolve(data, level = 6)
-
-        assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
-        assertNull(result.url)
-    }
-
-    @Test
-    fun doesNotInferSeveralLevelsFromBuilderHutAssetTitle() {
-        val data = manifest(
-            image("2", "LEVEL_ARTWORK", title = "Building_HV_Builder_Hut_Level_2_3_4"),
-            base = "home",
-            category = "defense"
-        )
-
-        val result = resolve(data, category = "defense", level = 2)
-
-        assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
-        assertNull(result.url)
-    }
-
-
-    @Test
-    fun rejectsVerifiedAssetWhenTitleDoesNotDeclareBase() {
-        val data = manifest(
-            image("null", "ENTITY_ICON", title = "Hero_Equipment_Test_Item"),
-            base = "home",
-            category = "troop"
-        )
-
-        val result = resolve(data, base = "home", level = null)
-
-        assertEquals("INVALID_MAPPING", result.verificationStatus)
-        assertNull(result.url)
-    }
-
-    @Test
-    fun acceptsFanKitSourceUrlWithWidthTemplate() {
-        val data = manifest(
-            image("2", "LEVEL_ARTWORK", sourceUrl = "https://media.ffycdn.net/eu/supercell/source.png?width={width}")
-        )
-
-        val result = resolve(data)
+        val result = resolve(data, category = "troop", level = 8)
 
         assertEquals("VERIFIED", result.verificationStatus)
+        assertEquals("ENTITY_ICON", result.assetType)
+        assertNull(result.resolvedLevel)
         assertTrue(result.isVerified)
     }
 
     @Test
-    fun reportsUnmatchedItemsAsNotAvailable() {
+    fun doesNotUseEntityIconAsBuildingLevelArtwork() {
+        val data = manifest(
+            image(level = "null", assetType = "ENTITY_ICON", category = "defense"),
+            category = "defense"
+        )
+
+        val result = resolve(data, category = "defense", level = 1)
+
+        assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsManifestBaseMismatch() {
+        val data = manifest(
+            image(level = "null", assetType = "ENTITY_ICON", base = "builder"),
+            base = "builder"
+        )
+
+        val result = resolve(data, base = "home", level = null)
+
+        assertEquals("INVALID_MAPPING", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsManifestCategoryMismatch() {
+        val data = manifest(
+            image(level = "null", assetType = "ENTITY_ICON", category = "defense"),
+            category = "defense"
+        )
+
+        val result = resolve(data, category = "troop", level = null)
+
+        assertEquals("INVALID_MAPPING", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsImageForDifferentDataId() {
+        val data = manifest(image(dataId = 1000002, level = "null", assetType = "ENTITY_ICON"))
+
+        val result = resolve(data, level = null)
+
+        assertEquals("NO_ENTITY_ICON", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsBuilderBaseImageForHomeItem() {
+        val data = manifest(
+            image(level = "null", assetType = "ENTITY_ICON", base = "builder"),
+            base = "home"
+        )
+
+        val result = resolve(data, base = "home", level = null)
+
+        assertEquals("NO_ENTITY_ICON", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsUnverifiedImages() {
+        val data = manifest(image(verification = "NEEDS_REVIEW"))
+
+        val result = resolve(data)
+
+        assertEquals("MISSING_LEVEL_ARTWORK", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsUnknownImageProvider() {
+        val data = manifest(
+            image(provider = "Unknown CDN", sourceType = "community_mirror")
+        )
+
+        val result = resolve(data)
+
+        assertEquals("INVALID_SOURCE", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun acceptsSupercellArtworkOnlyWhenItsDeclaredBaseMatches() {
+        val data = manifest(
+            image(
+                provider = "Supercell",
+                sourceType = "official_fankit",
+                title = "Building_HV_Test_Item_level_2"
+            )
+        )
+
+        val result = resolve(data, category = "troop", level = 2)
+
+        assertEquals("VERIFIED", result.verificationStatus)
+        assertEquals("Supercell", result.sourceProvider)
+        assertTrue(result.isVerified)
+    }
+
+    @Test
+    fun rejectsSupercellArtworkWithWrongDeclaredBase() {
+        val data = manifest(
+            image(
+                provider = "Supercell",
+                sourceType = "official_fankit",
+                title = "Building_BB_Test_Item_level_2"
+            )
+        )
+
+        val result = resolve(data)
+
+        assertEquals("INVALID_MAPPING", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsHashOrPathMismatch() {
+        val data = manifest(
+            image(path = "images/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp", sha = checksum)
+        )
+
+        val result = resolve(data)
+
+        assertEquals("INVALID_SOURCE", result.verificationStatus)
+        assertNull(result.assetPath)
+    }
+
+    @Test
+    fun rejectsMissingOrUnsupportedManifest() {
+        assertEquals(
+            "INVALID_MANIFEST",
+            OfficialCocArtwork.resolveFromManifest(null, 1000001, "home", "troop", 1)
+                .verificationStatus
+        )
+
+        val unsupported = JSONObject("""{"schema_version": 2}""")
+        assertEquals(
+            "INVALID_MANIFEST",
+            OfficialCocArtwork.resolveFromManifest(unsupported, 1000001, "home", "troop", 1)
+                .verificationStatus
+        )
+    }
+
+    @Test
+    fun reportsMissingCatalogueItems() {
         val data = manifest("", availability = "NOT_AVAILABLE")
 
         val result = resolve(data, level = null)
 
         assertEquals("NOT_AVAILABLE", result.verificationStatus)
-        assertNull(result.url)
+        assertNull(result.assetPath)
     }
 }
