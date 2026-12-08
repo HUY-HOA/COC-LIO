@@ -18,11 +18,6 @@ on:
       - ".github/scripts/validate_coc_catalog.py"
       - ".github/scripts/validate_cloudflare_only.py"
       - ".github/scripts/validate_official_game_assets.py"
-      - ".github/scripts/verify_official_artwork_binaries.py"
-      - ".github/scripts/build_coc_artwork_bundle.py"
-      - ".github/scripts/decode_official_sctx_icon.py"
-      - "fingerprint.json"
-      - ".github/scripts/validate_coc_artwork_bundle.py"
       - ".github/scripts/validate_coc_catalog.py"
       - ".github/workflows/build-pr-apk.yml"
   push:
@@ -41,7 +36,6 @@ on:
       - ".github/workflows/validate-android.yml"
       - ".github/scripts/validate_cloudflare_only.py"
       - ".github/scripts/validate_official_game_assets.py"
-      - ".github/scripts/verify_official_artwork_binaries.py"
       - ".github/scripts/validate_coc_catalog.py"
 
 permissions:
@@ -61,37 +55,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install image validation dependency
-        run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0 CairoSVG==2.7.1 zstandard==0.23.0 texture2ddecoder==1.0.6
-
       - name: Validate game data JSON and ID mappings
         run: python3 .github/scripts/validate_coc_catalog.py
 
-      - name: Build complete optimized offline artwork library
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          python3 .github/scripts/build_coc_artwork_bundle.py \
-            --workers 12 \
-            --quality 88 \
-            --max-total-mib 120
-
-      - name: Verify every embedded image and create visual contact sheets
-        run: |
-          python3 .github/scripts/validate_coc_artwork_bundle.py \
-            --output "$RUNNER_TEMP/coc-offline-artwork-qa.json" \
-            --contact-sheet-dir "$RUNNER_TEMP/coc-offline-artwork-contact-sheets"
-
-      - name: Upload offline artwork QA report and contact sheets
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: coc-lio-offline-artwork-qa
-          path: |
-            ${{ runner.temp }}/coc-offline-artwork-qa.json
-            ${{ runner.temp }}/coc-offline-artwork-contact-sheets/
-          if-no-files-found: warn
-          retention-days: 14
+      # Game artwork downloading/contact-sheet generation is disabled on this reset branch.
 
       - name: Verify Android and Worker use the same Google Web OAuth Client ID
         shell: bash
