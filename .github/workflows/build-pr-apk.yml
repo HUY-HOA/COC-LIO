@@ -48,6 +48,19 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Generate and validate offline artwork bundle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m pip install --disable-pip-version-check Pillow==11.1.0 CairoSVG==2.7.1
+          python3 .github/scripts/build_coc_artwork_bundle.py \
+            --workers 12 \
+            --quality 88 \
+            --max-total-mib 120
+          python3 .github/scripts/validate_coc_artwork_bundle.py \
+            --output "$RUNNER_TEMP/coc-offline-artwork-qa.json" \
+            --contact-sheet-dir "$RUNNER_TEMP/coc-offline-artwork-contact-sheets"
+
       - name: Prepare Android release signing key
         id: signing
         shell: bash
