@@ -35,6 +35,7 @@ on:
       - ".github/workflows/validate-android.yml"
       - ".github/scripts/validate_cloudflare_only.py"
       - ".github/scripts/validate_official_game_assets.py"
+      - ".github/scripts/verify_official_artwork_binaries.py"
       - ".github/scripts/validate_coc_catalog.py"
 
 permissions:
