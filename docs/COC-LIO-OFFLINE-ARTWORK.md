@@ -63,7 +63,7 @@ Two missing scenery icons are included from Clash of Clans Baselinks, where the 
 - [Money in the Bank Scenery Icon](https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Money-in-the-Bank-Scenery-Icon.webp)
 - [Cosmic Portals Scenery Icon](https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Cosmic-Portals-Scenery-Icon.webp)
 
-The source pages distinguish these icon images from normal, zoomed-out and village views. The app-facing lookup is `CocArtworkLibrary.iconAsset(context, category, itemFolder)`; the composable `CocCosmeticIcon` displays that local icon from the APK bundle.
+The source pages distinguish these icon images from normal, zoomed-out and village views. The app-facing lookup is `CocArtworkLibrary.iconAssetForId(context, category, dataId)`, which uses the generated numeric ID-to-icon index. The composable `CocCosmeticIcon` exposes the same icon-only lookup. In the village screen, owned skin/scenery entries are rendered in a horizontal icon strip. The first index lookup is dispatched off the UI thread; an item with no exact icon is explicitly marked `THIẾU ICON`.
 
 ## APK storage and runtime
 
