@@ -530,6 +530,27 @@ def main() -> None:
             "width": info["width"], "height": info["height"], "bytes": info["bytes"],
         }
 
+    # Keep the complete curated ClashKing image library, but discard official
+    # and legacy candidates that were not selected by an exact catalogue match.
+    used_asset_paths = {record["assetPath"] for record in library}
+    for record in catalogue_out.values():
+        used_asset_paths.update(image["assetPath"] for image in record["images"])
+    used_asset_paths.update(record["assetPath"] for record in resources.values())
+    absent_payloads = used_asset_paths - set(archive_data)
+    if absent_payloads:
+        raise RuntimeError(
+            f"Selected artwork payloads are missing before ZIP creation: {sorted(absent_payloads)[:10]}"
+        )
+    downloaded_candidate_count = len(archive_data)
+    archive_data = {
+        path: archive_data[path]
+        for path in sorted(used_asset_paths)
+    }
+    log(
+        f"Retained {len(archive_data)} unique APK images; "
+        f"discarded {downloaded_candidate_count - len(archive_data)} unselected/duplicate candidates."
+    )
+
     ZIP_PATH.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
         for path, payload in sorted(archive_data.items()):
