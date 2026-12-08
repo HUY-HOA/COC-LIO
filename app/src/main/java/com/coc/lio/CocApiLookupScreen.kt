@@ -1,7 +1,6 @@
 package com.coc.lio
 
 import android.content.Context
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,8 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -335,35 +332,14 @@ private fun cocJsonScalar(value: Any?): String? = when (value) {
     else -> value.toString().takeIf { it.isNotBlank() && it != "null" }
 }
 
-private fun verifiedOfficialClashAssetUrl(raw: String?): String? {
-    val candidate = raw?.trim()?.takeIf { it.length in 1..2048 } ?: return null
-    val uri = runCatching { Uri.parse(candidate) }.getOrNull() ?: return null
-    val allowedPath = listOf("/badges/", "/leagues/", "/labels/")
-        .any { uri.path.orEmpty().startsWith(it) }
-    return candidate.takeIf {
-        uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals("api-assets.clashofclans.com", ignoreCase = true) &&
-            uri.userInfo == null &&
-            allowedPath
-    }
-}
-
+/**
+ * Game artwork and badge image previews are disabled while the app's image
+ * library is being reset. API text/data remains available.
+ */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun CocOfficialApiAssetPreview(urls: JSONObject) {
-    val source = listOf("large", "medium", "small")
-        .firstNotNullOfOrNull { size -> verifiedOfficialClashAssetUrl(urls.optString(size).takeIf { it.isNotBlank() }) }
-        ?: return
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.size(66.dp)
-    ) {
-        AsyncImage(
-            model = source,
-            contentDescription = "Tài nguyên hình ảnh chính thức từ Clash of Clans API",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-        )
-    }
+    // Intentionally renders no remote image.
 }
 
 @Composable
