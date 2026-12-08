@@ -191,11 +191,37 @@ def strip_level(title: str) -> str:
     return value.strip(" _")
 
 
+
+def declared_asset_base(title: str) -> str | None:
+    has_home = re.search(r"(?:^|_)HV(?:_|$)", title, re.I) is not None
+    has_builder = re.search(r"(?:^|_)BB(?:_|$)", title, re.I) is not None
+    if has_home and has_builder:
+        return "MIXED"
+    if has_home:
+        return "home"
+    if has_builder:
+        return "builder"
+    return None
+
+
+def is_ambiguous_level_title(title: str) -> bool:
+    # Number groups separated by underscores are not proof of multiple game levels.
+    return re.search(r"_(?:level|lvl)_?\d+(?:_\d+)+$", title, re.I) is not None
+
+
+def is_transformed_form_title(title: str) -> bool:
+    normalized = title.casefold()
+    return "druid" in normalized and "bear" in normalized or "transformed_form" in normalized
+
+
 def choose_best_per_level(candidates: list[dict]) -> list[tuple[int | None, dict]]:
     levels: dict[int, list[dict]] = {}
     no_level = []
     for asset in candidates:
-        parsed = parse_building_level(asset.get("title") or "")
+        title = asset.get("title") or ""
+        if is_ambiguous_level_title(title) or is_transformed_form_title(title):
+            continue
+        parsed = parse_building_level(title)
         if parsed:
             for level in parsed:
                 levels.setdefault(level, []).append(asset)
@@ -272,7 +298,7 @@ def contains_name_candidates(item: dict, assets: list[dict], prefixes: tuple[str
     return matches
 
 
-def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
+def _candidates_for_unfiltered(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
     category = item["category"].casefold()
     base = "BB" if item["base"] == "builder" else "HV"
 
@@ -412,6 +438,23 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
     if matches:
         return matches, "official_fankit_strict_name_fallback"
     return [], "unmatched"
+
+
+def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
+    candidates, match_type = _candidates_for_unfiltered(item, assets)
+    expected_base = "builder" if item.get("base") == "builder" else "home"
+    filtered = []
+    for asset in candidates:
+        title = asset.get("title") or ""
+        declared_base = declared_asset_base(title)
+        # A title that explicitly declares the opposite Base is never a candidate.
+        if declared_base is not None and declared_base != expected_base:
+            continue
+        filtered.append(asset)
+    if candidates and not filtered:
+        return [], "rejected_cross_base_candidates"
+    return filtered, match_type
+
 
 def resource_icon_matches(assets: list[dict]) -> dict[str, dict]:
     specs = {
