@@ -18,16 +18,28 @@ There is no nearest-level fallback. A Home Village image cannot be assigned to a
 
 ## Image library coverage
 
-The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 has 2,914 curated image records in 29 categories, including:
+The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 contains 2,914 curated image records in 29 categories. COC-LIO keeps the curated library but deliberately excludes scenery thumbnails: the APK contains 2,840 records after removing 74 scenery thumbnail files. For cosmetic items, only `icon.webp` is packed and displayed.
 
-- Buildings, troops, spells, traps, heroes, pets, equipment, guardians, helpers.
-- Decorations, obstacles, sceneries, hero skins.
+Current source comparison against the same pinned `static_data.json`:
+
+| Cosmetic type | Game item IDs | Exact icon folders | Item IDs with icon | Missing |
+|---|---:|---:|---:|---:|
+| Hero skins | 295 | 279 | 277 | 18 |
+| Sceneries | 79 | 74 | 77 | 2 |
+
+Repeated scenery IDs named "Classic Scenery" share the same scenery icon. The 18 skin IDs without a matching icon are: P.E.K.K.A King, Champions' Champion, Clash-A-Rama Champion, Clash-A-Rama King, Clash-A-Rama Queen, P.E.Q.Q.A, Manga Fury Queen, Clash-A-Rama Warden, Clash-A-Rama Prince, Manga Fury Prince, Manga Fury King, Manga Fury Champion, Manga Fury Warden, Manga Fury Duke, Alexa Queen, Shroud Queen, Undertaker Warden, Spider Warden, KANE DUKE, Behemoth Duke, Uso Prince, Nasty Prince, King Rhodes, Savage King, Sky Champion and Terror Champion.
+
+The current missing scenery IDs are Money in the Bank Scenery and Cosmic Portals Scenery. The generator and validator publish these coverage gaps in the QA manifest/report rather than substituting a different image.
+
+The complete remaining library includes:
+- Buildings, troops, spells, traps, heroes, pets, equipment, guardians and helpers.
+- Decorations, obstacles, scenery icons and hero-skin icons.
 - Clan Capital base art and house parts.
 - Resources, magic items, chests, flags, leagues, labels, logos, emotes, stickers and icons.
 
-The complete manifest library is packed, not only the records currently referenced by the upgrade catalogue. This preserves cosmetic and seasonal artwork for screens that consume the library. A library image being present does not by itself mean COC-LIO already has a UI page for that cosmetic item.
+Library presence does not by itself mean COC-LIO already has a UI page for that cosmetic item.
 
-The old COC-LIO image source is pinned to chiefpansancolt/clash-of-clans-data commit 7afaa0375e5865c04021836a3a4192ffcfea092d. It is a fallback source only, not an official Supercell source.
+The old COC-LIO image source is pinned to chiefpansancolt/clash-of-clans-data commit 7afaa0375e5865c04021836a3a4192ffcfea092d. It is a community-maintained fallback source, not an official Supercell source.
 
 ## Image normalization
 
@@ -43,11 +55,11 @@ The old COC-LIO image source is pinned to chiefpansancolt/clash-of-clans-data co
 
 The dimensions above are storage ceilings, not a promise that every source has that resolution. The generator never upscales small originals.
 
-## Cosmetic preview images
+## Cosmetic icon-only display
 
-For hero skins and sceneries, the preview card uses the item's own `icon.webp` as its representative image. A full-size preview is not required. If that exact item's folder has no icon, the selector may use that same folder's `thumbnail.webp`, then `preview.webp`. It never searches another item's folder or substitutes a different skin/scenery.
+Hero skins and sceneries use only the exact item's `icon.webp`. No preview image, scenery thumbnail, or alternate artwork is used as a fallback. Scenery `thumbnail.webp` files are excluded from the APK to reduce storage. If an item has no exact icon, its image remains unavailable and is listed in `cosmetic_icon_coverage`; COC-LIO does not show a substitute.
 
-The app-facing helper is `CocArtworkLibrary.previewAsset(context, category, itemFolder)`; the composable `CocCosmeticPreview` displays the selected local asset from the APK bundle.
+The app-facing lookup is `CocArtworkLibrary.iconAsset(context, category, itemFolder)`; the composable `CocCosmeticIcon` displays that local icon from the APK bundle.
 
 ## APK storage and runtime
 
