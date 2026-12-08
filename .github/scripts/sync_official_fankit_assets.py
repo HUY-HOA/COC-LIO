@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import sys
 import urllib.parse
@@ -121,7 +122,7 @@ def image_record(spec: dict) -> dict:
         "url": url,
     }
     # Explicit ampersand pairs in the official title are source-level alias evidence.
-    alias_match = __import__("re").search(r"_(?:level|lvl)_?(\d+)\s*&\s*(\d+)$", title, __import__("re").I)
+    alias_match = re.search(r"_(?:level|lvl)_?(\d+)\s*&\s*(\d+)$", title, re.I)
     if alias_match and record["asset_id"] is not None:
         record["alias_group"] = f"fankit-asset-{record['asset_id']}"
         record["alias_levels"] = [int(alias_match.group(1)), int(alias_match.group(2))]
@@ -159,11 +160,53 @@ def load_catalog_level_index() -> dict[str, set[int]]:
 def classify_artwork_levels(item_records: list[dict], level_index: dict[str, set[int]]) -> None:
     for item in item_records:
         valid_levels = level_index.get(str(item["dataId"]), set())
+        base = item.get("base")
         verified_count = 0
         unresolved_count = 0
+        review_count = 0
+        rejected_count = 0
         for image in item["images"]:
+            title = image.get("title") or ""
             level = image.get("level")
-            if level is None:
+            declared_base = matcher_base = None
+            has_home = re.search(r"(?:^|_)HV(?:_|$)", title, re.I) is not None
+            has_builder = re.search(r"(?:^|_)BB(?:_|$)", title, re.I) is not None
+            if has_home and has_builder:
+                declared_base = "MIXED"
+            elif has_home:
+                declared_base = "home"
+            elif has_builder:
+                declared_base = "builder"
+
+            is_ambiguous = re.search(r"_(?:level|lvl)_?\d+(?:_\d+)+$", title, re.I) is not None
+            is_transformed = (
+                ("druid" in title.casefold() and "bear" in title.casefold())
+                or "transformed_form" in title.casefold()
+                or "transformedform" in title.casefold()
+            )
+
+            if is_transformed:
+                image["asset_type"] = "TRANSFORMED_FORM"
+                image["verification_status"] = "NEEDS_REVIEW"
+                image["review_reason"] = "TRANSFORMED_FORM_REQUIRES_CONTEXTUAL_MAPPING"
+                image["form"] = "BEAR" if "druid" in title.casefold() and "bear" in title.casefold() else "UNKNOWN"
+                review_count += 1
+            elif declared_base is not None and declared_base != base:
+                image["asset_type"] = "ENTITY_ICON" if level is None else "LEVEL_ARTWORK"
+                image["verification_status"] = "REJECTED"
+                image["rejection_reason"] = "ASSET_BASE_MISMATCH"
+                rejected_count += 1
+            elif is_ambiguous:
+                image["asset_type"] = "UNRESOLVED"
+                image["verification_status"] = "NEEDS_REVIEW"
+                image["review_reason"] = "AMBIGUOUS_MULTI_NUMBER_LEVEL_SUFFIX"
+                review_count += 1
+            elif declared_base is None:
+                image["asset_type"] = "ENTITY_ICON" if level is None else "LEVEL_ARTWORK"
+                image["verification_status"] = "NEEDS_REVIEW"
+                image["review_reason"] = "BASE_NOT_DECLARED_REQUIRES_MANUAL_REVIEW"
+                review_count += 1
+            elif level is None:
                 image["asset_type"] = "ENTITY_ICON"
                 image["verification_status"] = "VERIFIED"
                 verified_count += 1
@@ -176,9 +219,12 @@ def classify_artwork_levels(item_records: list[dict], level_index: dict[str, set
                 image["verification_status"] = "UNRESOLVED"
                 image["unresolved_reason"] = "FANKIT_LEVEL_NOT_PRESENT_IN_GAME_CATALOG"
                 unresolved_count += 1
+
         item["matched"] = verified_count > 0
         item["verified_image_count"] = verified_count
         item["unresolved_image_count"] = unresolved_count
+        item["needs_review_image_count"] = review_count
+        item["rejected_image_count"] = rejected_count
 
 
 def main() -> None:
@@ -285,15 +331,24 @@ def main() -> None:
                 **({"aliasLevels": image["alias_levels"]} if image.get("alias_levels") else {}),
                 **({"aliasEvidence": image["alias_evidence"]} if image.get("alias_evidence") else {}),
                 **({"unresolvedReason": image["unresolved_reason"]} if image.get("unresolved_reason") else {}),
+                **({"reviewReason": image["review_reason"]} if image.get("review_reason") else {}),
+                **({"rejectionReason": image["rejection_reason"]} if image.get("rejection_reason") else {}),
+                **({"form": image["form"]} if image.get("form") else {}),
             })
         has_verified = item["verified_image_count"] > 0
         has_unresolved = item["unresolved_image_count"] > 0
-        if has_verified and has_unresolved:
+        has_review = item["needs_review_image_count"] > 0
+        has_rejected = item["rejected_image_count"] > 0
+        if has_verified and (has_unresolved or has_review or has_rejected):
             item_verification = "PARTIALLY_VERIFIED"
         elif has_verified:
             item_verification = "VERIFIED"
+        elif has_review:
+            item_verification = "NEEDS_REVIEW"
         elif has_unresolved:
             item_verification = "UNRESOLVED"
+        elif has_rejected:
+            item_verification = "REJECTED"
         else:
             item_verification = "NOT_AVAILABLE"
         runtime_items[str(item["dataId"])] = {
@@ -304,6 +359,8 @@ def main() -> None:
             "verificationStatus": item_verification,
             "verifiedImageCount": item["verified_image_count"],
             "unresolvedImageCount": item["unresolved_image_count"],
+            "needsReviewImageCount": item["needs_review_image_count"],
+            "rejectedImageCount": item["rejected_image_count"],
             "images": runtime_images,
         }
 
@@ -332,6 +389,8 @@ def main() -> None:
         "selected_catalog_images": sum(len(item["images"]) for item in item_records),
         "verified_catalog_images": sum(item["verified_image_count"] for item in item_records),
         "unresolved_catalog_images": sum(item["unresolved_image_count"] for item in item_records),
+        "needs_review_catalog_images": sum(item["needs_review_image_count"] for item in item_records),
+        "rejected_catalog_images": sum(item["rejected_image_count"] for item in item_records),
         "remote_resource_images": len(resource_records),
         "total_remote_images": sum(len(item["images"]) for item in item_records) + len(resource_records),
         "official_supercell_fallback_images": fallback_count,
