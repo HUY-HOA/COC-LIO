@@ -153,6 +153,7 @@ def download_and_verify(target: dict, timeout: int, retries: int, max_bytes: int
                 url,
                 headers={
                     "User-Agent": "COC-LIO-official-artwork-binary-audit/1.0",
+                    "Referer": "https://fankit.supercell.com/",
                     "Accept": "image/avif,image/webp,image/apng,image/*;q=0.9,*/*;q=0.5",
                 },
             )
