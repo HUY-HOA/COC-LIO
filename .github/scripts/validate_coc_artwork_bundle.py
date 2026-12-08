@@ -37,6 +37,7 @@ MAX_DIMENSIONS = {
 SOURCE_TYPES = {
     "Supercell": {"official_fankit", "official_supercell_support", "official_supercell_blog"},
     "ClashKing": {"clashking_assets"},
+    "Clash of Clans Baselinks": {"community_cosmetic_icon"},
     "chiefpansancolt/clash-of-clans-data": {"legacy_clash_data"},
 }
 ERRORS: list[str] = []
@@ -202,6 +203,14 @@ def main() -> None:
     library_paths = [record.get("path") for record in library]
     if len(library_paths) != len(set(library_paths)):
         fail("Duplicate source paths exist in the library manifest.")
+    for record in library:
+        provider = record.get("sourceProvider")
+        source_type = record.get("sourceType")
+        if source_type not in SOURCE_TYPES.get(provider, set()):
+            fail(
+                f"Unapproved artwork-library provenance for {record.get('path')}: "
+                f"{provider}/{source_type}"
+            )
 
     missing_archive_paths = []
     corrupt_images = []
