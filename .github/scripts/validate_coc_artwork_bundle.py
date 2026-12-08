@@ -35,7 +35,7 @@ MAX_DIMENSIONS = {
     "emotes": 256, "stickers": 256,
 }
 SOURCE_TYPES = {
-    "Supercell": {"official_fankit", "official_supercell_support", "official_supercell_blog"},
+    "Supercell": {"official_fankit", "official_supercell_support", "official_supercell_blog", "official_game_client_sctx"},
     "ClashKing": {"clashking_assets"},
     "Clash of Clans Baselinks": {"community_cosmetic_icon"},
     "chiefpansancolt/clash-of-clans-data": {"legacy_clash_data"},
@@ -199,6 +199,8 @@ def main() -> None:
             fail(f"Missing/invalid {category} icon coverage report.")
         elif with_icon + missing_count != static_count:
             fail(f"{category} icon coverage totals do not reconcile.")
+        elif missing_count != 0:
+            fail(f"{category} exact icon coverage is incomplete: {missing_count} static items have no icon.")
 
     library_paths = [record.get("path") for record in library]
     if len(library_paths) != len(set(library_paths)):
@@ -211,6 +213,11 @@ def main() -> None:
                 f"Unapproved artwork-library provenance for {record.get('path')}: "
                 f"{provider}/{source_type}"
             )
+        if source_type == "official_game_client_sctx":
+            if not re.fullmatch(r"[0-9a-f]{40}", str(record.get("sourceSha1", ""))):
+                fail(f"Official SCTX icon has no valid source SHA-1: {record.get('path')}")
+            if not str(record.get("sourceUrl", "")).startswith("https://game-assets.clashofclans.com/"):
+                fail(f"Official SCTX icon does not use the Supercell game asset CDN: {record.get('path')}")
 
     cosmetic_icon_index = manifest.get("cosmetic_icon_index", {})
     for category in ("skins", "sceneries"):
@@ -369,6 +376,7 @@ def main() -> None:
         "catalogue_items_with_images": sum(bool(item.get("images")) for item in catalogue.values()),
         "category_counts": dict(category_counts),
         "cosmetic_icon_coverage": cosmetic_icon_coverage,
+        "official_game_client_skin_icon_count": manifest.get("official_game_client_skin_icon_count", 0),
         "cosmetic_non_icon_assets": len(cosmetic_non_icons),
         "catalogue_source_counts": manifest.get("source_counts"),
         "catalogue_missing_ids": manifest.get("missing_catalog_ids", []),

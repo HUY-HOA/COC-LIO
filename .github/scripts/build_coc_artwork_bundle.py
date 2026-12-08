@@ -20,6 +20,8 @@ from pathlib import Path, PurePosixPath
 from PIL import Image, ImageOps, ImageSequence
 import cairosvg
 
+from decode_official_sctx_icon import decode_official_sctx_icon
+
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app/src/main/assets"
 CATALOG_DIR = ASSETS / "coc_upgrade"
@@ -53,6 +55,32 @@ EXTRA_COSMETIC_ICONS = [
         "displayName": "Cosmic Portals Scenery",
     },
 ]
+
+
+# Official game-client skin icon textures, mapped to the exact static-data IDs.
+# Paths and SHA-1 values are read from the pinned Supercell fingerprint.json at build time.
+OFFICIAL_SKIN_ICON_FILES = {
+    "52000229": "image/skin_icons/aq_anfmanga_dl_opt.sctx",
+    "52000268": "image/skin_icons/mp_anfmang_dl_opt.sctx",
+    "52000290": "image/skin_icons/bk_anfmanga_dl_opt.sctx",
+    "52000302": "image/skin_icons/rc_anf_dl_opt.sctx",
+    "52000323": "image/skin_icons/aq_sept_dl_opt.sctx",
+    "52000324": "image/skin_icons/aq_cosmic26_dl_opt.sctx",
+    "52000329": "image/skin_icons/gw_anf_dl_opt.sctx",
+    "52000335": "image/skin_icons/gw_sept_dl_opt.sctx",
+    "52000336": "image/skin_icons/gw_cosmic26_dl_opt.sctx",
+    "52000347": "image/skin_icons/dd_anf_dl_opt.sctx",
+    "52000351": "image/skin_icons/dd_sept_dl_opt.sctx",
+    "52000352": "image/skin_icons/dd_cosmic26_dl_opt.sctx",
+    "52000355": "image/skin_icons/mp_sept_dl_opt.sctx",
+    "52000356": "image/skin_icons/mp_cosmic26_dl_opt.sctx",
+    "52000368": "image/skin_icons/bk_sept_dl_opt.sctx",
+    "52000369": "image/skin_icons/bk_savage_dl_opt.sctx",
+    "52000380": "image/skin_icons/rc_sept_dl_opt.sctx",
+    "52000381": "image/skin_icons/rc_cosmic26_dl_opt.sctx",
+}
+SC_GAME_ASSET_ROOT = "https://game-assets.clashofclans.com/"
+FINGERPRINT_PATH = ROOT / "fingerprint.json"
 
 ALLOWED_HOSTS = {
     "media.ffycdn.net", "sc-clashofclans.zendesk.com",
@@ -329,6 +357,19 @@ def main() -> None:
     catalog = load_catalog()
     audit = json.loads(AUDIT.read_text(encoding="utf-8"))
     fankit = json.loads(FANKIT_RUNTIME.read_text(encoding="utf-8"))
+    fingerprint = json.loads(FINGERPRINT_PATH.read_text(encoding="utf-8"))
+    fingerprint_sha = fingerprint.get("sha", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", fingerprint_sha):
+        raise RuntimeError("Official game fingerprint.json has an invalid SHA-1 fingerprint.")
+    audit_version = audit.get("game_fingerprint", {}).get("version")
+    if audit_version and fingerprint.get("version") != audit_version:
+        raise RuntimeError(
+            f"Official skin icon fingerprint version mismatch: {fingerprint.get('version')} != {audit_version}"
+        )
+    fingerprint_files = {
+        row.get("file"): row.get("sha") for row in fingerprint.get("files", [])
+        if isinstance(row, dict) and isinstance(row.get("file"), str)
+    }
 
     tree = get_json(OLD_TREE)
     if tree.get("truncated"):
@@ -375,6 +416,34 @@ def main() -> None:
             }
     tasks.extend(official_tasks.values())
 
+    # Download the exact official in-game SCTX icon assets for skins absent from
+    # the pinned community image manifest. Each source file is checked against
+    # its SHA-1 entry in the pinned Supercell fingerprint before decoding.
+    official_skin_tasks = []
+    for data_id, source_path in OFFICIAL_SKIN_ICON_FILES.items():
+        static = static_index.get(int(data_id))
+        if not static or static[0] != "skins":
+            raise RuntimeError(f"Official skin icon has no matching static skin ID: {data_id}")
+        display_name = str(static[1].get("name") or "")
+        expected_sha1 = fingerprint_files.get(source_path)
+        if not display_name or not isinstance(expected_sha1, str) or not re.fullmatch(r"[0-9a-f]{40}", expected_sha1):
+            raise RuntimeError(f"Official fingerprint is missing skin icon source: {source_path}")
+        url = SC_GAME_ASSET_ROOT + fingerprint_sha + "/" + urllib.parse.quote(source_path, safe="/")
+        official_skin_tasks.append({
+            "key": "official_skin:" + data_id,
+            "url": url,
+            "expectedSha1": expected_sha1,
+            "decoder": "sctx",
+            "dataId": int(data_id),
+            "sourceProvider": "Supercell",
+            "sourceType": "official_game_client_sctx",
+            "sourcePath": source_path,
+            "category": "skins",
+            "maxDimension": 256,
+            "title": display_name,
+        })
+    tasks.extend(official_skin_tasks)
+
     # Use only the exact image labelled "Icon" for these two scenery items.
     # Normal, zoomed-out and village views are never included.
     for extra in EXTRA_COSMETIC_ICONS:
@@ -406,6 +475,7 @@ def main() -> None:
     if len({task["key"] for task in tasks}) != len(tasks):
         raise RuntimeError("Duplicate image task keys.")
     log(f"Downloading {len(ck_assets)} library assets, {len(official_tasks)} unique FanKit URLs, "
+        f"{len(official_skin_tasks)} official game-client skin icons, "
         f"and {len({p for _, p in old_candidates})} exact legacy candidates.")
 
     processed: dict[str, dict] = {}
@@ -416,7 +486,12 @@ def main() -> None:
         raw = get_bytes(task["url"])
         if task.get("expected") and digest(raw) != task["expected"]:
             raise RuntimeError(f"Source SHA-256 mismatch for {task['sourcePath']}")
-        packed, info = optimize(raw, task["maxDimension"], args.quality)
+        if task.get("expectedSha1") and hashlib.sha1(raw).hexdigest() != task["expectedSha1"]:
+            raise RuntimeError(f"Official fingerprint SHA-1 mismatch for {task['sourcePath']}")
+        image_payload = decode_official_sctx_icon(raw) if task.get("decoder") == "sctx" else raw
+        packed, info = optimize(image_payload, task["maxDimension"], args.quality)
+        if task.get("expectedSha1"):
+            info["sourceSha1"] = task["expectedSha1"]
         checksum = digest(packed)
         info.update({
             "assetPath": f"images/{checksum}.webp", "sha256": checksum,
@@ -460,6 +535,33 @@ def main() -> None:
         }
         library.append(record)
         ck_map[row["path"]] = record
+
+    # Add official client SCTX skin icons under the exact cosmetic icon.webp
+    # convention consumed by the ID-based skin/scenery resolver.
+    existing_library_paths = {record["path"] for record in library}
+    for task in official_skin_tasks:
+        info = processed[task["key"]]
+        icon_path = f"skins/{slug(task['title'])}/icon.webp"
+        if icon_path in existing_library_paths:
+            raise RuntimeError(f"Official skin icon would duplicate an existing library path: {icon_path}")
+        existing_library_paths.add(icon_path)
+        library.append({
+            "path": icon_path,
+            "displayName": task["title"],
+            "category": "skins",
+            "assetPath": info["assetPath"],
+            "sha256": info["sha256"],
+            "width": info["width"],
+            "height": info["height"],
+            "bytes": info["bytes"],
+            "animated": info["animated"],
+            "sourceProvider": "Supercell",
+            "sourceType": "official_game_client_sctx",
+            "sourceUrl": task["url"],
+            "sourcePath": task["sourcePath"],
+            "sourceSha1": info["sourceSha1"],
+            "dataId": task["dataId"],
+        })
 
     # Add the separate scenery icon files as normal exact library assets.
     for extra in EXTRA_COSMETIC_ICONS:
@@ -737,8 +839,21 @@ def main() -> None:
                 "policy": "Only the exact icon image is included; no scenery preview, normal view, zoomed-out view, village view or thumbnail.",
                 "items": [extra["url"] for extra in EXTRA_COSMETIC_ICONS],
             },
+            "official_game_client_skin_icons": {
+                "provider": "Supercell",
+                "game_version": fingerprint.get("version"),
+                "fingerprint_sha1": fingerprint_sha,
+                "source": "https://game-assets.clashofclans.com/{fingerprint_sha1}/{sourcePath}",
+                "decoder": "decode_official_sctx_icon.py (SCTX header/mip-map parse + ASTC decode)",
+                "policy": "Only exact image/skin_icons/*.sctx assets in the pinned official game fingerprint are accepted; each raw file is SHA-1 checked before decode.",
+                "items": [
+                    {"dataId": task["dataId"], "name": task["title"], "sourcePath": task["sourcePath"], "sourceSha1": task["expectedSha1"]}
+                    for task in official_skin_tasks
+                ],
+            },
         },
         "library_count": len(library), "unique_image_count": len(archive_data),
+        "official_game_client_skin_icon_count": len(official_skin_tasks),
         "catalog_item_count": len(catalogue_out),
         "catalog_items_with_images": sum(bool(x["images"]) for x in catalogue_out.values()),
         "catalog_items_missing_images": len(missing_ids),

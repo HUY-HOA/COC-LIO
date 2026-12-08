@@ -18,18 +18,20 @@ There is no nearest-level fallback. A Home Village image cannot be assigned to a
 
 ## Image library coverage
 
-The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 contains 2,914 curated image records in 29 categories. COC-LIO keeps the curated image library but removes all 74 scenery thumbnail files. It adds the two separately published scenery icons for Money in the Bank and Cosmic Portals, for a total of 2,842 library records after generation. Hero skins and sceneries use only `icon.webp`; they never use preview images or thumbnails.
+The pinned ClashKing manifest at commit 996a639ec887560bead815f76bc3942d1c931930 contains 2,914 curated image records in 29 categories. COC-LIO keeps the curated image library but removes all 74 scenery thumbnail files. It adds the two separately published scenery icons for Money in the Bank and Cosmic Portals, for a total of 2,842 library records after generation. Hero skins and sceneries use only `icon.webp`; they never use preview images or thumbnails. The 18 previously missing hero-skin icons are now sourced from the official v19.32.2 game-client fingerprint as `image/skin_icons/*.sctx`, verified against each fingerprint SHA-1, decoded to PNG during CI, then optimized and embedded as WebP.
 
-Current comparison against the pinned ClashKing `static_data.json` plus the two exact additional scenery icons:
+Current comparison against the pinned ClashKing `static_data.json`, the official game-client skin icon textures, and the two exact additional scenery icons:
 
 | Cosmetic type | Game item IDs | Exact icon files | Item IDs with icon | Missing |
 |---|---:|---:|---:|---:|
-| Hero skins | 295 | 279 | 277 | 18 |
+| Hero skins | 295 | 297* | 295 | 0 |
 | Sceneries | 79 | 76 | 79 | 0 |
+
+*The 297 skin icon file records include two pre-existing community icon files that do not map to a current static-data skin ID. The official client source supplies the 18 missing exact icons; item-ID coverage is 295/295.
 
 Three static scenery IDs named "Classic Scenery" share the same exact icon file. The additional Money in the Bank and Cosmic Portals images come from pages that separately label the exact file as "Icon", not from their normal-view, zoomed-out-view or village-view images.
 
-The 18 skin IDs still without a matching icon are: Manga Fury Queen, Manga Fury Prince, Manga Fury King, Manga Fury Champion, Alexa Queen, Shroud Queen, Manga Fury Warden, Undertaker Warden, Spider Warden, Manga Fury Duke, KANE DUKE, Behemoth Duke, Uso Prince, Nasty Prince, King Rhodes, Savage King, Sky Champion and Terror Champion. Full-body character renders are not substituted for these icons.
+The 18 formerly missing skin IDs are now mapped to exact official client icon textures: Manga Fury Queen, Manga Fury Prince, Manga Fury King, Manga Fury Champion, Alexa Queen, Shroud Queen, Manga Fury Warden, Undertaker Warden, Spider Warden, Manga Fury Duke, KANE DUKE, Behemoth Duke, Uso Prince, Nasty Prince, King Rhodes, Savage King, Sky Champion and Terror Champion. Full-body character renders are not substituted for these icons.
 
 The complete remaining library includes:
 - Buildings, troops, spells, traps, heroes, pets, equipment, guardians and helpers.
@@ -63,7 +65,7 @@ Two missing scenery icons are included from Clash of Clans Baselinks, where the 
 - [Money in the Bank Scenery Icon](https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Money-in-the-Bank-Scenery-Icon.webp)
 - [Cosmic Portals Scenery Icon](https://clashofclans-baselinks.com/wp-content/uploads/2026/11/Cosmic-Portals-Scenery-Icon.webp)
 
-The source pages distinguish these icon images from normal, zoomed-out and village views. The app-facing lookup is `CocArtworkLibrary.iconAssetForId(context, category, dataId)`, which uses the generated numeric ID-to-icon index. The composable `CocCosmeticIcon` exposes the same icon-only lookup. In the village screen, owned skin/scenery entries are rendered in a horizontal icon strip. The first index lookup is dispatched off the UI thread; an item with no exact icon is explicitly marked `THIẾU ICON`.
+The source pages distinguish these icon images from normal, zoomed-out and village views. For hero skins, COC-LIO now downloads only the official `image/skin_icons/*.sctx` entries listed in the pinned Supercell `fingerprint.json`; CI verifies each source SHA-1 and decodes the exact base mip level (it does not estimate dimensions or use model renders). The app-facing lookup is `CocArtworkLibrary.iconAssetForId(context, category, dataId)`, which uses the generated numeric ID-to-icon index. The composable `CocCosmeticIcon` exposes the same icon-only lookup. In the village screen, owned skin/scenery entries are rendered in a horizontal icon strip. The first index lookup is dispatched off the UI thread; an item with no exact icon is explicitly marked `THIẾU ICON`.
 
 ## APK storage and runtime
 
@@ -78,9 +80,9 @@ The JSON index records each image's path, size, SHA-256 and byte offset in the Z
 
 ## Generate and verify
 
-Requirements: Python 3, Pillow and CairoSVG (for rasterizing SVG logos).
+Requirements: Python 3, Pillow, CairoSVG, Zstandard and the MIT-licensed `texture2ddecoder` ASTC decoder.
 
-    python3 -m pip install Pillow==11.1.0 CairoSVG==2.7.1
+    python3 -m pip install Pillow==11.1.0 CairoSVG==2.7.1 zstandard==0.23.0 texture2ddecoder==1.0.6
 
     GITHUB_TOKEN=... python3 .github/scripts/build_coc_artwork_bundle.py \
       --workers 12 \
@@ -91,7 +93,7 @@ Requirements: Python 3, Pillow and CairoSVG (for rasterizing SVG logos).
       --output artwork-qa.json \
       --contact-sheet-dir artwork-contact-sheets
 
-The generator pins the source commits, verifies the ClashKing source SHA-256 values, decodes every image, optimizes them, and builds the archive. The validator checks the ZIP CRC, image hashes, file format, image dimensions, source metadata, item/Base/category/level mapping, and every random-access offset. It also creates contact sheets grouped by asset category for visual review.
+The generator pins the source commits and official game fingerprint, verifies ClashKing SHA-256 values and official SCTX SHA-1 values, decodes the official ASTC skin icons, optimizes every image, and builds the archive. The validator checks the ZIP CRC, image hashes, file format, image dimensions, source metadata, item/Base/category/level mapping, complete skin/scenery icon coverage, and every random-access offset. It also creates contact sheets grouped by asset category for visual review.
 
 CI uploads the QA report and contact sheets as a workflow artifact. A failed download, checksum, decode, image mapping, ZIP index, dimension, or 120 MiB budget check blocks the Android build.
 
@@ -100,7 +102,7 @@ CI uploads the QA report and contact sheets as a workflow artifact. A failed dow
 - The 2,914 record figure is the count in the pinned ClashKing manifest, not proof that every possible game asset or every historical release exists in that repository. The build reports any file that cannot be fetched or decoded.
 - Scenery records in the community manifest may be icons or thumbnails; they are not necessarily complete 3D scenery models or animated in-game scenes.
 - The package preserves all categories in the pinned image manifest, while the current catalogue resolver covers the item IDs present in coc_upgrade/part-*.json. Adding a new cosmetic collection screen requires a corresponding item catalogue/UI consumer.
-- Raw .sc/.sctx extraction can be investigated for exact missing models or animation resources when the matching original game files are available. That is an advanced supplement, not a substitute for the verified image pack.
+- The current SCTX decoder is intentionally limited to the ASTC formats and exact standalone icon files required by the 18 mapped hero skins; it does not attempt general `.sc` bundle extraction, 3D model extraction, or animation reconstruction.
 
 ## Attribution and rights
 
