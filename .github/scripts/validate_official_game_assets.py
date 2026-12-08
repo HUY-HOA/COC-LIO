@@ -444,6 +444,13 @@ for key, expected in (
     value = audit.get(key)
     if not isinstance(value, list) or len(value) != expected:
         fail(f"Audit {key} does not match its mapping status count.")
+unmatched = audit.get("unmatched", [])
+expected_unmatched_ids = {
+    item.get("dataId") for item in items
+    if not isinstance(item, dict) or item.get("verified_image_count", 0) == 0
+}
+if not isinstance(unmatched, list) or {row.get("dataId") for row in unmatched if isinstance(row, dict)} != expected_unmatched_ids:
+    fail("Audit unmatched list does not match items without VERIFIED mappings.")
 if audit.get("official_supercell_fallback_images") != fallback_count:
     fail("Official Support/Blog fallback count does not match the audit records.")
 if set(runtime_items) != expected_runtime_ids:
