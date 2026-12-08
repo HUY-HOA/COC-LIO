@@ -161,6 +161,8 @@ def download_and_verify(target: dict, timeout: int, retries: int, max_bytes: int
                 final_url = response.geturl()
                 content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
                 content_length_header = response.headers.get("Content-Length")
+                etag = response.headers.get("ETag")
+                last_modified = response.headers.get("Last-Modified")
                 data = response.read(max_bytes + 1)
 
             if status != 200:
@@ -218,8 +220,8 @@ def download_and_verify(target: dict, timeout: int, retries: int, max_bytes: int
                 "byte_size": len(data),
                 "content_length": content_length,
                 "sha256": hashlib.sha256(data).hexdigest(),
-                "etag": None,
-                "last_modified": None,
+                "etag": etag,
+                "last_modified": last_modified,
                 "references": target["references"],
                 "_binary": data,
             }
@@ -278,7 +280,8 @@ def create_contact_sheets(records: list[dict], output_dir: Path) -> int:
                 label = f"{reference.get('data_id')} {reference.get('name', '')} {level_label}"
             if len(record["references"]) > 1:
                 label += f" (+{len(record['references']) - 1})"
-            draw.text((left + 6, top + 139), label[:34], fill=(20, 20, 20), font=font)
+            safe_label = label.encode("ascii", "replace").decode("ascii")
+            draw.text((left + 6, top + 139), safe_label[:34], fill=(20, 20, 20), font=font)
 
         sheet_count += 1
         page_number = sheet_count
