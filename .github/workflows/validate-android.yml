@@ -21,6 +21,8 @@ on:
       - ".github/scripts/verify_official_artwork_binaries.py"
       - ".github/scripts/build_coc_artwork_bundle.py"
       - ".github/scripts/validate_coc_artwork_bundle.py"
+      - ".github/scripts/validate_coc_catalog.py"
+      - ".github/workflows/build-pr-apk.yml"
   push:
     branches:
       - main
