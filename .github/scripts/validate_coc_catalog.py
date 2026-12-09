@@ -395,16 +395,36 @@ if not runtime_artwork_manifest.is_file():
 else:
     try:
         runtime_artwork = json.loads(runtime_artwork_manifest.read_text(encoding="utf-8"))
-        if runtime_artwork.get("schema_version") != 2:
-            fail("Community artwork manifest có schema_version không hợp lệ")
-        if len(runtime_artwork.get("items", {})) != 246:
-            fail("Community artwork manifest phải ánh xạ đủ 246 ID catalogue")
-        if len(runtime_artwork.get("resources", {})) != 9:
-            fail("Community artwork manifest phải có đủ 9 biểu tượng tài nguyên")
-        if runtime_artwork.get("coverage", {}).get("community_matched_items") != 246:
-            fail("Community artwork manifest chưa đạt độ phủ 246/246")
-    except (OSError, json.JSONDecodeError) as error:
-        fail(f"Không đọc được community artwork manifest: {error}")
+        coverage = runtime_artwork.get("coverage", {})
+        data_id_items = runtime_artwork.get("items", {})
+        if runtime_artwork.get("schema_version") != 3:
+            fail("Community artwork manifest phải dùng schema_version 3")
+        if len(data_id_items) != 1212:
+            fail(f"Manifest phải giữ đủ 1.212 dataId; hiện có {len(data_id_items)}")
+        manifest_ids = {int(key) for key in data_id_items}
+        missing_legacy_ids = sorted(set(catalog) - manifest_ids)
+        if missing_legacy_ids:
+            fail(f"Manifest mới thiếu ID trong catalogue nâng cấp hiện hữu: {missing_legacy_ids}")
+        if len(runtime_artwork.get("crafted_defenses", [])) != 6:
+            fail("Manifest phải tách đủ 6 craftedDefenseId")
+        if len(runtime_artwork.get("building_variants", [])) != 3:
+            fail("Manifest phải tách đủ 3 variantId")
+        if len(runtime_artwork.get("inventory", [])) != 64:
+            fail("Manifest phải có đủ 64 inventoryStaticId")
+        if len(runtime_artwork.get("static_references", [])) != 148:
+            fail("Manifest phải có đủ 148 staticReferenceId duy nhất")
+        if len(runtime_artwork.get("resources", {})) != 17:
+            fail("Manifest phải có đủ 17 resource image keys")
+        if coverage.get("data_id_records") != 1212:
+            fail("Coverage data_id_records không khớp 1.212")
+        if coverage.get("data_id_matched") != 1083:
+            fail("Coverage data_id_matched không khớp 1.083")
+        if coverage.get("total_records_with_community_images") != 1089:
+            fail("Coverage tổng phải khớp 1.089/1.221")
+        if coverage.get("unmatched_item_records") != 132:
+            fail("Manifest phải liệt kê rõ 132 mục chưa ghép ảnh")
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as error:
+        fail(f"Không đọc/đối chiếu được community artwork manifest: {error}")
 
 drawable_dir = ROOT / "app/src/main/res/drawable-nodpi"
 for pattern in ("coc_official_*", "coc_resource_*.webp"):
@@ -436,7 +456,19 @@ if integrity.get("superchargeItemCount") != supercharge_item_count:
 
 print(f"Danh mục nội bộ: {len(catalog)} ID; {normal_level_count} cấp thường; {supercharge_count} bậc Siêu cường hóa ở {supercharge_item_count} công trình.")
 print(f"Ánh xạ tên: {len(set(catalog) & name_ids)}/{len(catalog)}; vector ảnh game thay thế: đã loại bỏ.")
-print("Artwork game: dùng manifest ClashKingAssets, ánh xạ 246/246 ID; không đóng gói ảnh game vào APK.")
+artwork_summary = {}
+if runtime_artwork_manifest.is_file():
+    try:
+        artwork_summary = json.loads(runtime_artwork_manifest.read_text(encoding="utf-8")).get("coverage", {})
+    except (OSError, json.JSONDecodeError):
+        pass
+print(
+    "Artwork game: dùng manifest ClashKingAssets; "
+    f"{artwork_summary.get('total_records_with_community_images', 0)}/"
+    f"{artwork_summary.get('catalog_items', 0)} bản ghi có ảnh; "
+    "các mục chưa ghép được giữ riêng, không dùng ảnh thay thế; "
+    "không đóng gói ảnh game vào APK."
+)
 for warning in warnings:
     print(f"WARNING: {warning}")
 for error in errors:
