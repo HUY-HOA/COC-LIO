@@ -98,10 +98,7 @@ def item_asset_paths(item: dict, paths: set[str]) -> list[str]:
                 for suffix in (".webp", ".png"):
                     p = prefix + name + suffix
                     if p in paths: found.add(p)
-    def sort_key(path):
-        m = re.search(r"/level_(\d+)\.(?:webp|png)$", path, re.I)
-        return (0, int(m.group(1)), path) if m else (1, 0, path)
-    return sorted(found, key=sort_key)
+    return sorted(found)
 
 def reference_images(row: dict, paths: set[str]) -> list[dict]:
     images = []
