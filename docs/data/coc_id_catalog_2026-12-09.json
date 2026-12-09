@@ -8,12 +8,24 @@
     "file": "coc/static/static_data.json",
     "fileSha": "71ed75d6d186171c79a9d9061dbd32fdc4635bea",
     "commitDate": "2026-11-17",
-    "note": "Third-party parser/data pack derived from game static files; not a Supercell-published ID registry."
+    "note": "Third-party parser/data pack derived from game static files; not a Supercell-published ID registry.",
+    "liveMirror": {
+      "url": "https://assets.clashk.ing/static_data.json",
+      "checkedAt": "2026-12-09",
+      "notes": [
+        "Live mirror opened and checked on 2026-12-09.",
+        "Confirmed Firecracker Tower ID 1000108.",
+        "Confirmed 2026 decoration IDs including Sports Ball 2026 and Card Flipper in the current static-data mirror.",
+        "Confirmed seasonal-defense IDs and nested module IDs in the mirror."
+      ],
+      "caveat": "The live mirror is a third-party extraction/mirror of game static data, not a Supercell-authored ID registry."
+    }
   },
   "scope": {
-    "includes": "Numeric game object IDs plus a separate section for account inventory static IDs; includes both Home Village and Builder Base, cosmetics and Clan Capital house parts.",
-    "excludes": "Achievements without numeric _id; non-item enums, league labels, locales, and other string-keyed reference tables.",
-    "exportWarning": "villageExportGroup is a candidate group based on known Village Export structure; not every category has been independently verified by importing a current raw export."
+    "includes": "Numeric object IDs, nested seasonal-defense and building-variant IDs, account inventory IDs, static reference IDs (leagues and labels), emote-set group IDs, plus TID localization string keys. Community-only candidates remain included but explicitly marked.",
+    "excludes": "Numeric values such as levels, quantities, costs, town-hall numbers, and gameplay parameters are not treated as object IDs unless they occur in an explicit ID field. Achievements, battle_modifiers, star_bonus, and locales have no numeric _id in this static_data snapshot.",
+    "exportWarning": "Only records explicitly marked as confirmed by current game static data have direct static-data evidence. Village Export compatibility is a separate question; use the identifierType and villageExportStatus fields and do not assume every static/reference/module ID is a Village Export dataId.",
+    "completenessWarning": "This is the broadest merged numeric-ID and localization-key catalog found in the inspected sources, not a guaranteed complete registry of every internal identifier in every game asset or server response."
   },
   "summary": {
     "primaryGameObjectCategories": 1096,
@@ -45,7 +57,7 @@
       "resources": 22
     },
     "categoriesAfterMerge": {
-      "buildings": 86,
+      "buildings": 83,
       "troops": 112,
       "obstacles": 55,
       "traps": 12,
@@ -58,24 +70,39 @@
       "capital_house_parts": 163,
       "equipment": 43,
       "helpers": 4,
-      "unknown": 8,
+      "seasonal_defense": 3,
       "guardians": 3,
       "building_variant": 3,
       "emotes": 20
     },
     "evidenceCounts": {
       "game_csv_globalid": 224,
-      "legacy_community_cosmetic_map": 115,
       "game_static_data_id": 809,
       "derived_or_curated_id_map": 63,
-      "community_mapping_name_only": 8,
-      "community_export_mapping_2026": 7,
-      "game_static_data_variant_id": 3
+      "legacy_community_cosmetic_map": 115,
+      "community_export_mapping_2026": 4,
+      "game_static_data_variant_id": 3,
+      "game_static_data_nested_id": 3,
+      "game_static_data_nested_module_id": 9,
+      "game_static_data_reference_id": 148,
+      "game_static_data_inventory_id": 64,
+      "game_static_data_emote_set_group_id": 4,
+      "community_mapping_name_only_moved_to_modules": 0
     },
-    "consolidatedObjectAndVariantIds": 1229,
+    "consolidatedObjectAndVariantIds": 1221,
     "primaryGameObjectIds": 1096,
-    "totalKnownNumericIdentifiersAcrossSeparateKinds": 1301,
-    "unresolvedCategoryCount": 8
+    "totalKnownNumericIdentifiersAcrossSeparateKinds": 1446,
+    "unresolvedCategoryCount": 0,
+    "communitySupplementCandidateIds": 122,
+    "communityOnlySupplementIds": 119,
+    "staticReferenceIdRecords": 160,
+    "staticReferenceUniqueIds": 148,
+    "seasonalDefenseObjectsNested": 3,
+    "seasonalDefenseModuleIds": 9,
+    "emoteSetGroupIds": 4,
+    "localizationStringIds": 1639,
+    "directNumericIdsInStaticDataSnapshot": 1327,
+    "uniqueNumericIdentifiersAcrossCatalog": 1446
   },
   "evidenceLegend": {
     "game_csv_globalid": "Direct GlobalID read from a game logic CSV by the third-party pipeline.",
@@ -20173,142 +20200,6 @@
       "notes": "TID_PROSPECTOR_APPRENTICE"
     },
     {
-      "id": "102000034",
-      "name": "Hot Candle - DPS",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Cây nến rực lửa - DPS"
-      ],
-      "notes": null
-    },
-    {
-      "id": "102000035",
-      "name": "Hot Candle - TSA",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Cây nến rực lửa - TSA"
-      ],
-      "notes": null
-    },
-    {
-      "id": "102000036",
-      "name": "Hero Hunter HP",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Tháp săn tướng - HP"
-      ],
-      "notes": null
-    },
-    {
-      "id": "102000037",
-      "name": "Hero Hunter DPS",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Tháp săn tướng - DPS"
-      ],
-      "notes": null
-    },
-    {
-      "id": "102000038",
-      "name": "Hero Hunter PSL",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Tháp săn tướng - PSL"
-      ],
-      "notes": null
-    },
-    {
-      "id": "102000039",
-      "name": "Cake-A-Pult HP",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Máy ném bánh - HP"
-      ],
-      "notes": null
-    },
-    {
-      "id": "102000040",
-      "name": "Cake-A-Pult DPH",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Máy ném bánh - DPH"
-      ],
-      "notes": null
-    },
-    {
-      "id": "102000041",
-      "name": "Cake-A-Pult ED",
-      "category": "unknown",
-      "village": null,
-      "identifierType": "dataId",
-      "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "community_mapping_name_only",
-      "sources": [
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
-      ],
-      "aliases": [
-        "Máy ném bánh - ED"
-      ],
-      "notes": null
-    },
-    {
       "id": "103000008",
       "name": "Roaster",
       "category": "buildings",
@@ -20356,56 +20247,59 @@
     {
       "id": "103000011",
       "name": "Hot Candle",
-      "category": "buildings",
+      "category": "seasonal_defense",
       "village": "home",
-      "identifierType": "dataId",
+      "identifierType": "seasonalDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unknown",
-      "evidence": "community_export_mapping_2026",
+      "villageExportStatus": "unconfirmed",
+      "evidence": "game_static_data_nested_id",
       "sources": [
         "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
+        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt",
+        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
       ],
       "aliases": [
         "Cây nến rực lửa"
       ],
-      "notes": "Supplementary community map; verify against current game export."
+      "notes": "Nested under Crafting Station. Static data confirms this seasonal-defense ID; village-export role remains unconfirmed."
     },
     {
       "id": "103000012",
       "name": "Hero Hunter",
-      "category": "buildings",
+      "category": "seasonal_defense",
       "village": "home",
-      "identifierType": "dataId",
+      "identifierType": "seasonalDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unknown",
-      "evidence": "community_export_mapping_2026",
+      "villageExportStatus": "unconfirmed",
+      "evidence": "game_static_data_nested_id",
       "sources": [
         "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
+        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt",
+        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
       ],
       "aliases": [
         "Tháp săn tướng"
       ],
-      "notes": "Supplementary community map; verify against current game export."
+      "notes": "Nested under Crafting Station. Static data confirms this seasonal-defense ID; village-export role remains unconfirmed."
     },
     {
       "id": "103000013",
       "name": "Cake-A-Pult",
-      "category": "buildings",
+      "category": "seasonal_defense",
       "village": "home",
-      "identifierType": "dataId",
+      "identifierType": "seasonalDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unknown",
-      "evidence": "community_export_mapping_2026",
+      "villageExportStatus": "unconfirmed",
+      "evidence": "game_static_data_nested_id",
       "sources": [
         "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
-        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt"
+        "NightOwlEyes/COC_Timer Dictionary/Mapping.txt",
+        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
       ],
       "aliases": [
         "Máy ném bánh"
       ],
-      "notes": "Supplementary community map; verify against current game export."
+      "notes": "Nested under Crafting Station. Static data confirms this seasonal-defense ID; village-export role remains unconfirmed."
     },
     {
       "id": "103000033",
@@ -21342,72 +21236,7 @@
       "source": "ClashKingInc/clashy.py static_data.json @ d3eb8d9fb4522c0d63f8d213bf2c5e3063699ab9"
     }
   ],
-  "auxiliaryParameterIds": [
-    {
-      "id": "102000034",
-      "name": "Hot Candle - DPS",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    },
-    {
-      "id": "102000035",
-      "name": "Hot Candle - TSA",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    },
-    {
-      "id": "102000036",
-      "name": "Hero Hunter Hitpoints",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    },
-    {
-      "id": "102000037",
-      "name": "Hero Hunter DPS",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    },
-    {
-      "id": "102000038",
-      "name": "Hero Hunter PSL",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    },
-    {
-      "id": "102000039",
-      "name": "Cake-A-Pult Hitpoints",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    },
-    {
-      "id": "102000040",
-      "name": "Cake-A-Pult DPH",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    },
-    {
-      "id": "102000041",
-      "name": "Cake-A-Pult ED",
-      "category": "stat_parameter",
-      "identifierType": "parameterId",
-      "villageExportStatus": "not_object_id",
-      "source": "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
-    }
-  ],
+  "auxiliaryParameterIds": [],
   "knownCoverageGaps": [
     {
       "category": "obstacles",
@@ -21493,6 +21322,3511 @@
       "name": "ClashMetic tracker",
       "url": "https://www.clashmetic.com/tracker",
       "role": "Current cosmetic roster cross-check; reports 623 total items"
+    },
+    {
+      "name": "Clashy live static-data mirror",
+      "url": "https://assets.clashk.ing/static_data.json",
+      "role": "Current extracted static-data mirror checked on 2026-12-09; includes object, cosmetic, league, inventory, nested seasonal-defense and localization-key data."
+    },
+    {
+      "name": "Xayz-X Clash of Clans data extractor",
+      "url": "https://github.com/Xayz-X/ClashOfClans",
+      "role": "Independent extractor documents downloading current game asset files by fingerprint, decompressing CSV files and converting them to JSON; extraction target list is a subset."
+    },
+    {
+      "name": "Clashy static data model documentation",
+      "url": "https://clashy.clashk.ing/en/latest/models/static.html",
+      "role": "Documents the static-data collections used by the parser."
     }
-  ]
+  ],
+  "seasonalDefenseModuleIds": [
+    {
+      "id": "102000033",
+      "name": "Hot Candle Hitpoints",
+      "owner": "Hot Candle",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": []
+    },
+    {
+      "id": "102000034",
+      "name": "Hot Candle Damage",
+      "owner": "Hot Candle",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Cây nến rực lửa - DPS"
+      ]
+    },
+    {
+      "id": "102000035",
+      "name": "Hot Candle Duration",
+      "owner": "Hot Candle",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Cây nến rực lửa - TSA"
+      ]
+    },
+    {
+      "id": "102000036",
+      "name": "Hero Hunter Hitpoints",
+      "owner": "Hero Hunter",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Tháp săn tướng - HP"
+      ]
+    },
+    {
+      "id": "102000037",
+      "name": "Hero Hunter Damage",
+      "owner": "Hero Hunter",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Tháp săn tướng - DPS"
+      ]
+    },
+    {
+      "id": "102000038",
+      "name": "Hero Hunter Poison Effect",
+      "owner": "Hero Hunter",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Tháp săn tướng - PSL"
+      ]
+    },
+    {
+      "id": "102000039",
+      "name": "Cake-A-Pult Hitpoints",
+      "owner": "Cake-A-Pult",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Máy ném bánh - HP"
+      ]
+    },
+    {
+      "id": "102000040",
+      "name": "Cake-A-Pult Damage",
+      "owner": "Cake-A-Pult",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Máy ném bánh - DPH"
+      ]
+    },
+    {
+      "id": "102000041",
+      "name": "Cake-A-Pult Splash Damage",
+      "owner": "Cake-A-Pult",
+      "category": "seasonal_defense_module",
+      "identifierType": "moduleId",
+      "villageExportStatus": "not_confirmed_as_village_export_object",
+      "evidence": "game_static_data_nested_module_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Máy ném bánh - ED"
+      ]
+    }
+  ],
+  "staticReferenceIds": [
+    {
+      "id": "44000000",
+      "name": "Wood League V",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000001",
+      "name": "Wood League IV",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000002",
+      "name": "Wood League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000003",
+      "name": "Wood League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000004",
+      "name": "Wood League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000005",
+      "name": "Clay League V",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000006",
+      "name": "Clay League IV",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000007",
+      "name": "Clay League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000008",
+      "name": "Clay League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000009",
+      "name": "Clay League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000010",
+      "name": "Stone League V",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000011",
+      "name": "Stone League IV",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000012",
+      "name": "Stone League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000013",
+      "name": "Stone League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000014",
+      "name": "Stone League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000015",
+      "name": "Copper League V",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000016",
+      "name": "Copper League IV",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000017",
+      "name": "Copper League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000018",
+      "name": "Copper League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000019",
+      "name": "Copper League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000020",
+      "name": "Brass League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000021",
+      "name": "Brass League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000022",
+      "name": "Brass League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000023",
+      "name": "Iron League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000024",
+      "name": "Iron League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000025",
+      "name": "Iron League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000026",
+      "name": "Steel League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000027",
+      "name": "Steel League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000028",
+      "name": "Steel League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000029",
+      "name": "Titanium League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000030",
+      "name": "Titanium League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000031",
+      "name": "Titanium League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000032",
+      "name": "Platinum League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000033",
+      "name": "Platinum League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000034",
+      "name": "Platinum League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000035",
+      "name": "Emerald League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000036",
+      "name": "Emerald League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000037",
+      "name": "Emerald League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000038",
+      "name": "Ruby League III",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000039",
+      "name": "Ruby League II",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000040",
+      "name": "Ruby League I",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "44000041",
+      "name": "Diamond League",
+      "categories": [
+        "builder_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000001",
+      "name": "Bronze League III",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000002",
+      "name": "Bronze League II",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000003",
+      "name": "Bronze League I",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000004",
+      "name": "Silver League III",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000005",
+      "name": "Silver League II",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000006",
+      "name": "Silver League I",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000007",
+      "name": "Gold League III",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000008",
+      "name": "Gold League II",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000009",
+      "name": "Gold League I",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000010",
+      "name": "Crystal League III",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000011",
+      "name": "Crystal League II",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000012",
+      "name": "Crystal League I",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000013",
+      "name": "Master League III",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000014",
+      "name": "Master League II",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000015",
+      "name": "Master League I",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000016",
+      "name": "Champion League III",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000017",
+      "name": "Champion League II",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000018",
+      "name": "Champion League I",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000019",
+      "name": "Titan League III",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000020",
+      "name": "Titan League II",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000021",
+      "name": "Titan League I",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "48000022",
+      "name": "Legend League",
+      "categories": [
+        "war_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000000",
+      "name": "Unranked",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000001",
+      "name": "Bronze League III",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000002",
+      "name": "Bronze League II",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000003",
+      "name": "Bronze League I",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000004",
+      "name": "Silver League III",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000005",
+      "name": "Silver League II",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000006",
+      "name": "Silver League I",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000007",
+      "name": "Gold League III",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000008",
+      "name": "Gold League II",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000009",
+      "name": "Gold League I",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000010",
+      "name": "Crystal League III",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000011",
+      "name": "Crystal League II",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000012",
+      "name": "Crystal League I",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000013",
+      "name": "Master League III",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000014",
+      "name": "Master League II",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000015",
+      "name": "Master League I",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000016",
+      "name": "Champion League III",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000017",
+      "name": "Champion League II",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000018",
+      "name": "Champion League I",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000019",
+      "name": "Titan League III",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000020",
+      "name": "Titan League II",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000021",
+      "name": "Titan League I",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "85000022",
+      "name": "Legend League",
+      "categories": [
+        "capital_leagues"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000000",
+      "name": "Unranked",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000001",
+      "name": "Skeleton League 1",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000002",
+      "name": "Skeleton League 2",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000003",
+      "name": "Skeleton League 3",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000004",
+      "name": "Barbarian League 4",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000005",
+      "name": "Barbarian League 5",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000006",
+      "name": "Barbarian League 6",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000007",
+      "name": "Archer League 7",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000008",
+      "name": "Archer League 8",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000009",
+      "name": "Archer League 9",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000010",
+      "name": "Wizard League 10",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000011",
+      "name": "Wizard League 11",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000012",
+      "name": "Wizard League 12",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000013",
+      "name": "Valkyrie League 13",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000014",
+      "name": "Valkyrie League 14",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000015",
+      "name": "Valkyrie League 15",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000016",
+      "name": "Witch League 16",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000017",
+      "name": "Witch League 17",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000018",
+      "name": "Witch League 18",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000019",
+      "name": "Golem League 19",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000020",
+      "name": "Golem League 20",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000021",
+      "name": "Golem League 21",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000022",
+      "name": "P.E.K.K.A League 22",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000023",
+      "name": "P.E.K.K.A League 23",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000024",
+      "name": "P.E.K.K.A League 24",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000025",
+      "name": "Titan League 25",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000026",
+      "name": "Titan League 26",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000027",
+      "name": "Titan League 27",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000028",
+      "name": "Dragon League 28",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000029",
+      "name": "Dragon League 29",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000030",
+      "name": "Dragon League 30",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000031",
+      "name": "Electro League 31",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000032",
+      "name": "Electro League 32",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000033",
+      "name": "Electro League 33",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000034",
+      "name": "Legend League III",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000035",
+      "name": "Legend League II",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "105000036",
+      "name": "Legend League I",
+      "categories": [
+        "league_tiers"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "52626525733554",
+      "name": "Active Donator",
+      "categories": [
+        "player_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "143403152011923",
+      "name": "Friendly Wars",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "149354055445515",
+      "name": "Clan Games",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "168840896105715",
+      "name": "Newbie",
+      "categories": [
+        "player_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "231872996024440",
+      "name": "Farming",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "255297772751276",
+      "name": "Base Designing",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "292087025155907",
+      "name": "Trophy Pushing",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "437996266654459",
+      "name": "Clan War League",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "444842495826933",
+      "name": "Competitive",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "463491621057853",
+      "name": "Clan Wars",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "491135392530929",
+      "name": "Teacher",
+      "categories": [
+        "player_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "492640556209722",
+      "name": "Veteran",
+      "categories": [
+        "player_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "633647367565811",
+      "name": "Donations",
+      "categories": [
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "642336023839695",
+      "name": "Underdog",
+      "categories": [
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "693866906768860",
+      "name": "Relaxed",
+      "categories": [
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "694259962676433",
+      "name": "Amateur Attacker",
+      "categories": [
+        "player_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "730446379049719",
+      "name": "Newbie Friendly",
+      "categories": [
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "731284243373084",
+      "name": "Talkative",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "769823519335075",
+      "name": "Hungry Learner",
+      "categories": [
+        "player_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "836535708449210",
+      "name": "Builder Base",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "861767779462058",
+      "name": "Clan Capital",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "904585117357277",
+      "name": "Active Daily",
+      "categories": [
+        "player_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "963341879319234",
+      "name": "International",
+      "categories": [
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    },
+    {
+      "id": "986971713244589",
+      "name": "Friendly",
+      "categories": [
+        "player_labels",
+        "clan_labels"
+      ],
+      "identifierType": "staticReferenceId",
+      "villageExportStatus": "not_village_dataId",
+      "evidence": "game_static_data_reference_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+    }
+  ],
+  "staticReferenceIdAudit": {
+    "sourceCategories": [
+      "war_leagues",
+      "league_tiers",
+      "builder_leagues",
+      "capital_leagues",
+      "player_labels",
+      "clan_labels"
+    ],
+    "sourceRecordCount": 160,
+    "uniqueIdCount": 148,
+    "sharedPlayerClanLabelIds": 12
+  },
+  "emoteSetIds": [
+    {
+      "id": "1",
+      "name": "Barbarian Moods",
+      "identifierType": "emoteSetGroupId",
+      "evidence": "game_static_data_nested_group_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "notVillageDataId": true
+    },
+    {
+      "id": "2",
+      "name": "League Warriors",
+      "identifierType": "emoteSetGroupId",
+      "evidence": "game_static_data_nested_group_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "notVillageDataId": true
+    },
+    {
+      "id": "3",
+      "name": "League Champions",
+      "identifierType": "emoteSetGroupId",
+      "evidence": "game_static_data_nested_group_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "notVillageDataId": true
+    },
+    {
+      "id": "4",
+      "name": "League Masters",
+      "identifierType": "emoteSetGroupId",
+      "evidence": "game_static_data_nested_group_id",
+      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "notVillageDataId": true
+    }
+  ],
+  "localizationStringIds": [
+    "TID_10TH_CLASHIVERSARY_SCENERY",
+    "TID_2012_CLASHMAS_TREE",
+    "TID_2013_CLASHMAS_TREE",
+    "TID_2014_CLASHMAS_TREE",
+    "TID_2015_CLASHMAS_TREE",
+    "TID_2016_CLASHMAS_TREE",
+    "TID_2017_CLASHMAS_TREE",
+    "TID_2018_CLASHMAS_TREE",
+    "TID_2019_CLASHMAS_TREE",
+    "TID_2020_CLASHMAS_TREE",
+    "TID_2021_CLASHMAS_TREE",
+    "TID_2022_CLASHMAS_TREE",
+    "TID_2023_CLASHMAS_TREE",
+    "TID_2024_CLASHMAS_TREE",
+    "TID_9TH_CLASHIVERSARY_SCENERY",
+    "TID_ACHIEVEMENT_ACCOUNT_BOUND",
+    "TID_ACHIEVEMENT_ACCOUNT_BOUND_COMPLETED",
+    "TID_ACHIEVEMENT_ACCOUNT_BOUND_TITLE",
+    "TID_ACHIEVEMENT_ACTIVATE_SUPER_TROOP",
+    "TID_ACHIEVEMENT_ACTIVATE_SUPER_TROOP_COMPLETED",
+    "TID_ACHIEVEMENT_ACTIVATE_SUPER_TROOP_TITLE",
+    "TID_ACHIEVEMENT_CASTLE_COMPLETED",
+    "TID_ACHIEVEMENT_CASTLE_REPAIR",
+    "TID_ACHIEVEMENT_CASTLE_TITLE",
+    "TID_ACHIEVEMENT_CLAN_GAMES_POINTS",
+    "TID_ACHIEVEMENT_CLAN_GAMES_POINTS_COMPLETED",
+    "TID_ACHIEVEMENT_CLAN_GAMES_POINTS_TITLE",
+    "TID_ACHIEVEMENT_CLEAR_OBSTACLES",
+    "TID_ACHIEVEMENT_CLEAR_OBSTACLES_COMPLETED",
+    "TID_ACHIEVEMENT_CLEAR_OBSTACLES_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_ARTILLERY",
+    "TID_ACHIEVEMENT_DESTROY_ARTILLERY_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_ARTILLERY_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_BUILDER",
+    "TID_ACHIEVEMENT_DESTROY_BUILDER_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_BUILDER_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_FIRESPITTER",
+    "TID_ACHIEVEMENT_DESTROY_FIRESPITTER_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_FIRESPITTER_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_INFERNO",
+    "TID_ACHIEVEMENT_DESTROY_INFERNO_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_INFERNO_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_MONOLITH",
+    "TID_ACHIEVEMENT_DESTROY_MONOLITH_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_MONOLITH_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_MORTARS",
+    "TID_ACHIEVEMENT_DESTROY_MORTARS_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_MORTARS_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_MULTI_ARCHER",
+    "TID_ACHIEVEMENT_DESTROY_MULTI_ARCHER_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_MULTI_ARCHER_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_MULTI_GEAR_TOWER",
+    "TID_ACHIEVEMENT_DESTROY_MULTI_GEAR_TOWER_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_MULTI_GEAR_TOWER_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_RICOCHET_CANNON",
+    "TID_ACHIEVEMENT_DESTROY_RICOCHET_CANNON_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_RICOCHET_CANNON_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_SCATTERSHOT",
+    "TID_ACHIEVEMENT_DESTROY_SCATTERSHOT_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_SCATTERSHOT_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_SEASONAL_DEFENSE",
+    "TID_ACHIEVEMENT_DESTROY_SEASONAL_DEFENSE_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_SEASONAL_DEFENSE_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_SPELL_TOWER",
+    "TID_ACHIEVEMENT_DESTROY_SPELL_TOWER_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_SPELL_TOWER_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_TOWNHALL",
+    "TID_ACHIEVEMENT_DESTROY_TOWNHALL2",
+    "TID_ACHIEVEMENT_DESTROY_TOWNHALL2_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_TOWNHALL2_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_TOWNHALL_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_TOWNHALL_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_WALLS",
+    "TID_ACHIEVEMENT_DESTROY_WALLS_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_WALLS_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_WEAPONISED_BUILDERS",
+    "TID_ACHIEVEMENT_DESTROY_WEAPONISED_BUILDERS_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_WEAPONISED_BUILDERS_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_WEAPONISED_TH",
+    "TID_ACHIEVEMENT_DESTROY_WEAPONISED_TH_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_WEAPONISED_TH_TITLE",
+    "TID_ACHIEVEMENT_DESTROY_XBOW_COMPLETED",
+    "TID_ACHIEVEMENT_DESTROY_XBOW_ONE",
+    "TID_ACHIEVEMENT_DESTROY_XBOW_TITLE",
+    "TID_ACHIEVEMENT_DONATE_CAPITAL",
+    "TID_ACHIEVEMENT_DONATE_CAPITAL_COMPLETED",
+    "TID_ACHIEVEMENT_DONATE_CAPITAL_TITLE",
+    "TID_ACHIEVEMENT_DONATE_SEIGES_COMPLETED",
+    "TID_ACHIEVEMENT_DONATE_SIEGES",
+    "TID_ACHIEVEMENT_DONATE_SIEGES_TITLE",
+    "TID_ACHIEVEMENT_DONATE_UNITS",
+    "TID_ACHIEVEMENT_DONATE_UNITS_COMPLETED",
+    "TID_ACHIEVEMENT_DONATE_UNITS_TITLE",
+    "TID_ACHIEVEMENT_DRAGON_SLAYER",
+    "TID_ACHIEVEMENT_DRAGON_SLAYER_TITLE",
+    "TID_ACHIEVEMENT_GEAR_UP_COMPLETED",
+    "TID_ACHIEVEMENT_GEAR_UP_ONE",
+    "TID_ACHIEVEMENT_GEAR_UP_TITLE",
+    "TID_ACHIEVEMENT_GOLDSTORAGE_COMPLETED",
+    "TID_ACHIEVEMENT_GOLDSTORAGE_TITLE",
+    "TID_ACHIEVEMENT_GOLDSTORAGE_UPGRADE",
+    "TID_ACHIEVEMENT_LEAGUE_PROGRESS_1",
+    "TID_ACHIEVEMENT_LEAGUE_TITLE",
+    "TID_ACHIEVEMENT_LOOT_CAPITAL",
+    "TID_ACHIEVEMENT_LOOT_CAPITAL_COMPLETED",
+    "TID_ACHIEVEMENT_LOOT_CAPITAL_TITLE",
+    "TID_ACHIEVEMENT_LOOT_DARK_ELIXIR",
+    "TID_ACHIEVEMENT_LOOT_DARK_ELIXIR_COMPLETED",
+    "TID_ACHIEVEMENT_LOOT_DARK_ELIXIR_TITLE",
+    "TID_ACHIEVEMENT_LOOT_ELIXIR",
+    "TID_ACHIEVEMENT_LOOT_ELIXIR_COMPLETED",
+    "TID_ACHIEVEMENT_LOOT_ELIXIR_TITLE",
+    "TID_ACHIEVEMENT_LOOT_GOLD",
+    "TID_ACHIEVEMENT_LOOT_GOLD_COMPLETED",
+    "TID_ACHIEVEMENT_LOOT_GOLD_TITLE",
+    "TID_ACHIEVEMENT_MINI_LEVEL",
+    "TID_ACHIEVEMENT_MINI_LEVEL_COMPLETED",
+    "TID_ACHIEVEMENT_MINI_LEVEL_TITLE",
+    "TID_ACHIEVEMENT_NPC_STARS",
+    "TID_ACHIEVEMENT_NPC_STARS3_TITLE",
+    "TID_ACHIEVEMENT_NPC_STARS_COMPLETED",
+    "TID_ACHIEVEMENT_NPC_STARS_MORE_TITLE",
+    "TID_ACHIEVEMENT_NPC_STARS_TITLE",
+    "TID_ACHIEVEMENT_PEKKA_SLAYER",
+    "TID_ACHIEVEMENT_PEKKA_SLAYER_TITLE",
+    "TID_ACHIEVEMENT_PVP_ATTACKS",
+    "TID_ACHIEVEMENT_PVP_ATTACKS_COMPLETED",
+    "TID_ACHIEVEMENT_PVP_ATTACKS_TITLE",
+    "TID_ACHIEVEMENT_PVP_DEFENSES",
+    "TID_ACHIEVEMENT_PVP_DEFENSES_COMPLETED",
+    "TID_ACHIEVEMENT_PVP_DEFENSES_TITLE",
+    "TID_ACHIEVEMENT_RANKED_1_PROGRESS_1",
+    "TID_ACHIEVEMENT_RANKED_2_PROGRESS_1",
+    "TID_ACHIEVEMENT_RANKED_3_PROGRESS_1",
+    "TID_ACHIEVEMENT_RANKED_4_PROGRESS_1",
+    "TID_ACHIEVEMENT_RANKED_5_PROGRESS_1",
+    "TID_ACHIEVEMENT_RANKED_TITLE_1",
+    "TID_ACHIEVEMENT_RANKED_TITLE_2",
+    "TID_ACHIEVEMENT_RANKED_TITLE_3",
+    "TID_ACHIEVEMENT_RANKED_TITLE_4",
+    "TID_ACHIEVEMENT_RANKED_TITLE_5",
+    "TID_ACHIEVEMENT_REPAIR_BUILDING",
+    "TID_ACHIEVEMENT_REPAIR_BUILDING_TITLE",
+    "TID_ACHIEVEMENT_SEASONAL_DEFENSE",
+    "TID_ACHIEVEMENT_SEASONAL_DEFENSE_COMPLETED",
+    "TID_ACHIEVEMENT_SEASONAL_DEFENSE_TITLE",
+    "TID_ACHIEVEMENT_SEASON_CHALLENGE_POINTS",
+    "TID_ACHIEVEMENT_SEASON_CHALLENGE_POINTS_COMPLETED",
+    "TID_ACHIEVEMENT_SEASON_CHALLENGE_POINTS_TITLE",
+    "TID_ACHIEVEMENT_SPELL_DONATION",
+    "TID_ACHIEVEMENT_SPELL_DONATION_COMPLETED",
+    "TID_ACHIEVEMENT_SPELL_DONATION_TITLE",
+    "TID_ACHIEVEMENT_TOWN_HALL",
+    "TID_ACHIEVEMENT_TOWN_HALL2",
+    "TID_ACHIEVEMENT_TOWN_HALL2_COMPLETED",
+    "TID_ACHIEVEMENT_TOWN_HALL2_TITLE",
+    "TID_ACHIEVEMENT_TOWN_HALL_COMPLETED",
+    "TID_ACHIEVEMENT_TOWN_HALL_TITLE",
+    "TID_ACHIEVEMENT_UNIT_UNLOCK",
+    "TID_ACHIEVEMENT_UNIT_UNLOCK2",
+    "TID_ACHIEVEMENT_UNIT_UNLOCK2_TITLE",
+    "TID_ACHIEVEMENT_UNIT_UNLOCK_TITLE",
+    "TID_ACHIEVEMENT_VICTORY_POINTS",
+    "TID_ACHIEVEMENT_VICTORY_POINTS_COMPLETED",
+    "TID_ACHIEVEMENT_VICTORY_POINTS_TITLE",
+    "TID_ACHIEVEMENT_VS_BATTLE_TROPHIES",
+    "TID_ACHIEVEMENT_VS_BATTLE_TROPHIES_COMPLETED",
+    "TID_ACHIEVEMENT_VS_BATTLE_TROPHIES_TITLE",
+    "TID_ACHIEVEMENT_WAR_LOOT",
+    "TID_ACHIEVEMENT_WAR_LOOT_COMPLETED",
+    "TID_ACHIEVEMENT_WAR_LOOT_TITLE",
+    "TID_ACHIEVEMENT_WAR_STARS",
+    "TID_ACHIEVEMENT_WAR_STARS_COMPLETED",
+    "TID_ACHIEVEMENT_WAR_STARS_TITLE",
+    "TID_ACHIEVEMENT_WL_STARS",
+    "TID_ACHIEVEMENT_WL_STARS_COMPLETED",
+    "TID_ACHIEVEMENT_WL_STARS_TITLE",
+    "TID_ADVANCED_MEGA_TRAP",
+    "TID_ADVANCED_MEGA_TRAP_INFO",
+    "TID_ADVANCED_TRAP",
+    "TID_ADVANCED_TRAP_INFO",
+    "TID_AD_SEEKER",
+    "TID_AIR_BLASTER",
+    "TID_AIR_BLASTER_INFO",
+    "TID_AIR_DEFENSE2_INFO",
+    "TID_AIR_DEFENSE_INFO",
+    "TID_AIR_DEFENSE_SMALL_INFO",
+    "TID_ALCHEMIST_APPRENTICE",
+    "TID_ALCHEMIST_APPRENTICE_INFO",
+    "TID_ALLIANCE_CASTLE_INFO",
+    "TID_ANGRY_SPELL_ANGER",
+    "TID_ANGRY_SPELL_ANGER_INFO",
+    "TID_ANIME26_CHAMPION",
+    "TID_ANIME26_DUKE",
+    "TID_ANIME26_KING",
+    "TID_ANIME26_MINION_PRINCE",
+    "TID_ANIME26_QUEEN",
+    "TID_ANIME26_WARDEN",
+    "TID_ANIME_CHAMPION",
+    "TID_ANIME_KING",
+    "TID_ANIME_QUEEN",
+    "TID_ANIME_WARDEN",
+    "TID_ANNIVERSARY_KING",
+    "TID_APRIL25_CHAMPION",
+    "TID_APRIL25_KING",
+    "TID_APRIL25_PRINCE",
+    "TID_APRIL25_QUEEN",
+    "TID_APRIL25_WARDEN",
+    "TID_ARCHER",
+    "TID_ARCHER_QUEEN",
+    "TID_ARCHER_QUEEN_GLADIATOR",
+    "TID_ARCHER_TOWER2_INFO",
+    "TID_ARCHER_TOWER_INFO",
+    "TID_ARCH_DECO_CLAN_CHIEF",
+    "TID_ARCH_DECO_LONE_CHIEF",
+    "TID_ARCH_DECO_NEW_CHIEF",
+    "TID_ARCH_DECO_SOCIAL_CHIEF",
+    "TID_ARCH_DECO_VILLAGE_CHIEF",
+    "TID_ARCH_DECO_WAR_CHIEF",
+    "TID_ARCH_DECO_WELCOME_BACK_CHIEF",
+    "TID_ARMOREDMACHINE",
+    "TID_ARTILLERY_INFO",
+    "TID_AUTUMN_QUEEN",
+    "TID_BABY_DRAGON",
+    "TID_BABY_DRAGON2",
+    "TID_BABY_DRAGON_ABILITY_HELP",
+    "TID_BABY_DRAGON_ABILITY_NAME",
+    "TID_BABY_DRAGON_INFO",
+    "TID_BABY_DRAGON_SQUAD",
+    "TID_BALLOON_CARRIER",
+    "TID_BALLOON_SQUAD",
+    "TID_BARBARIAN",
+    "TID_BARBARIAN_KING",
+    "TID_BARBARIAN_KING_GLADIATOR",
+    "TID_BARBARIAN_KING_PEKKA",
+    "TID_BARCHER_SQUAD",
+    "TID_BARRACK2_INFO",
+    "TID_BARRACK_INFO",
+    "TID_BASIC_TURRET_INFO",
+    "TID_BATTLERAM",
+    "TID_BEAST_KING",
+    "TID_BOARRIDER",
+    "TID_BOB_HUT",
+    "TID_BOB_HUT_INFO",
+    "TID_BOB_UNLOCK_BUILDING",
+    "TID_BOB_UNLOCK_BUILDING_INFO",
+    "TID_BOMBER",
+    "TID_BOOKS_OF_CLASH",
+    "TID_BOOSTER_BOOST_PRODUCTION",
+    "TID_BOOSTER_BOOST_PRODUCTION_INFO",
+    "TID_BOOSTER_BOOST_RESOURCES",
+    "TID_BOOSTER_BOOST_RESOURCES_INFO",
+    "TID_BOOSTER_BUILDERS",
+    "TID_BOOSTER_BUILDERS_INFO",
+    "TID_BOOSTER_CLOCKTOWER",
+    "TID_BOOSTER_CLOCKTOWER_INFO",
+    "TID_BOOSTER_FILL_DARK_ELIXIR_STORAGE",
+    "TID_BOOSTER_FILL_DARK_ELIXIR_STORAGE_INFO",
+    "TID_BOOSTER_FILL_ELIXIR2_STORAGE",
+    "TID_BOOSTER_FILL_ELIXIR2_STORAGE_INFO",
+    "TID_BOOSTER_FILL_ELIXIR_STORAGE",
+    "TID_BOOSTER_FILL_ELIXIR_STORAGE_INFO",
+    "TID_BOOSTER_FILL_GOLD2_STORAGE",
+    "TID_BOOSTER_FILL_GOLD2_STORAGE_INFO",
+    "TID_BOOSTER_FILL_GOLD_STORAGE",
+    "TID_BOOSTER_FILL_GOLD_STORAGE_INFO",
+    "TID_BOOSTER_FINISH_ANY_UPGRADE",
+    "TID_BOOSTER_FINISH_ANY_UPGRADE_INFO",
+    "TID_BOOSTER_FINISH_BUILDING_UPGRADE",
+    "TID_BOOSTER_FINISH_BUILDING_UPGRADE_INFO",
+    "TID_BOOSTER_FINISH_HERO_UPGRADE",
+    "TID_BOOSTER_FINISH_HERO_UPGRADE_INFO",
+    "TID_BOOSTER_FINISH_SPELL_UPGRADE",
+    "TID_BOOSTER_FINISH_SPELL_UPGRADE_INFO",
+    "TID_BOOSTER_FINISH_TROOP_UPGRADE",
+    "TID_BOOSTER_FINISH_TROOP_UPGRADE_INFO",
+    "TID_BOOSTER_FREE_BUILDING_UPGRADE",
+    "TID_BOOSTER_FREE_BUILDING_UPGRADE_INFO",
+    "TID_BOOSTER_FREE_HERO_UPGRADE",
+    "TID_BOOSTER_FREE_HERO_UPGRADE_INFO",
+    "TID_BOOSTER_FREE_SPELL_UPGRADE",
+    "TID_BOOSTER_FREE_SPELL_UPGRADE_INFO",
+    "TID_BOOSTER_FREE_TROOP_UPGRADE",
+    "TID_BOOSTER_FREE_TROOP_UPGRADE_INFO",
+    "TID_BOOSTER_HERO_POTION",
+    "TID_BOOSTER_HERO_POTION_INFO",
+    "TID_BOOSTER_LAB_POTION",
+    "TID_BOOSTER_LAB_POTION_INFO",
+    "TID_BOOSTER_MAX_LEVEL_ARMY",
+    "TID_BOOSTER_MAX_LEVEL_ARMY_INFO",
+    "TID_BOOSTER_MOVE_OBSTACLE",
+    "TID_BOOSTER_PET_POTION",
+    "TID_BOOSTER_PET_POTION_INFO",
+    "TID_BOOSTER_SHOVEL_OBSTACLE_INFO",
+    "TID_BOOSTER_STAR_POTION",
+    "TID_BOOSTER_STAR_POTION_INFO",
+    "TID_BOOSTER_SUPER_POTION",
+    "TID_BOOSTER_SUPER_POTION_INFO",
+    "TID_BOOSTER_WALL_UPGRADE",
+    "TID_BOOSTER_WALL_UPGRADE_INFO",
+    "TID_BOWLER",
+    "TID_BOW_INFO",
+    "TID_BUILDER_APPRENTICE",
+    "TID_BUILDER_APPRENTICE_INFO",
+    "TID_BUILDING_AIR_DEFENSE",
+    "TID_BUILDING_AIR_DEFENSE2",
+    "TID_BUILDING_AIR_DEFENSE_SMALL",
+    "TID_BUILDING_ALLIANCE_CASTLE",
+    "TID_BUILDING_ARCHER_CANNON",
+    "TID_BUILDING_ARCHER_CANNON_INFO",
+    "TID_BUILDING_ARCHER_TOWER",
+    "TID_BUILDING_ARCHER_TOWER2",
+    "TID_BUILDING_ARTILLERY",
+    "TID_BUILDING_BARRACK",
+    "TID_BUILDING_BARRACK2",
+    "TID_BUILDING_BOMB_TOWER",
+    "TID_BUILDING_BOMB_TOWER_INFO",
+    "TID_BUILDING_BOW",
+    "TID_BUILDING_CAKE_THROWER",
+    "TID_BUILDING_CAKE_THROWER_INFO",
+    "TID_BUILDING_CANNON",
+    "TID_BUILDING_CANNON2",
+    "TID_BUILDING_CLASHOWEEN_BUILDING",
+    "TID_BUILDING_CLOCK_TOWER",
+    "TID_BUILDING_CRUSHER",
+    "TID_BUILDING_CRUSHER_INFO",
+    "TID_BUILDING_DARK_ELIXIR_PUMP",
+    "TID_BUILDING_DARK_ELIXIR_STORAGE",
+    "TID_BUILDING_DARK_TOWER",
+    "TID_BUILDING_DEBRIS_TOWER",
+    "TID_BUILDING_DEBRIS_TOWER_INFO",
+    "TID_BUILDING_DOUBLE_CANNON",
+    "TID_BUILDING_ELIXIR_PUMP",
+    "TID_BUILDING_ELIXIR_STORAGE",
+    "TID_BUILDING_FIRECRACKER_TOWER",
+    "TID_BUILDING_FIRECRACKER_TOWER_INFO",
+    "TID_BUILDING_FLAMER",
+    "TID_BUILDING_GATLING_GUN",
+    "TID_BUILDING_GATLING_GUN_INFO",
+    "TID_BUILDING_GEM_MINE",
+    "TID_BUILDING_GIANT_CANNON",
+    "TID_BUILDING_GOLD_MINE",
+    "TID_BUILDING_GOLD_STORAGE",
+    "TID_BUILDING_GUARDIAN_BUILDING",
+    "TID_BUILDING_GUARDIAN_BUILDING_INFO",
+    "TID_BUILDING_GUARD_POST",
+    "TID_BUILDING_HEADHUNTER_TOWER",
+    "TID_BUILDING_HEADHUNTER_TOWER_INFO",
+    "TID_BUILDING_HOUSING",
+    "TID_BUILDING_INFERNO_CANDLE",
+    "TID_BUILDING_INFERNO_CANDLE_INFO",
+    "TID_BUILDING_LABORATORY",
+    "TID_BUILDING_LAVA_LAUNCHER",
+    "TID_BUILDING_MEGA_TESLA",
+    "TID_BUILDING_MERGED_WIZARD_TOWER",
+    "TID_BUILDING_MINI_SPELL_FACTORY",
+    "TID_BUILDING_MONOLITH",
+    "TID_BUILDING_MONOLITH_INFO",
+    "TID_BUILDING_MORTAR",
+    "TID_BUILDING_MULTI_ARCHER_TOWER",
+    "TID_BUILDING_MULTI_MORTAR",
+    "TID_BUILDING_OTTOS_OUTPOST",
+    "TID_BUILDING_OTTOS_OUTPOST_INFO",
+    "TID_BUILDING_REINFORCEMENT_CAMP",
+    "TID_BUILDING_RICOCHET_CANNON",
+    "TID_BUILDING_SCATTERSHOT",
+    "TID_BUILDING_SCATTERSHOT_INFO",
+    "TID_BUILDING_SEASONAL_PLATFORM",
+    "TID_BUILDING_SEASONAL_PLATFORM_INFO",
+    "TID_BUILDING_SPELL_FORGE",
+    "TID_BUILDING_SPELL_TOWER",
+    "TID_BUILDING_SPELL_TOWER_INFO",
+    "TID_BUILDING_SPIKY_TOWER",
+    "TID_BUILDING_SPIKY_TOWER_INFO",
+    "TID_BUILDING_SQUAD_BARRACKS",
+    "TID_BUILDING_SQUAD_BARRACKS_INFO",
+    "TID_BUILDING_TELESCOPE",
+    "TID_BUILDING_TESLA_TOWER",
+    "TID_BUILDING_TESLA_TOWER2",
+    "TID_BUILDING_TOWN_HALL",
+    "TID_BUILDING_TOWN_HALL2",
+    "TID_BUILDING_VARIANT_ARCHER_TH",
+    "TID_BUILDING_VARIANT_ARCHER_TH_INFO",
+    "TID_BUILDING_VARIANT_BARBARIAN_TH",
+    "TID_BUILDING_VARIANT_BARBARIAN_TH_INFO",
+    "TID_BUILDING_VARIANT_WIZARD_TH",
+    "TID_BUILDING_VARIANT_WIZARD_TH_INFO",
+    "TID_BUILDING_VILLAGER_APPRENTICE",
+    "TID_BUILDING_VILLAGER_APPRENTICE_INFO",
+    "TID_BUILDING_WALL",
+    "TID_BUILDING_WIZARD_TOWER",
+    "TID_BUILDING_XBOW2",
+    "TID_BUILDING_XBOW2_INFO",
+    "TID_CANNON2_INFO",
+    "TID_CAPITAL_RESOURCE",
+    "TID_CAPITAL_REWARD",
+    "TID_CHALLENGE_TITLE_HARD_MODE",
+    "TID_CHAMPION_CHAMPION",
+    "TID_CHAMPION_KING",
+    "TID_CHAMPION_QUEEN",
+    "TID_CHAMP_WARDEN",
+    "TID_CHARACTER_APPRENTICE_WARDEN",
+    "TID_CHARACTER_APPRENTICE_WARDEN_INFO",
+    "TID_CHARACTER_APRIL25BLTM",
+    "TID_CHARACTER_APRIL25GTG",
+    "TID_CHARACTER_APRIL25RRBL",
+    "TID_CHARACTER_APRIL25TBRM",
+    "TID_CHARACTER_BARCHER",
+    "TID_CHARACTER_COOKIE_PEKKA",
+    "TID_CHARACTER_COURIER",
+    "TID_CHARACTER_ELECTRO_TITAN",
+    "TID_CHARACTER_ELECTRO_TITAN_INFO",
+    "TID_CHARACTER_ELEPHANT_RIDER",
+    "TID_CHARACTER_ELEPHANT_RIDER_INFO",
+    "TID_CHARACTER_ELITE_BARBARIAN",
+    "TID_CHARACTER_ELITE_GIANT",
+    "TID_CHARACTER_ELITE_GOBLIN",
+    "TID_CHARACTER_ELITE_WALLBREAKER",
+    "TID_CHARACTER_FIRECRACKER",
+    "TID_CHARACTER_FREE_KICKER",
+    "TID_CHARACTER_FURNACE",
+    "TID_CHARACTER_GRAVE_GOLEM",
+    "TID_CHARACTER_HASTY_BALLOON",
+    "TID_CHARACTER_HEADHUNTER",
+    "TID_CHARACTER_HOG_WIZARD",
+    "TID_CHARACTER_INFERNO_DRAGON",
+    "TID_CHARACTER_INFERNO_DRAGON_INFO",
+    "TID_CHARACTER_INFO_AD_SEEKER_WITH_EXPLOSION",
+    "TID_CHARACTER_INFO_APRIL25BLTM",
+    "TID_CHARACTER_INFO_APRIL25GTG",
+    "TID_CHARACTER_INFO_APRIL25RRBL",
+    "TID_CHARACTER_INFO_APRIL25TBRM",
+    "TID_CHARACTER_INFO_ARCHER",
+    "TID_CHARACTER_INFO_BABY_DRAGON2",
+    "TID_CHARACTER_INFO_BABY_DRAGON_SQUAD",
+    "TID_CHARACTER_INFO_BALLOON",
+    "TID_CHARACTER_INFO_BALLOON_SQUAD",
+    "TID_CHARACTER_INFO_BARBARIAN",
+    "TID_CHARACTER_INFO_BARCHER",
+    "TID_CHARACTER_INFO_BARCHER_SQUAD",
+    "TID_CHARACTER_INFO_BATTLERAM",
+    "TID_CHARACTER_INFO_BOMBER",
+    "TID_CHARACTER_INFO_BOWLER",
+    "TID_CHARACTER_INFO_COOKIE_PEKKA",
+    "TID_CHARACTER_INFO_COURIER",
+    "TID_CHARACTER_INFO_DARK_WITCH",
+    "TID_CHARACTER_INFO_DRAGON",
+    "TID_CHARACTER_INFO_DRAGON_SQUAD",
+    "TID_CHARACTER_INFO_ELITE_BARBARIAN",
+    "TID_CHARACTER_INFO_ELITE_GIANT",
+    "TID_CHARACTER_INFO_ELITE_GOBLIN",
+    "TID_CHARACTER_INFO_ELITE_WALLBREAKER",
+    "TID_CHARACTER_INFO_FIRECRACKER",
+    "TID_CHARACTER_INFO_FREE_KICKER",
+    "TID_CHARACTER_INFO_FURNACE",
+    "TID_CHARACTER_INFO_GHOST",
+    "TID_CHARACTER_INFO_GIANT",
+    "TID_CHARACTER_INFO_GIANT_SKELETON",
+    "TID_CHARACTER_INFO_GIANT_WIZARD_SQUAD",
+    "TID_CHARACTER_INFO_GOBLIN",
+    "TID_CHARACTER_INFO_GOLEM",
+    "TID_CHARACTER_INFO_GOLEMWITCH_SQUAD",
+    "TID_CHARACTER_INFO_GRAVE_GOLEM",
+    "TID_CHARACTER_INFO_HASTY_BALLOON",
+    "TID_CHARACTER_INFO_HEADHUNTER",
+    "TID_CHARACTER_INFO_HEALER",
+    "TID_CHARACTER_INFO_HEALER_SQUAD",
+    "TID_CHARACTER_INFO_HOG_GLIDER",
+    "TID_CHARACTER_INFO_HOG_RIDER_SQUAD",
+    "TID_CHARACTER_INFO_HOG_WIZARD",
+    "TID_CHARACTER_INFO_ICEGOLEM",
+    "TID_CHARACTER_INFO_ICEMINION",
+    "TID_CHARACTER_INFO_IRONFIST_GIANT",
+    "TID_CHARACTER_INFO_LAVALOON",
+    "TID_CHARACTER_INFO_LIGHTNINGDRAGON",
+    "TID_CHARACTER_INFO_MAGIC_ARCHER",
+    "TID_CHARACTER_INFO_MECHA",
+    "TID_CHARACTER_INFO_MINER_SQUAD",
+    "TID_CHARACTER_INFO_MINION",
+    "TID_CHARACTER_INFO_MINION_SQUAD",
+    "TID_CHARACTER_INFO_MOVING_CANNON",
+    "TID_CHARACTER_INFO_PARTY_WIZARD",
+    "TID_CHARACTER_INFO_PEKKA",
+    "TID_CHARACTER_INFO_PEKKA_ETITAN_SQUAD",
+    "TID_CHARACTER_INFO_PUMPKIN_BARBARIAN",
+    "TID_CHARACTER_INFO_RAGED_BARBARIAN",
+    "TID_CHARACTER_INFO_RAM_RIDER",
+    "TID_CHARACTER_INFO_RIDER",
+    "TID_CHARACTER_INFO_SIDE_THROWER",
+    "TID_CHARACTER_INFO_SIEGE_MACHINE_AIR_TROOP_LAUNCHER",
+    "TID_CHARACTER_INFO_SIEGE_MACHINE_CARRIER",
+    "TID_CHARACTER_INFO_SIEGE_MACHINE_CATAPULT",
+    "TID_CHARACTER_INFO_SIEGE_MACHINE_FLYER",
+    "TID_CHARACTER_INFO_SIEGE_MACHINE_LOG_LAUNCHER",
+    "TID_CHARACTER_INFO_SIEGE_MACHINE_RAM",
+    "TID_CHARACTER_INFO_SIEGE_MACHINE_TROOP_CATAPULT",
+    "TID_CHARACTER_INFO_SKELETON_BARREL",
+    "TID_CHARACTER_INFO_SNAKE_BARREL",
+    "TID_CHARACTER_INFO_SNEAKY_ARCHER",
+    "TID_CHARACTER_INFO_SUPER_CHARGED_PEKKA",
+    "TID_CHARACTER_INFO_SUPER_MINION",
+    "TID_CHARACTER_INFO_SUPER_YETI",
+    "TID_CHARACTER_INFO_TAX_COLLECTOR",
+    "TID_CHARACTER_INFO_THROWER",
+    "TID_CHARACTER_INFO_TOTEM_THROWER",
+    "TID_CHARACTER_INFO_TOXIC_MINION",
+    "TID_CHARACTER_INFO_TREANT",
+    "TID_CHARACTER_INFO_UNDEAD_WRESTLER",
+    "TID_CHARACTER_INFO_VALKYRIE",
+    "TID_CHARACTER_INFO_WALLBREAKER",
+    "TID_CHARACTER_INFO_WALL_BREAKER_SQUAD",
+    "TID_CHARACTER_INFO_WARLOCK",
+    "TID_CHARACTER_INFO_WATER_DRAGON",
+    "TID_CHARACTER_INFO_WIZARD",
+    "TID_CHARACTER_INFO_WIZARD2",
+    "TID_CHARACTER_INFO_YETI",
+    "TID_CHARACTER_LAVALOON",
+    "TID_CHARACTER_MAGIC_ARCHER",
+    "TID_CHARACTER_MECHA_DRAGON",
+    "TID_CHARACTER_MECHA_DRAGON_INFO",
+    "TID_CHARACTER_RAM_RIDER",
+    "TID_CHARACTER_RUIN_WITCH",
+    "TID_CHARACTER_RUIN_WITCH_INFO",
+    "TID_CHARACTER_SHAPESHIFTER_DRUID",
+    "TID_CHARACTER_SHAPESHIFTER_DRUID_INFO",
+    "TID_CHARACTER_SIDE_THROWER",
+    "TID_CHARACTER_SIEGE_BATTLE_DRILL",
+    "TID_CHARACTER_SIEGE_BATTLE_DRILL_INFO",
+    "TID_CHARACTER_SIEGE_MACHINE_CATAPULT",
+    "TID_CHARACTER_SIEGE_MACHINE_TROOP_CATAPULT",
+    "TID_CHARACTER_SKELETON_BARREL",
+    "TID_CHARACTER_SNAKE_BARREL",
+    "TID_CHARACTER_SUPER_HOG_RIDER",
+    "TID_CHARACTER_SUPER_HOG_RIDER_INFO",
+    "TID_CHARACTER_SUPER_VALKYRIE",
+    "TID_CHARACTER_SUPER_VALKYRIE_INFO",
+    "TID_CHARACTER_SUPER_WITCH",
+    "TID_CHARACTER_SUPER_WITCH_INFO",
+    "TID_CHARACTER_SUPER_YETI",
+    "TID_CHARACTER_THROWER",
+    "TID_CHARACTER_TOTEM_THROWER",
+    "TID_CHARACTER_TREANT",
+    "TID_CHARACTER_UNDEAD_WRESTLER",
+    "TID_CHARACTER_WATER_DRAGON",
+    "TID_CHARACTER_YETI",
+    "TID_CHESS_KING",
+    "TID_CHESS_QUEEN",
+    "TID_CHEST_COLLECTION_INFO",
+    "TID_CHEST_COLLECTION_NAME",
+    "TID_CHEST_COMMON_INFO",
+    "TID_CHEST_COMMON_NAME",
+    "TID_CHEST_EPIC_INFO",
+    "TID_CHEST_EPIC_NAME",
+    "TID_CHEST_EVENT_INFO",
+    "TID_CHEST_EVENT_NAME",
+    "TID_CHEST_RARE_INFO",
+    "TID_CHEST_RARE_NAME",
+    "TID_CLAN_PROGRESS_EVENT_RESOURCE",
+    "TID_CLAN_TAG_ACTIVE_DAILY",
+    "TID_CLAN_TAG_ACTIVE_DONATOR",
+    "TID_CLAN_TAG_AMATEUR_ATTACKER",
+    "TID_CLAN_TAG_BASE_DESIGNING",
+    "TID_CLAN_TAG_BUILDER_BASE",
+    "TID_CLAN_TAG_CLAN_CAPITAL",
+    "TID_CLAN_TAG_CLAN_GAMES",
+    "TID_CLAN_TAG_CLAN_WARS",
+    "TID_CLAN_TAG_CLAN_WAR_LEAGUE",
+    "TID_CLAN_TAG_COMPETITIVE",
+    "TID_CLAN_TAG_DONATIONS",
+    "TID_CLAN_TAG_FARMING",
+    "TID_CLAN_TAG_FRIENDLY",
+    "TID_CLAN_TAG_FRIENDLY_WARS",
+    "TID_CLAN_TAG_HUNGRY_LEARNER",
+    "TID_CLAN_TAG_INTERNATIONAL",
+    "TID_CLAN_TAG_NEWBIE",
+    "TID_CLAN_TAG_NEWBIE_FRIENDLY",
+    "TID_CLAN_TAG_RELAXED",
+    "TID_CLAN_TAG_TALKATIVE",
+    "TID_CLAN_TAG_TEACHER",
+    "TID_CLAN_TAG_TROPHY_PUSHING",
+    "TID_CLAN_TAG_UNDERDOG",
+    "TID_CLAN_TAG_VETERAN",
+    "TID_CLASHARAMA_2_CHAMPION",
+    "TID_CLASHARAMA_2_KING",
+    "TID_CLASHARAMA_2_MINION_PRINCE",
+    "TID_CLASHARAMA_2_QUEEN",
+    "TID_CLASHARAMA_2_WARDEN",
+    "TID_CLASHARAMA_CHAMPION",
+    "TID_CLASHARAMA_KING",
+    "TID_CLASHARAMA_MINION_PRINCE",
+    "TID_CLASHARAMA_QUEEN",
+    "TID_CLASHARAMA_WARDEN",
+    "TID_CLASHFEST_KING",
+    "TID_CLASHFEST_SCENERY",
+    "TID_CLASHIVERSARY_CHAMPION",
+    "TID_CLASHIVERSARY_KING",
+    "TID_CLASHIVERSARY_QUEEN",
+    "TID_CLASHIVERSARY_WARDEN",
+    "TID_CLASHMAS_KING",
+    "TID_CLASHMAS_QUEEN",
+    "TID_CLASHOWEEN_KING",
+    "TID_CLASHOWEEN_QUEEN",
+    "TID_CLASHOWEEN_WARDEN",
+    "TID_CLASH_GAMES_KING",
+    "TID_CLASH_GAMES_QUEEN",
+    "TID_CLASH_GAMES_WARDEN",
+    "TID_CLOCKWORK_KING",
+    "TID_CLOCKWORK_QUEEN",
+    "TID_CLOCKWORK_WARDEN",
+    "TID_CLOCK_TOWER_INFO",
+    "TID_COMM_DECO_EDRAGSKULL",
+    "TID_CONSUMABLE_BOOST_ARMY",
+    "TID_CONSUMABLE_BOOST_ARMY_INFO",
+    "TID_CONSUMABLE_BOOST_BUILDER",
+    "TID_CONSUMABLE_BOOST_BUILDER_INFO",
+    "TID_CONSUMABLE_BOOST_HERO",
+    "TID_CONSUMABLE_BOOST_HERO_INFO",
+    "TID_CONSUMABLE_BOOST_LAB",
+    "TID_CONSUMABLE_BOOST_LAB_INFO",
+    "TID_CONSUMABLE_BOOST_LOOT_ELITE",
+    "TID_CONSUMABLE_BOOST_LOOT_INFO",
+    "TID_CONSUMABLE_BOOST_LOOT_PRO",
+    "TID_CONSUMABLE_BOOST_LOOT_SIGNATURE",
+    "TID_CONSUMABLE_CC_CRUMBS",
+    "TID_CONSUMABLE_CC_CRUMBS_INFO",
+    "TID_CONSUMABLE_CC_REFILL",
+    "TID_CONSUMABLE_CC_REFILL_INFO",
+    "TID_CONSUMABLE_HV_STAR_BONUS",
+    "TID_CONSUMABLE_HV_STAR_BONUS_INFO",
+    "TID_CONSUMABLE_INSTANT_TRAINING",
+    "TID_CONSUMABLE_INSTANT_TRAINING_INFO",
+    "TID_COSMIC2_CHAMPION",
+    "TID_COSMIC2_DUKE",
+    "TID_COSMIC2_KING",
+    "TID_COSMIC2_MINION_PRINCE",
+    "TID_COSMIC2_QUEEN",
+    "TID_COSMIC2_WARDEN",
+    "TID_COSMICCURSE_CHAMPION",
+    "TID_COSMICCURSE_DECO_LANTERN",
+    "TID_COSMICCURSE_KING",
+    "TID_COSMICCURSE_MINION_PRINCE",
+    "TID_COSMICCURSE_QUEEN",
+    "TID_COSMICCURSE_WARDEN",
+    "TID_CREATE_SKELETONS_SPELL",
+    "TID_CREATE_SKELETONS_SPELL_INFO",
+    "TID_CREATOR_FOUNTAIN_DECO",
+    "TID_CWL23_SCENERY",
+    "TID_CYBERPUNK_CHAMPION",
+    "TID_CYBERPUNK_KING",
+    "TID_CYBERPUNK_MINION_PRINCE",
+    "TID_CYBERPUNK_QUEEN",
+    "TID_CYBERPUNK_WARDEN",
+    "TID_DARKAGES_CHAMPION",
+    "TID_DARKAGES_KING",
+    "TID_DARKAGES_QUEEN",
+    "TID_DARKAGES_WARDEN",
+    "TID_DARKDAYS_CHAMPION",
+    "TID_DARKDAYS_KING",
+    "TID_DARKDAYS_MINION_PRINCE",
+    "TID_DARKDAYS_QUEEN",
+    "TID_DARKDAYS_WARDEN",
+    "TID_DARK_AGES_SCENERY",
+    "TID_DARK_ELIXIR",
+    "TID_DARK_ELIXIR_BARRACK",
+    "TID_DARK_ELIXIR_BARRACK_INFO",
+    "TID_DARK_ELIXIR_PUMP_INFO",
+    "TID_DARK_ELIXIR_STORAGE_INFO",
+    "TID_DARK_TOWER_INFO",
+    "TID_DARK_WITCH",
+    "TID_DECORATION_10YEAR_BIRTHDAY_STATUE",
+    "TID_DECORATION_10_YEAR_FOUNTAIN",
+    "TID_DECORATION_8YEAR_BIRTHDAY_STATUE",
+    "TID_DECORATION_9YEAR_BIRTHDAY_STATUE",
+    "TID_DECORATION_ANCIENT_BARBARIAN_STATUE",
+    "TID_DECORATION_ARCHER_QUEEN_STATUE",
+    "TID_DECORATION_BARBARIAN_STATUE",
+    "TID_DECORATION_BATTLEMACHINE",
+    "TID_DECORATION_BK_STATUE",
+    "TID_DECORATION_BUILDER_STATUE",
+    "TID_DECORATION_CLASHMAS_22",
+    "TID_DECORATION_CLASH_FEST_22_STATUE",
+    "TID_DECORATION_CLOCKWORK_STATUE",
+    "TID_DECORATION_DOWNARROW_FLAG",
+    "TID_DECORATION_DRAGON_STATUE",
+    "TID_DECORATION_FIRECRACKER",
+    "TID_DECORATION_FLOWERBOX1",
+    "TID_DECORATION_FLOWERBOX2",
+    "TID_DECORATION_GOLDEN_GOBLIN",
+    "TID_DECORATION_GOLDEN_HOG",
+    "TID_DECORATION_LEAGUE_III_STATUE",
+    "TID_DECORATION_LEAGUE_II_STATUE",
+    "TID_DECORATION_LEAGUE_I_STATUE",
+    "TID_DECORATION_PEKKA_STATUE",
+    "TID_DECORATION_PINETREE",
+    "TID_DECORATION_PIRATE_ANCHOR",
+    "TID_DECORATION_SHORT_FILM_STATUE",
+    "TID_DECORATION_SKULL_ALTAR",
+    "TID_DECORATION_SKULL_FLAG",
+    "TID_DECORATION_SMALL_PINETREE",
+    "TID_DECORATION_SNOWMAN",
+    "TID_DECORATION_SUPER_TROOP_STATUE",
+    "TID_DECORATION_SWORD_IN_STONE",
+    "TID_DECORATION_TORCH",
+    "TID_DECORATION_UPARROW_FLAG",
+    "TID_DECORATION_WAR_SHIELD",
+    "TID_DECORATION_WHITE_FLAG",
+    "TID_DECORATION_WINDMETER",
+    "TID_DECO_ANIME_BONSAI_TREE",
+    "TID_DECO_ANIME_CHIBI_ARCHER",
+    "TID_DECO_ANIME_FORTUNETELLER",
+    "TID_DECO_ANIME_GIANT_SCHOOL_GIRL",
+    "TID_DECO_APRIL_2025",
+    "TID_DECO_APRIL_2025_SUPERDECO",
+    "TID_DECO_APRIL_GOBLINS_2025",
+    "TID_DECO_AWESOME_ORB",
+    "TID_DECO_BARBARIAN_SPIRIT",
+    "TID_DECO_BONE_IDOL",
+    "TID_DECO_BUILDER_HEAD",
+    "TID_DECO_CLASHARAMA_EP01_SUPERDECO",
+    "TID_DECO_CLASHARAMA_EP02_SUPERDECO_PAINT",
+    "TID_DECO_CLASHARAMA_FROZEN_WIZARD_2025",
+    "TID_DECO_CLASHARAMA_SODASTAND_2025",
+    "TID_DECO_CLASHARAMA_TABLE_2025",
+    "TID_DECO_CLASHBALL_GOAL",
+    "TID_DECO_CLASHBALL_GOLDENBOOT",
+    "TID_DECO_CLASHBALL_STATUECHARACTER",
+    "TID_DECO_CLASHBALL_TROPHYBALL",
+    "TID_DECO_CLASHBALL_TROPHYBEVERAGE",
+    "TID_DECO_CLASHBALL_TROPHYCROWN",
+    "TID_DECO_CLASHBALL_TROPHYCUP",
+    "TID_DECO_CLASHGAMES_ARCHERFOOT",
+    "TID_DECO_CLASHGAMES_FIREBOWL",
+    "TID_DECO_CLASHGAMES_GOBLINDIVE",
+    "TID_DECO_CLASHMAS_2024",
+    "TID_DECO_CLASHMAS_2024_CHOIR",
+    "TID_DECO_CLASHMAS_2024_SACK",
+    "TID_DECO_CLASHMAS_2024_SUPERDECO_GLOBE",
+    "TID_DECO_CLASHOWEEN_2024",
+    "TID_DECO_CLASHOWEEN_2024_PRISONBOX",
+    "TID_DECO_CLASHOWEEN_2024_SUPERDECO_CAULDRON",
+    "TID_DECO_CLOWN",
+    "TID_DECO_COC_GIANT_2025",
+    "TID_DECO_CODY_CALLOUT",
+    "TID_DECO_COFFIN",
+    "TID_DECO_COMMUNITY_CROWN_AND_SWORD",
+    "TID_DECO_COMMUNITY_CROWN_AND_SWORD_TH18",
+    "TID_DECO_COMMUNITY_EAGLEHEAD",
+    "TID_DECO_COMMUNITY_FLAMER_GREEN",
+    "TID_DECO_COMMUNITY_FLAMER_ORANGE",
+    "TID_DECO_COMMUNITY_FLAMER_PURPLE",
+    "TID_DECO_COMMUNITY_SKELETON_ATTACK_GREEN",
+    "TID_DECO_COMMUNITY_SKELETON_ATTACK_PURPLE",
+    "TID_DECO_COSMIC_BOOK_OF_SPELLS",
+    "TID_DECO_COSMIC_BOOMBOX",
+    "TID_DECO_COSMIC_FOUNTAIN",
+    "TID_DECO_COSMIC_STAFF",
+    "TID_DECO_COSMIC_TELESCOPE",
+    "TID_DECO_COZY_CLAM",
+    "TID_DECO_CYBERCLASH_HOLOPROJECTOR",
+    "TID_DECO_DARKDAYS_2025",
+    "TID_DECO_DARKDAYS_2025_SUPERDECO",
+    "TID_DECO_DARK_AGES_DRAGON",
+    "TID_DECO_DEAD_JAKUZZI",
+    "TID_DECO_DIWALI_2024",
+    "TID_DECO_DRAGON_POOL",
+    "TID_DECO_DUCK_POND",
+    "TID_DECO_EDRAG_STATUE",
+    "TID_DECO_EGYPT_2024_BABYDRAGON",
+    "TID_DECO_EGYPT_2024_GOBLIN",
+    "TID_DECO_EGYPT_2024_HOG",
+    "TID_DECO_FIREWORK_FANBOY",
+    "TID_DECO_FIRE_ICE_SAUNA",
+    "TID_DECO_FISTBUMP",
+    "TID_DECO_GAME_CAMPAIGN",
+    "TID_DECO_GIFT_2024_CROWNSWORD",
+    "TID_DECO_GINGERBREAD_BUILDING",
+    "TID_DECO_GOBLIN_CELLAR",
+    "TID_DECO_GOBLIN_DRAGON_STATUE",
+    "TID_DECO_HOGMASTER",
+    "TID_DECO_HOG_PEN",
+    "TID_DECO_JAPAN_2025",
+    "TID_DECO_JINGLEBELL",
+    "TID_DECO_KUMQUAT_TREE",
+    "TID_DECO_LNY24_ANCHOR",
+    "TID_DECO_LNY24_BABY_DRAGON",
+    "TID_DECO_LNY24_CRAB",
+    "TID_DECO_LNY24_DRAGON_PINATA",
+    "TID_DECO_LNY_2025",
+    "TID_DECO_LNY_2025_COOKIE",
+    "TID_DECO_LNY_2025_MONK",
+    "TID_DECO_LNY_HORSESHOE",
+    "TID_DECO_LOGMAS_TREE",
+    "TID_DECO_LUCKY_CAT",
+    "TID_DECO_MECHA_BULL",
+    "TID_DECO_MILITARY_2025_SUPERDECO_RANGE",
+    "TID_DECO_MITB_BELT",
+    "TID_DECO_ODD_CHALLENGE_VALKYRIE",
+    "TID_DECO_ODD_HELM",
+    "TID_DECO_PAINTED_BABY_DRAGON",
+    "TID_DECO_QUEST_COLLECTOR",
+    "TID_DECO_SCARECROW",
+    "TID_DECO_SC_BRAWLSTARS",
+    "TID_DECO_SC_GAUNTLET",
+    "TID_DECO_SC_ROYALE_BED",
+    "TID_DECO_SMOKY_STOVE",
+    "TID_DECO_SOCK",
+    "TID_DECO_SPACE_2024_CRATER",
+    "TID_DECO_SPACE_2024_GLOBE",
+    "TID_DECO_SPACE_2024_GOBLIN_STATUE",
+    "TID_DECO_SUPERDECO_MOCHAPOT",
+    "TID_DECO_TH14_FOUNTAIN",
+    "TID_DECO_TROPHYBALL26_STATUE",
+    "TID_DECO_TTRPG_MIMIC_CHEST",
+    "TID_DECO_TTRPG_SUPERDECO_D20",
+    "TID_DECO_TTRPG_TREEPORTAL",
+    "TID_DECO_WILDWEST_CACTUS",
+    "TID_DECO_WILDWEST_SKELLY",
+    "TID_DECO_WILDWEST_TOTEM",
+    "TID_DECO_WORLD_CUP",
+    "TID_DESERTNIGHTS_CHAMPION",
+    "TID_DESERTNIGHTS_KING",
+    "TID_DESERTNIGHTS_MINION_PRINCE",
+    "TID_DESERTNIGHTS_QUEEN",
+    "TID_DESERTNIGHTS_WARDEN",
+    "TID_DIAMONDS",
+    "TID_DOUBLE_CANNON_INFO",
+    "TID_DRAGON",
+    "TID_DRAGONESCAPE_CHAMPION",
+    "TID_DRAGONESCAPE_DUKE",
+    "TID_DRAGONESCAPE_KING",
+    "TID_DRAGONESCAPE_MINION_PRINCE",
+    "TID_DRAGONESCAPE_QUEEN",
+    "TID_DRAGONESCAPE_WARDEN",
+    "TID_DRAGON_DUKE",
+    "TID_DRAGON_PALACE_SCENERY",
+    "TID_DRAGON_SQUAD",
+    "TID_DUPLICATE_SPELL",
+    "TID_DUPLICATE_SPELL_INFO",
+    "TID_EARTHQUAKE",
+    "TID_EARTHQUAKE_INFO",
+    "TID_EGYPTIAN_CHAMPION",
+    "TID_EGYPTIAN_QUEEN",
+    "TID_EGYPTIAN_WARDEN",
+    "TID_EGYPT_KING",
+    "TID_ELECTROFIRE_WIZARD",
+    "TID_ELECTROFIRE_WIZARD_INFO",
+    "TID_ELIXIR",
+    "TID_ELIXIR2",
+    "TID_ELIXIR_PUMP_INFO",
+    "TID_ELIXIR_STORAGE_INFO",
+    "TID_EMOTE_ARCHER_LEAGUE",
+    "TID_EMOTE_ARCHER_LEAGUE_INFO",
+    "TID_EMOTE_BARBARIAN_ANGRY",
+    "TID_EMOTE_BARBARIAN_ANGRY_INFO",
+    "TID_EMOTE_BARBARIAN_CONFUSED",
+    "TID_EMOTE_BARBARIAN_CONFUSED_INFO",
+    "TID_EMOTE_BARBARIAN_LAUGH",
+    "TID_EMOTE_BARBARIAN_LAUGH_INFO",
+    "TID_EMOTE_BARBARIAN_LEAGUE",
+    "TID_EMOTE_BARBARIAN_LEAGUE_INFO",
+    "TID_EMOTE_BARBARIAN_SAD",
+    "TID_EMOTE_BARBARIAN_SAD_INFO",
+    "TID_EMOTE_BARBARIAN_THUMBSUP",
+    "TID_EMOTE_BARBARIAN_THUMBSUP_INFO",
+    "TID_EMOTE_DRAGON_LEAGUE",
+    "TID_EMOTE_DRAGON_LEAGUE_INFO",
+    "TID_EMOTE_ELECTRODRAGON_LEAGUE",
+    "TID_EMOTE_ELECTRODRAGON_LEAGUE_INFO",
+    "TID_EMOTE_GOLEM_LEAGUE",
+    "TID_EMOTE_GOLEM_LEAGUE_INFO",
+    "TID_EMOTE_PEKKA_LEAGUE",
+    "TID_EMOTE_PEKKA_LEAGUE_INFO",
+    "TID_EMOTE_RANKED1_BONUS",
+    "TID_EMOTE_RANKED1_BONUS_INFO",
+    "TID_EMOTE_RANKED2_BONUS",
+    "TID_EMOTE_RANKED2_BONUS_INFO",
+    "TID_EMOTE_RANKED3_BONUS",
+    "TID_EMOTE_RANKED3_BONUS_INFO",
+    "TID_EMOTE_SET_BARBARIAN_MOODS",
+    "TID_EMOTE_SET_RANKED_1",
+    "TID_EMOTE_SET_RANKED_2",
+    "TID_EMOTE_SET_RANKED_3",
+    "TID_EMOTE_SKELETON_LEAGUE",
+    "TID_EMOTE_SKELETON_LEAGUE_INFO",
+    "TID_EMOTE_SUPERDRAGON_LEAGUE",
+    "TID_EMOTE_SUPERDRAGON_LEAGUE_INFO",
+    "TID_EMOTE_TITAN_LEAGUE",
+    "TID_EMOTE_TITAN_LEAGUE_INFO",
+    "TID_EMOTE_VALKYRIE_LEAGUE",
+    "TID_EMOTE_VALKYRIE_LEAGUE_INFO",
+    "TID_EMOTE_WITCH_LEAGUE",
+    "TID_EMOTE_WITCH_LEAGUE_INFO",
+    "TID_EMOTE_WIZARD_LEAGUE",
+    "TID_EMOTE_WIZARD_LEAGUE_INFO",
+    "TID_EPIC_MAGIC_SCENERY",
+    "TID_EVENT_DECO_FLEX_AXE",
+    "TID_EVENT_DECO_LNY26_SCROLL",
+    "TID_EVENT_DECO_MANGA_READER",
+    "TID_FIREPLACE",
+    "TID_FIRE_KING",
+    "TID_FIRE_QUEEN",
+    "TID_FLAMER_INFO",
+    "TID_FOOTBALL26_CHAMPION",
+    "TID_FOOTBALL26_KING",
+    "TID_FOOTBALL26_QUEEN",
+    "TID_FOOTBALL26_WARDEN",
+    "TID_FOOTBALL_CHAMPION",
+    "TID_FOOTBALL_QUEEN",
+    "TID_FOOTBALL_WARDEN",
+    "TID_FREEZE_SPELL",
+    "TID_FREEZE_SPELL_INFO",
+    "TID_FROSTAGE_CHAMPION",
+    "TID_FROSTAGE_KING",
+    "TID_FROSTAGE_MINION_PRINCE",
+    "TID_FROSTAGE_QUEEN",
+    "TID_FROSTAGE_WARDEN",
+    "TID_GARGOYLE",
+    "TID_GEAR_ACTION_FIGURE",
+    "TID_GEAR_ANGRY_TOME",
+    "TID_GEAR_DARK_CROWN",
+    "TID_GEAR_DRAGON_REFLECTOR",
+    "TID_GEAR_EARTHQUAKE_BOOTS",
+    "TID_GEAR_ELECTRO_SHIELD",
+    "TID_GEAR_FIRE_IN_A_CAN",
+    "TID_GEAR_FROST_CHARM",
+    "TID_GEAR_FROZEN_ARROW",
+    "TID_GEAR_GIANT_ARROW",
+    "TID_GEAR_GIANT_GAUNTLET",
+    "TID_GEAR_HEALER_JAR",
+    "TID_GEAR_HEALING_TOME",
+    "TID_GEAR_HOG_TOTEM",
+    "TID_GEAR_INFO_ACTION_FIGURE",
+    "TID_GEAR_INFO_ANGRY_TOME",
+    "TID_GEAR_INFO_ARCHER_CROWN",
+    "TID_GEAR_INFO_BARBARIAN_CROWN",
+    "TID_GEAR_INFO_CLONING_CLOAK",
+    "TID_GEAR_INFO_COSMIC_PORTAL",
+    "TID_GEAR_INFO_DARK_CROWN",
+    "TID_GEAR_INFO_DARK_ORB",
+    "TID_GEAR_INFO_DEADLY_DASH",
+    "TID_GEAR_INFO_DRAGON_SCALE",
+    "TID_GEAR_INFO_EARTHQUAKE_BOOTS",
+    "TID_GEAR_INFO_ELECTRO_ATTACK",
+    "TID_GEAR_INFO_ELECTRO_SHIELD",
+    "TID_GEAR_INFO_ETERNAL_TOME",
+    "TID_GEAR_INFO_FIRE_HEART",
+    "TID_GEAR_INFO_FIRE_IN_A_CAN",
+    "TID_GEAR_INFO_FLAME_BREATH",
+    "TID_GEAR_INFO_FOOTBALL",
+    "TID_GEAR_INFO_FROST_CHARM",
+    "TID_GEAR_INFO_FROZEN_ARROW",
+    "TID_GEAR_INFO_GIANT_ARROW",
+    "TID_GEAR_INFO_GIANT_GAUNTLET",
+    "TID_GEAR_INFO_HASTE_VIAL",
+    "TID_GEAR_INFO_HEALER_JAR",
+    "TID_GEAR_INFO_HEALING_TOME",
+    "TID_GEAR_INFO_HEROIC_TORCH",
+    "TID_GEAR_INFO_HOG_TOTEM",
+    "TID_GEAR_INFO_IRON_FIST",
+    "TID_GEAR_INFO_LAVALOON_PUPPET",
+    "TID_GEAR_INFO_LIFE_GEM",
+    "TID_GEAR_INFO_METEOR_WAND",
+    "TID_GEAR_INFO_MINION_BODYGUARDS",
+    "TID_GEAR_INFO_MONOLITH_ARROW",
+    "TID_GEAR_INFO_PROTECTIVE_CLOAK",
+    "TID_GEAR_INFO_ROCKET_SPEAR",
+    "TID_GEAR_INFO_ROYAL_CLOAK",
+    "TID_GEAR_INFO_SEEKING_SHIELD",
+    "TID_GEAR_INFO_SNAKE_ARMOR",
+    "TID_GEAR_INFO_STICK_HORSE",
+    "TID_GEAR_INFO_STONE_AMULET",
+    "TID_GEAR_INFO_STUN_BLAST",
+    "TID_GEAR_INFO_TURBO_START",
+    "TID_GEAR_INFO_VAMPSTACHE",
+    "TID_GEAR_LAVALOON_PUPPET",
+    "TID_GEAR_METEOR_WAND",
+    "TID_GEAR_MONOLITH_ARROW",
+    "TID_GEAR_PROTECTIVE_CLOAK",
+    "TID_GEAR_RESOURCE_COMMON",
+    "TID_GEAR_RESOURCE_EPIC",
+    "TID_GEAR_RESOURCE_RARE",
+    "TID_GEAR_ROCKET_SPEAR",
+    "TID_GEAR_TITLE_ARCHER_CROWN",
+    "TID_GEAR_TITLE_BARBARIAN_CROWN",
+    "TID_GEAR_TITLE_CLONING_CLOAK",
+    "TID_GEAR_TITLE_COSMIC_PORTAL",
+    "TID_GEAR_TITLE_DARK_ORB",
+    "TID_GEAR_TITLE_DEADLY_DASH",
+    "TID_GEAR_TITLE_ELECTRO_ATTACK",
+    "TID_GEAR_TITLE_ETERNAL_TOME",
+    "TID_GEAR_TITLE_FIRE_HEART",
+    "TID_GEAR_TITLE_FLAME_BREATH",
+    "TID_GEAR_TITLE_FOOTBALL",
+    "TID_GEAR_TITLE_HASTE_VIAL",
+    "TID_GEAR_TITLE_HEROIC_TORCH",
+    "TID_GEAR_TITLE_IRON_FIST",
+    "TID_GEAR_TITLE_LIFE_GEM",
+    "TID_GEAR_TITLE_MINION_BODYGUARDS",
+    "TID_GEAR_TITLE_ROYAL_CLOAK",
+    "TID_GEAR_TITLE_SEEKING_SHIELD",
+    "TID_GEAR_TITLE_SNAKE_ARMOR",
+    "TID_GEAR_TITLE_STICK_HORSE",
+    "TID_GEAR_TITLE_STONE_AMULET",
+    "TID_GEAR_TITLE_STUN_BLAST",
+    "TID_GEAR_TITLE_TURBO_START",
+    "TID_GEAR_VAMPSTACHE",
+    "TID_GEM_MINE_INFO",
+    "TID_GHOST",
+    "TID_GHOST_CHAMPION",
+    "TID_GHOST_KING",
+    "TID_GHOST_QUEEN",
+    "TID_GHOST_WARDEN",
+    "TID_GIANT",
+    "TID_GIANT_CANNON_INFO",
+    "TID_GIANT_SKELETON",
+    "TID_GIANT_WIZARD_SQUAD",
+    "TID_GINGERBREAD_CHAMPION",
+    "TID_GINGERBREAD_KING",
+    "TID_GINGERBREAD_QUEEN",
+    "TID_GINGERBREAD_WARDEN",
+    "TID_GLADIATOR_CHAMPION",
+    "TID_GOBLIN",
+    "TID_GOBLIN_BALLOON",
+    "TID_GOBLIN_CHAMPION",
+    "TID_GOBLIN_KING",
+    "TID_GOBLIN_QUEEN",
+    "TID_GOBLIN_WARDEN",
+    "TID_GOLD",
+    "TID_GOLD2",
+    "TID_GOLD_MINE_INFO",
+    "TID_GOLD_STORAGE_INFO",
+    "TID_GOLEM",
+    "TID_GOLEMWITCH_SQUAD",
+    "TID_GOLEM_KING",
+    "TID_GRAND_WARDEN",
+    "TID_GRAND_WARDEN26",
+    "TID_GRAND_WARDEN_GLADIATOR",
+    "TID_GUARD_POST_INFO",
+    "TID_HAALANDCLASH_KING",
+    "TID_HAALAND_KING",
+    "TID_HASTE",
+    "TID_HASTE_INFO",
+    "TID_HEALER",
+    "TID_HEALER_SQUAD",
+    "TID_HEALING_WAVE",
+    "TID_HEALING_WAVE_INFO",
+    "TID_HERO_BATTLE_COPTER",
+    "TID_HERO_INFO_BATTLE_COPTER",
+    "TID_HERO_INFO_DRAGON_DUKE",
+    "TID_HERO_INSTRUCTIONS_BARBARIAN",
+    "TID_HERO_INSTRUCTIONS_MINION_HERO",
+    "TID_HERO_INSTRUCTIONS_QUEEN",
+    "TID_HERO_INSTRUCTIONS_ROYAL_CHAMPION",
+    "TID_HERO_INSTRUCTIONS_WARDEN",
+    "TID_HERO_INSTRUCTIONS_WARMACHINE",
+    "TID_HERO_ROYAL_CHAMPION",
+    "TID_HERO_TAVERN",
+    "TID_HERO_TAVERN_INFO",
+    "TID_HOG_GLIDER",
+    "TID_HOG_RIDER_SQUAD",
+    "TID_HOUSING2_INFO",
+    "TID_HOUSING_INFO",
+    "TID_ICEGOLEM",
+    "TID_ICEMINION",
+    "TID_ICE_BLOCK_SPELL",
+    "TID_ICE_BLOCK_SPELL_INFO",
+    "TID_ICE_CHAMPION",
+    "TID_ICE_HOUND",
+    "TID_ICE_HOUND_INFO",
+    "TID_ICE_KING",
+    "TID_ICE_QUEEN",
+    "TID_ICE_WARDEN",
+    "TID_INFERNO_GUARDIAN",
+    "TID_INFERNO_GUARDIAN_INFO",
+    "TID_INFERNO_TOWN_SCENERY",
+    "TID_INFO_BALLOON_CARRIER",
+    "TID_INVISIBILITY_SPELL",
+    "TID_INVISIBILITY_SPELL_INFO",
+    "TID_IRONFIST_GIANT",
+    "TID_JAPAN26_KING",
+    "TID_JAPAN_CHAMPION",
+    "TID_JAPAN_KING",
+    "TID_JAPAN_MINION_PRINCE",
+    "TID_JAPAN_QUEEN",
+    "TID_JAPAN_WARDEN",
+    "TID_JOLLY_CHAMPION",
+    "TID_JOLLY_KING",
+    "TID_JOLLY_QUEEN",
+    "TID_JOLLY_SCENERY",
+    "TID_JOLLY_WARDEN",
+    "TID_JUMP_SPELL",
+    "TID_JUMP_SPELL_INFO",
+    "TID_JUNGLE_CHAMPION",
+    "TID_JUNGLE_KING",
+    "TID_JUNGLE_QUEEN",
+    "TID_JUNGLE_WARDEN",
+    "TID_LABORATORY_INFO",
+    "TID_LAVA_LAUNCHER_INFO",
+    "TID_LEAGUE_BRASS1",
+    "TID_LEAGUE_BRASS2",
+    "TID_LEAGUE_BRASS3",
+    "TID_LEAGUE_BRONZE1",
+    "TID_LEAGUE_BRONZE2",
+    "TID_LEAGUE_BRONZE3",
+    "TID_LEAGUE_CHAMPION1",
+    "TID_LEAGUE_CHAMPION2",
+    "TID_LEAGUE_CHAMPION3",
+    "TID_LEAGUE_CLAY1",
+    "TID_LEAGUE_CLAY2",
+    "TID_LEAGUE_CLAY3",
+    "TID_LEAGUE_CLAY4",
+    "TID_LEAGUE_CLAY5",
+    "TID_LEAGUE_COPPER1",
+    "TID_LEAGUE_COPPER2",
+    "TID_LEAGUE_COPPER3",
+    "TID_LEAGUE_COPPER4",
+    "TID_LEAGUE_COPPER5",
+    "TID_LEAGUE_CRYSTAL1",
+    "TID_LEAGUE_CRYSTAL2",
+    "TID_LEAGUE_CRYSTAL3",
+    "TID_LEAGUE_DECO_TROPHY_GRAB",
+    "TID_LEAGUE_DIAMOND",
+    "TID_LEAGUE_EMERALD1",
+    "TID_LEAGUE_EMERALD2",
+    "TID_LEAGUE_EMERALD3",
+    "TID_LEAGUE_GOLD1",
+    "TID_LEAGUE_GOLD2",
+    "TID_LEAGUE_GOLD3",
+    "TID_LEAGUE_HERO1",
+    "TID_LEAGUE_HERO2",
+    "TID_LEAGUE_HERO3",
+    "TID_LEAGUE_IRON1",
+    "TID_LEAGUE_IRON2",
+    "TID_LEAGUE_IRON3",
+    "TID_LEAGUE_KING",
+    "TID_LEAGUE_LEGENDARY",
+    "TID_LEAGUE_LEGENDARY_RANK_1",
+    "TID_LEAGUE_LEGENDARY_RANK_2",
+    "TID_LEAGUE_LEGENDARY_RANK_3",
+    "TID_LEAGUE_MASTER1",
+    "TID_LEAGUE_MASTER2",
+    "TID_LEAGUE_MASTER3",
+    "TID_LEAGUE_MINION_PRINCE",
+    "TID_LEAGUE_PLATINUM1",
+    "TID_LEAGUE_PLATINUM2",
+    "TID_LEAGUE_PLATINUM3",
+    "TID_LEAGUE_QUEEN",
+    "TID_LEAGUE_RUBY1",
+    "TID_LEAGUE_RUBY2",
+    "TID_LEAGUE_RUBY3",
+    "TID_LEAGUE_SILVER1",
+    "TID_LEAGUE_SILVER2",
+    "TID_LEAGUE_SILVER3",
+    "TID_LEAGUE_STEEL1",
+    "TID_LEAGUE_STEEL2",
+    "TID_LEAGUE_STEEL3",
+    "TID_LEAGUE_STONE1",
+    "TID_LEAGUE_STONE2",
+    "TID_LEAGUE_STONE3",
+    "TID_LEAGUE_STONE4",
+    "TID_LEAGUE_STONE5",
+    "TID_LEAGUE_TIER_10_RANK_1",
+    "TID_LEAGUE_TIER_10_RANK_2",
+    "TID_LEAGUE_TIER_10_RANK_3",
+    "TID_LEAGUE_TIER_11_RANK_1",
+    "TID_LEAGUE_TIER_11_RANK_2",
+    "TID_LEAGUE_TIER_11_RANK_3",
+    "TID_LEAGUE_TIER_1_RANK_1",
+    "TID_LEAGUE_TIER_1_RANK_2",
+    "TID_LEAGUE_TIER_1_RANK_3",
+    "TID_LEAGUE_TIER_2_RANK_1",
+    "TID_LEAGUE_TIER_2_RANK_2",
+    "TID_LEAGUE_TIER_2_RANK_3",
+    "TID_LEAGUE_TIER_3_RANK_1",
+    "TID_LEAGUE_TIER_3_RANK_2",
+    "TID_LEAGUE_TIER_3_RANK_3",
+    "TID_LEAGUE_TIER_4_RANK_1",
+    "TID_LEAGUE_TIER_4_RANK_2",
+    "TID_LEAGUE_TIER_4_RANK_3",
+    "TID_LEAGUE_TIER_5_RANK_1",
+    "TID_LEAGUE_TIER_5_RANK_2",
+    "TID_LEAGUE_TIER_5_RANK_3",
+    "TID_LEAGUE_TIER_6_RANK_1",
+    "TID_LEAGUE_TIER_6_RANK_2",
+    "TID_LEAGUE_TIER_6_RANK_3",
+    "TID_LEAGUE_TIER_7_RANK_1",
+    "TID_LEAGUE_TIER_7_RANK_2",
+    "TID_LEAGUE_TIER_7_RANK_3",
+    "TID_LEAGUE_TIER_8_RANK_1",
+    "TID_LEAGUE_TIER_8_RANK_2",
+    "TID_LEAGUE_TIER_8_RANK_3",
+    "TID_LEAGUE_TIER_9_RANK_1",
+    "TID_LEAGUE_TIER_9_RANK_2",
+    "TID_LEAGUE_TIER_9_RANK_3",
+    "TID_LEAGUE_TIER_UNRANKED",
+    "TID_LEAGUE_TITANIUM1",
+    "TID_LEAGUE_TITANIUM2",
+    "TID_LEAGUE_TITANIUM3",
+    "TID_LEAGUE_UNRANKED",
+    "TID_LEAGUE_WARDEN",
+    "TID_LEAGUE_WOOD1",
+    "TID_LEAGUE_WOOD2",
+    "TID_LEAGUE_WOOD3",
+    "TID_LEAGUE_WOOD4",
+    "TID_LEAGUE_WOOD5",
+    "TID_LIGHTNINGDRAGON",
+    "TID_LIGHTNING_STORM",
+    "TID_LIGHTNING_STORM_INFO",
+    "TID_LNY24_CHAMPION",
+    "TID_LNY24_QUEEN",
+    "TID_LNY24_WARDEN",
+    "TID_LNY25_CHAMPION",
+    "TID_LNY25_KING",
+    "TID_LNY25_PRINCE",
+    "TID_LNY25_QUEEN",
+    "TID_LNY25_WARDEN",
+    "TID_LNY26_CHAMPION",
+    "TID_LNY26_KING",
+    "TID_LNY26_MINION_PRINCE",
+    "TID_LNY26_QUEEN",
+    "TID_LNY26_WARDEN",
+    "TID_LOGGER_GUARDIAN",
+    "TID_LOGGER_GUARDIAN_INFO",
+    "TID_LUNAR_KING",
+    "TID_LUNAR_QUEEN",
+    "TID_MAGIC_SCENERY",
+    "TID_MAGIC_THEATRE_SCENERY",
+    "TID_MANGA26_CHAMPION",
+    "TID_MANGA26_DUKE",
+    "TID_MANGA26_KING",
+    "TID_MANGA26_MINION_PRINCE",
+    "TID_MANGA26_QUEEN",
+    "TID_MANGA26_WARDEN",
+    "TID_MASTER_BUILDER'S_RETURN",
+    "TID_MASTER_WARDEN",
+    "TID_MECHA",
+    "TID_MEDALS",
+    "TID_MEDAL_EVENT_HARD_CURRENCY",
+    "TID_MEDAL_EVENT_SOFT_CURRENCY",
+    "TID_MEGA_TESLA_INFO",
+    "TID_MELEE_AREA_GUARDIAN",
+    "TID_MELEE_AREA_GUARDIAN_INFO",
+    "TID_MERGED_WIZARD_TOWER_INFO",
+    "TID_METEOR_GOLEM",
+    "TID_METEOR_GOLEM_INFO",
+    "TID_MILITARY_CHAMPION",
+    "TID_MILITARY_KING",
+    "TID_MILITARY_PRINCE",
+    "TID_MILITARY_QUEEN",
+    "TID_MILITARY_WARDEN",
+    "TID_MINER",
+    "TID_MINER_INFO",
+    "TID_MINER_QUEEN",
+    "TID_MINER_SQUAD",
+    "TID_MINION_HERO",
+    "TID_MINION_SQUAD",
+    "TID_MINI_SPELL_FACTORY_INFO",
+    "TID_MODE_TITLE_MINUS_ONE",
+    "TID_MODE_TITLE_MINUS_THREE",
+    "TID_MODE_TITLE_MINUS_TWO",
+    "TID_MORTAR_INFO",
+    "TID_MOVING_CANNON",
+    "TID_MULTI_ARCHER_TOWER_INFO",
+    "TID_MULTI_MORTAR_INFO",
+    "TID_NECRO_CHAMPION",
+    "TID_OBSTACLE_APRIL25",
+    "TID_OBSTACLE_BALL",
+    "TID_OBSTACLE_BIRTHDAY2017",
+    "TID_OBSTACLE_BIRTHDAY2018",
+    "TID_OBSTACLE_BIRTHDAY2019",
+    "TID_OBSTACLE_BIRTHDAY2020",
+    "TID_OBSTACLE_BIRTHDAY2021",
+    "TID_OBSTACLE_BIRTHDAY2022",
+    "TID_OBSTACLE_BIRTHDAY2023",
+    "TID_OBSTACLE_BIRTHDAY2024",
+    "TID_OBSTACLE_BIRTHDAY2025",
+    "TID_OBSTACLE_BIRTHDAY2026",
+    "TID_OBSTACLE_CLASHWEEN_2024",
+    "TID_OBSTACLE_CNY2017",
+    "TID_OBSTACLE_CNY2021",
+    "TID_OBSTACLE_COMMON_ORE_STONE",
+    "TID_OBSTACLE_COSMICTREE",
+    "TID_OBSTACLE_EPIC_ORE_STONE",
+    "TID_OBSTACLE_FACEMELTER",
+    "TID_OBSTACLE_FORTUNE_TREE",
+    "TID_OBSTACLE_FROZEN_STONE",
+    "TID_OBSTACLE_HALLOWEEN2014",
+    "TID_OBSTACLE_HALLOWEEN2015",
+    "TID_OBSTACLE_HALLOWEEN2016",
+    "TID_OBSTACLE_HALLOWEEN2017",
+    "TID_OBSTACLE_HALLOWEEN2018",
+    "TID_OBSTACLE_HALLOWEEN2019",
+    "TID_OBSTACLE_HALLOWEEN2020",
+    "TID_OBSTACLE_HALLOWEEN2021",
+    "TID_OBSTACLE_HALLOWEEN2022",
+    "TID_OBSTACLE_HALLOWEEN2023",
+    "TID_OBSTACLE_HALLOWEEN2026",
+    "TID_OBSTACLE_LANTERN_CNY2019",
+    "TID_OBSTACLE_LNY2024",
+    "TID_OBSTACLE_LNY2025_EGG",
+    "TID_OBSTACLE_LNY_LANTERN_2023",
+    "TID_OBSTACLE_RARE_ORE_STONE",
+    "TID_OBSTACLE_SPIKE",
+    "TID_OBSTACLE_XMAS_TREE_2025",
+    "TID_ODYSSEY_CHAMPION",
+    "TID_ODYSSEY_DUKE",
+    "TID_ODYSSEY_KING",
+    "TID_ODYSSEY_MINION_PRINCE",
+    "TID_ODYSSEY_QUEEN",
+    "TID_ODYSSEY_WARDEN",
+    "TID_OFTHENORTH_BATTLE_MACHINE",
+    "TID_PAINTER_CHAMPION",
+    "TID_PAINTER_KING",
+    "TID_PAINTER_QUEEN",
+    "TID_PAINTER_SCENERY",
+    "TID_PAINTER_WARDEN",
+    "TID_PARTY_CHAMPION",
+    "TID_PARTY_KING",
+    "TID_PARTY_QUEEN",
+    "TID_PARTY_WARDEN",
+    "TID_PARTY_WIZARD",
+    "TID_PEKKA",
+    "TID_PEKKA_ETITAN_SQUAD",
+    "TID_PET_ANGRY_JELLY",
+    "TID_PET_ANGRY_JELLY_INFO",
+    "TID_PET_DIGGY",
+    "TID_PET_DIGGY_INFO",
+    "TID_PET_FROSTY",
+    "TID_PET_FROSTY_INFO",
+    "TID_PET_HEALER",
+    "TID_PET_HEALER_INFO",
+    "TID_PET_MELEEJUMPER",
+    "TID_PET_MELEEJUMPER_INFO",
+    "TID_PET_PHOENIX",
+    "TID_PET_PHOENIX_INFO",
+    "TID_PET_POISON_LIZARD",
+    "TID_PET_POISON_LIZARD_INFO",
+    "TID_PET_RANGEDATTACKER",
+    "TID_PET_RANGEDATTACKER_INFO",
+    "TID_PET_RAVEN",
+    "TID_PET_RAVEN_INFO",
+    "TID_PET_SHOP",
+    "TID_PET_SHOP_INFO",
+    "TID_PET_SNEEZY",
+    "TID_PET_SNEEZY_INFO",
+    "TID_PET_SPIRIT_FOX",
+    "TID_PET_SPIRIT_FOX_INFO",
+    "TID_PET_WALLBUSTER",
+    "TID_PET_WALLBUSTER_INFO",
+    "TID_PIRATE_BATTLE_COPTER",
+    "TID_PIRATE_CHAMPION",
+    "TID_PIRATE_KING",
+    "TID_PIRATE_QUEEN",
+    "TID_PIRATE_WARDEN",
+    "TID_PIXEL_CHAMPION",
+    "TID_PIXEL_KING",
+    "TID_PIXEL_QUEEN",
+    "TID_PIXEL_SCENERY",
+    "TID_PIXEL_WARDEN",
+    "TID_POISON_CLOUD",
+    "TID_POISON_CLOUD_INFO",
+    "TID_PRESTIGE_DECO_CRAFTED_DEFENCES",
+    "TID_PRESTIGE_RESOURCE",
+    "TID_PRIMAL_CHAMPION",
+    "TID_PRIMAL_KING",
+    "TID_PRIMAL_QUEEN",
+    "TID_PRIMAL_SCENERY",
+    "TID_PRIMAL_WARDEN",
+    "TID_PROSPECTOR_APPRENTICE",
+    "TID_PROSPECTOR_APPRENTICE_INFO",
+    "TID_PUMPKIN_BARBARIAN",
+    "TID_PUMPKIN_GRAVEYARD_SCENERY",
+    "TID_PUSHER",
+    "TID_PUSHER_INFO",
+    "TID_RAGED_BARBARIAN",
+    "TID_RANKED_PRESTIGE_RESOURCE",
+    "TID_RECOVERY_BUILDING",
+    "TID_RECOVERY_BUILDING_INFO",
+    "TID_REINFORCEMENT_CAMP_INFO",
+    "TID_RESEARCHER_APPRENTICE",
+    "TID_RESEARCHER_APPRENTICE_INFO",
+    "TID_RICOCHET_CANNON_INFO",
+    "TID_ROGUE_CHAMPION",
+    "TID_ROGUE_KING",
+    "TID_ROGUE_QUEEN",
+    "TID_ROYALE_SCENERY",
+    "TID_SAVAGE_KING",
+    "TID_SCENERY_ACTION_HEROES",
+    "TID_SCENERY_ANIME",
+    "TID_SCENERY_ANIME_FURY",
+    "TID_SCENERY_APRIL25",
+    "TID_SCENERY_BARBARIAN_ODYSSEY",
+    "TID_SCENERY_BOOKS_OF_CLASH",
+    "TID_SCENERY_CHAMPION",
+    "TID_SCENERY_CHESS",
+    "TID_SCENERY_CLASHARAMA2025",
+    "TID_SCENERY_CLASHAVERSARY2025",
+    "TID_SCENERY_CLASHBALL",
+    "TID_SCENERY_CLASHGAMES",
+    "TID_SCENERY_CLASHMAS2024",
+    "TID_SCENERY_CLASHOWEEN2024",
+    "TID_SCENERY_CLASHY_CONSTRUCTS",
+    "TID_SCENERY_CLASSIC",
+    "TID_SCENERY_CLASSIC_METEOR",
+    "TID_SCENERY_CLASSIC_SKELETON",
+    "TID_SCENERY_COSMIC26",
+    "TID_SCENERY_COSMICCURSE",
+    "TID_SCENERY_CRYSTAL_CAVERNS",
+    "TID_SCENERY_CYBERCLASH",
+    "TID_SCENERY_DARK_DAYS",
+    "TID_SCENERY_DESERT_NIGHTS",
+    "TID_SCENERY_DRAGON_ESCAPE",
+    "TID_SCENERY_EGYPT",
+    "TID_SCENERY_EPIC_JUNGLE",
+    "TID_SCENERY_EPIC_WINTER",
+    "TID_SCENERY_FIRE_ICE",
+    "TID_SCENERY_FROSTAGE",
+    "TID_SCENERY_FUTURE",
+    "TID_SCENERY_GHOST",
+    "TID_SCENERY_GINGERBREAD",
+    "TID_SCENERY_GOBLIN_CAVES",
+    "TID_SCENERY_HOG_MOUNTAIN",
+    "TID_SCENERY_JAPAN25",
+    "TID_SCENERY_JUNGLE",
+    "TID_SCENERY_LNY2025",
+    "TID_SCENERY_LNY26",
+    "TID_SCENERY_MASHARAMA",
+    "TID_SCENERY_MASHUP",
+    "TID_SCENERY_OFTHENORTH",
+    "TID_SCENERY_PIRATE",
+    "TID_SCENERY_QUEST",
+    "TID_SCENERY_SKELETON_KINGDOM",
+    "TID_SCENERY_SOUND_OF_CLASH",
+    "TID_SCENERY_SPACE",
+    "TID_SCENERY_TH17",
+    "TID_SCENERY_TTRPG",
+    "TID_SCENERY_WAR_MACHINE",
+    "TID_SCENERY_WAR_RUINED",
+    "TID_SCENERY_WASTELANDS",
+    "TID_SCENERY_WILDWEST",
+    "TID_SCENERY_WORLDCUP2024_K2",
+    "TID_SCENERY_WWE26",
+    "TID_SEASONAL_DEFENSE_HEADHUNTER_TOWER_MODULE_ATTACK",
+    "TID_SEASONAL_DEFENSE_HEADHUNTER_TOWER_MODULE_EFFECT",
+    "TID_SEASONAL_DEFENSE_HEADHUNTER_TOWER_MODULE_HP",
+    "TID_SEASONAL_DEFENSE_INFERNO_CANDLE_MODULE_ATTACK",
+    "TID_SEASONAL_DEFENSE_INFERNO_CANDLE_MODULE_EFFECT",
+    "TID_SEASONAL_DEFENSE_INFERNO_CANDLE_MODULE_HP",
+    "TID_SEASONAL_DEFENSE_SNOW_MORTAR_MODULE_ATTACK",
+    "TID_SEASONAL_DEFENSE_SNOW_MORTAR_MODULE_EFFECT",
+    "TID_SEASONAL_DEFENSE_SNOW_MORTAR_MODULE_HP",
+    "TID_SEP26_CHAMPION",
+    "TID_SEP26_DUKE",
+    "TID_SEP26_KING",
+    "TID_SEP26_MINION_PRINCE",
+    "TID_SEP26_QUEEN",
+    "TID_SEP26_WARDEN",
+    "TID_SHADOW_CHAMPION",
+    "TID_SHADOW_KING",
+    "TID_SHADOW_QUEEN",
+    "TID_SHADOW_SCENERY",
+    "TID_SHADOW_WARDEN",
+    "TID_SIEGE_MACHINE_AIR_TROOP_LAUNCHER",
+    "TID_SIEGE_MACHINE_BALLOON",
+    "TID_SIEGE_MACHINE_BALLOON_INFO",
+    "TID_SIEGE_MACHINE_CARRIER",
+    "TID_SIEGE_MACHINE_FLYER",
+    "TID_SIEGE_MACHINE_LOG_LAUNCHER",
+    "TID_SIEGE_MACHINE_RAM",
+    "TID_SIEGE_WORKSHOP",
+    "TID_SIEGE_WORKSHOP_INFO",
+    "TID_SKELETON26_KING",
+    "TID_SKELETON_CHAMPION",
+    "TID_SKELETON_DUKE",
+    "TID_SKELETON_KING",
+    "TID_SKELETON_MINION_PRINCE",
+    "TID_SKELETON_QUEEN",
+    "TID_SKELETON_WARDEN",
+    "TID_SKIN_LEAGUE_CHAMPION",
+    "TID_SMITHY",
+    "TID_SMITHY_INFO",
+    "TID_SNEAKY_ARCHER",
+    "TID_SNOWED_IN_SCENERY",
+    "TID_SOUNDOFCLASH_CHAMPION",
+    "TID_SOUNDOFCLASH_DUKE",
+    "TID_SOUNDOFCLASH_KING",
+    "TID_SOUNDOFCLASH_MINION_PRINCE",
+    "TID_SOUNDOFCLASH_QUEEN",
+    "TID_SOUNDOFCLASH_WARDEN",
+    "TID_SPACE_CHAMPION",
+    "TID_SPACE_KING",
+    "TID_SPACE_QUEEN",
+    "TID_SPACE_WARDEN",
+    "TID_SPEEDUP",
+    "TID_SPEEDUP_INFO",
+    "TID_SPELL_BAG_OF_FROSTMITES",
+    "TID_SPELL_BAG_OF_FROSTMITES_INFO",
+    "TID_SPELL_BATS",
+    "TID_SPELL_BATS_INFO",
+    "TID_SPELL_FORGE_INFO",
+    "TID_SPELL_HEROIC_SPELL",
+    "TID_SPELL_HEROIC_SPELL_INFO",
+    "TID_SPELL_OVERGROWTH",
+    "TID_SPELL_OVERGROWTH_INFO",
+    "TID_SPELL_RECALL",
+    "TID_SPELL_RECALL_INFO",
+    "TID_SPELL_REVIVE",
+    "TID_SPELL_REVIVE_INFO",
+    "TID_SPOOKY2022_SCENERY",
+    "TID_SPOOKY_QUEEN",
+    "TID_SQUAD_ABILITY_DEPLOY_SHIELD",
+    "TID_SQUAD_ABILITY_DEPLOY_SHIELD_INFO",
+    "TID_SQUAD_ABILITY_INVISIBILITY",
+    "TID_SQUAD_ABILITY_INVISIBILITY_INFO",
+    "TID_SQUAD_ABILITY_SHARED_TARGET",
+    "TID_SQUAD_ABILITY_SHARED_TARGET_INFO",
+    "TID_SQUAD_ABILITY_SPLASH_CAP",
+    "TID_SQUAD_ABILITY_SPLASH_CAP_INFO",
+    "TID_SQUAD_ABILITY_TRAP_SHIELD",
+    "TID_SQUAD_ABILITY_TRAP_SHIELD_INFO",
+    "TID_SQUAD_KING",
+    "TID_STATUE_LNY_2023",
+    "TID_STEAMPUNK_BATTLE_COPTER",
+    "TID_STEAMPUNK_BATTLE_MACHINE",
+    "TID_STONE_PATH",
+    "TID_SUMMER_CHAMPION",
+    "TID_SUMMER_KING",
+    "TID_SUMMER_QUEEN",
+    "TID_SUMMER_SCENERY",
+    "TID_SUMMER_WARDEN",
+    "TID_SUPERDECO_ANIME_STATUES",
+    "TID_SUPERDECO_BARBBLE_HEAD",
+    "TID_SUPERDECO_CARD_CONJUROR",
+    "TID_SUPERDECO_CLASH_RING",
+    "TID_SUPERDECO_COSMIC_COLLECTOR",
+    "TID_SUPERDECO_FIRE_HORSE",
+    "TID_SUPERDECO_HERO_BUSTS",
+    "TID_SUPERDECO_MYSTICAL_LAMP",
+    "TID_SUPERDECO_WOLF_STATUE",
+    "TID_SUPER_BOWLER",
+    "TID_SUPER_BOWLER_INFO",
+    "TID_SUPER_CHARGED_PEKKA",
+    "TID_SUPER_DRAGON",
+    "TID_SUPER_DRAGON_INFO",
+    "TID_SUPER_MINER",
+    "TID_SUPER_MINER_INFO",
+    "TID_SUPER_MINION",
+    "TID_SUPER_WIZARD",
+    "TID_SUPER_WIZARD_INFO",
+    "TID_TARGET",
+    "TID_TAX_COLLECTOR",
+    "TID_TCG_CHAMPION",
+    "TID_TCG_DUKE",
+    "TID_TCG_KING",
+    "TID_TCG_MINION_PRINCE",
+    "TID_TCG_QUEEN",
+    "TID_TCG_WARDEN",
+    "TID_TELESCOPE_INFO",
+    "TID_TESLA_TOWER2_INFO",
+    "TID_TESLA_TOWER_INFO",
+    "TID_TH15_CHAMPION",
+    "TID_TH15_KING",
+    "TID_TH15_QUEEN",
+    "TID_TH15_WARDEN",
+    "TID_TH17_KING",
+    "TID_TH17_QUEEN",
+    "TID_TH17_WARDEN",
+    "TID_TIGER_KING",
+    "TID_TIGER_MOUNTAIN_SCENERY",
+    "TID_TOTEM_SPELL",
+    "TID_TOTEM_SPELL_INFO",
+    "TID_TOWN_HALL2_INFO",
+    "TID_TOWN_HALL_INFO",
+    "TID_TOXIC_MINION",
+    "TID_TRAP_AIR",
+    "TID_TRAP_AIR_INFO",
+    "TID_TRAP_AIR_MEGA",
+    "TID_TRAP_AIR_MEGA_INFO",
+    "TID_TRAP_EJECTOR",
+    "TID_TRAP_EJECTOR_BB_INFO",
+    "TID_TRAP_EJECTOR_INFO",
+    "TID_TRAP_GIGA_BOMB",
+    "TID_TRAP_GIGA_BOMB_INFO",
+    "TID_TRAP_HALLOWEEN_SKEL",
+    "TID_TRAP_HALLOWEEN_SKEL_INFO",
+    "TID_TRAP_MINE",
+    "TID_TRAP_MINE_INFO",
+    "TID_TRAP_SUPERBOMB",
+    "TID_TRAP_SUPERBOMB_INFO",
+    "TID_TRAP_TORNADO",
+    "TID_TRAP_TORNADO_INFO",
+    "TID_TTRPG_CHAMPION",
+    "TID_TTRPG_KING",
+    "TID_TTRPG_QUEEN",
+    "TID_TTRPG_WARDEN",
+    "TID_UPGRADED_CHAMPION",
+    "TID_UPGRADED_DUKE",
+    "TID_UPGRADED_KING",
+    "TID_UPGRADED_MINION_PRINCE",
+    "TID_UPGRADED_QUEEN",
+    "TID_UPGRADED_WARDEN",
+    "TID_VALENTINES_QUEEN",
+    "TID_VALKYRIE_QUEEN",
+    "TID_WALL_BREAKER",
+    "TID_WALL_BREAKER_SQUAD",
+    "TID_WALL_INFO",
+    "TID_WARDEN_OF_THE_NORTH",
+    "TID_WARLOCK",
+    "TID_WARMACHINE",
+    "TID_WARMACHINE_INFO",
+    "TID_WARRIORGIRL",
+    "TID_WARRIOR_CHAMPION",
+    "TID_WARRIOR_KING",
+    "TID_WARRIOR_QUEEN",
+    "TID_WARRIOR_WARDEN",
+    "TID_WASTELANDS_CHAMPION",
+    "TID_WASTELANDS_DECO_COGULATOR",
+    "TID_WASTELANDS_KING",
+    "TID_WASTELANDS_MINION_PRINCE",
+    "TID_WASTELANDS_QUEEN",
+    "TID_WASTELANDS_WARDEN",
+    "TID_WILDWEST_CHAMPION",
+    "TID_WILDWEST_KING",
+    "TID_WILDWEST_QUEEN",
+    "TID_WILDWEST_WARDEN",
+    "TID_WINTER_CHAMPION",
+    "TID_WINTER_KING",
+    "TID_WINTER_QUEEN",
+    "TID_WIZARD",
+    "TID_WIZARD2",
+    "TID_WIZARD_STATUE",
+    "TID_WIZARD_TOWER_INFO",
+    "TID_WORKER2_BUILDING",
+    "TID_WORKER2_INFO",
+    "TID_WORKER_BUILDING",
+    "TID_WORKER_INFO",
+    "TID_WORLD_FINALS_23_STATUE",
+    "TID_XMAS_SPELL",
+    "TID_XMAS_SPELL_INFO"
+  ],
+  "audit": {
+    "checkedAt": "2026-12-09",
+    "staticDataBlobSha": "71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+    "topLevelNumericIdCategories": [
+      "buildings",
+      "traps",
+      "troops",
+      "guardians",
+      "spells",
+      "heroes",
+      "pets",
+      "equipment",
+      "emotes",
+      "decorations",
+      "obstacles",
+      "sceneries",
+      "skins",
+      "capital_house_parts",
+      "helpers",
+      "war_leagues",
+      "league_tiers",
+      "builder_leagues",
+      "capital_leagues",
+      "magic_items",
+      "magic_snacks",
+      "player_labels",
+      "clan_labels",
+      "chests",
+      "resources"
+    ],
+    "noNumericIdInSnapshot": {
+      "battle_modifiers": 4,
+      "star_bonus": 19,
+      "locales": 22,
+      "achievements": 59
+    },
+    "directNumericIdUniqueCount": 1327,
+    "staticReferenceRows": 160,
+    "staticReferenceUniqueCount": 148,
+    "labelIdOverlapBetweenPlayerAndClan": 12,
+    "localizationKeyCount": 1639,
+    "note": "IDs nested in unlocks/merge requirements that point to an already-listed object are references, not additional unique IDs."
+  }
 }
