@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -4942,20 +4943,75 @@ private fun HelperCompactCard(item: VillageItem, modifier: Modifier = Modifier) 
 
 @Composable
 private fun ExtraEntriesCard(entries: List<VillageExtraItem>) {
-    val summary = entries
+    val groupedEntries = entries
+        .groupBy {
+            it.sectionKey + ":" + (it.dataId?.toString() ?: it.value?.toString().orEmpty()) +
+                ":" + (it.level?.toString() ?: "")
+        }
+        .values
+        .map { group -> group.first().copy(count = group.sumOf { it.count }) }
+        .sortedWith(compareBy<VillageExtraItem> { it.sectionLabel }.thenBy { it.name })
+
+    val summary = groupedEntries
         .groupBy { it.sectionKey }
         .values
         .map { group -> group.first().sectionLabel to group.sumOf { it.count } }
         .joinToString(" • ") { (label, count) -> "$label ×$count" }
 
     NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocViolet, innerPadding = 7.dp) {
-        Text(
-            summary.ifBlank { "Chưa có dữ liệu phụ" },
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 10.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(
+                summary.ifBlank { "Chưa có dữ liệu phụ" },
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (groupedEntries.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(
+                        items = groupedEntries,
+                        key = { entry ->
+                            entry.sectionKey + ":" + (entry.dataId?.toString() ?: entry.value?.toString().orEmpty()) +
+                                ":" + (entry.level?.toString() ?: "")
+                        }
+                    ) { entry ->
+                        Column(
+                            modifier = Modifier.width(66.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CocExtraCatalogArtwork(entry, Modifier.fillMaxSize())
+                                CocLevelBadge(
+                                    level = entry.level,
+                                    modifier = Modifier.align(Alignment.BottomEnd)
+                                )
+                            }
+                            Text(
+                                entry.name,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 8.sp,
+                                lineHeight = 10.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (entry.count > 1) {
+                                Text(
+                                    "×" + entry.count,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

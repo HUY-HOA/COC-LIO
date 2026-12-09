@@ -10,6 +10,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import com.coc.lio.data.VillageItem
+import com.coc.lio.data.VillageExtraItem
 import org.json.JSONObject
 
 /**
@@ -44,13 +45,17 @@ internal object CocArtwork {
         return url
     }
 
-    fun imageUrl(context: Context, item: VillageItem): String? {
+    fun imageUrl(context: Context, item: VillageItem): String? =
+        imageUrl(context, item.dataId, item.level)
+
+    fun imageUrl(context: Context, dataId: Int, requestedLevel: Int?): String? {
         val itemRecord = manifest(context)
             ?.optJSONObject("items")
-            ?.optJSONObject(item.dataId.toString())
+            ?.optJSONObject(dataId.toString())
             ?: return null
         val images = itemRecord.optJSONArray("images") ?: return null
 
+        var preferredBase: String? = null
         var levelOneOrBase: String? = null
         var firstAvailable: String? = null
         for (index in 0 until images.length()) {
@@ -59,14 +64,48 @@ internal object CocArtwork {
             if (firstAvailable == null) firstAvailable = url
 
             if (image.isNull("level")) {
-                levelOneOrBase = url
+                if (levelOneOrBase == null) levelOneOrBase = url
+                val path = Uri.parse(url).path.orEmpty()
+                if (path.endsWith("/icon.webp") || path.endsWith("/icon.png")) {
+                    preferredBase = url
+                }
             } else {
                 val level = image.optInt("level", -1)
-                if (item.level != null && level == item.level) return url
+                if (requestedLevel != null && level == requestedLevel) return url
                 if (level == 1) levelOneOrBase = url
             }
         }
-        return levelOneOrBase ?: firstAvailable
+        return preferredBase ?: levelOneOrBase ?: firstAvailable
+    }
+
+    fun inventoryImageUrl(context: Context, inventoryId: String): String? {
+        val entries = manifest(context)?.optJSONArray("inventory") ?: return null
+        for (index in 0 until entries.length()) {
+            val row = entries.optJSONObject(index) ?: continue
+            if (row.optString("id") != inventoryId) continue
+            return approvedUrl(row.optJSONObject("image")?.optString("url"))
+        }
+        return null
+    }
+
+    fun staticReferenceImageUrl(
+        context: Context,
+        referenceId: String,
+        category: String
+    ): String? {
+        val entries = manifest(context)?.optJSONArray("static_references") ?: return null
+        for (index in 0 until entries.length()) {
+            val row = entries.optJSONObject(index) ?: continue
+            if (row.optString("id") != referenceId) continue
+            val images = row.optJSONArray("images") ?: continue
+            for (imageIndex in 0 until images.length()) {
+                val image = images.optJSONObject(imageIndex) ?: continue
+                if (image.optString("reference_category") == category) {
+                    return approvedUrl(image.optString("url"))
+                }
+            }
+        }
+        return null
     }
 
     fun resourceImageUrl(context: Context, resourceKey: String): String? =
@@ -89,6 +128,29 @@ internal fun CocCatalogArtwork(
     val context = LocalContext.current
     val artworkUrl = remember(item.dataId, item.level) {
         CocArtwork.imageUrl(context, item)
+    }
+
+    if (artworkUrl != null) {
+        AsyncImage(
+            model = artworkUrl,
+            contentDescription = item.name,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+    } else {
+        Spacer(modifier = modifier)
+    }
+}
+
+
+@Composable
+internal fun CocExtraCatalogArtwork(
+    item: VillageExtraItem,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val artworkUrl = remember(item.dataId, item.level) {
+        item.dataId?.let { CocArtwork.imageUrl(context, it, item.level) }
     }
 
     if (artworkUrl != null) {

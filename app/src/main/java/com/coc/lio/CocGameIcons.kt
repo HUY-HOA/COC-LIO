@@ -28,7 +28,7 @@ internal fun CocGameIcon(
 }
 
 /**
- * Loads all nine resource icons from the community artwork manifest.
+ * Loads the mapped resource icons from the community artwork manifest.
  * Coil handles memory/disk caching; image files are not bundled in the app source or APK.
  */
 @Composable
@@ -47,6 +47,14 @@ internal fun CocResourceIcon(
         "shiny ore", "quặng sáng" -> "shiny_ore"
         "glowy ore", "quặng phát sáng" -> "glowy_ore"
         "starry ore", "quặng sao" -> "starry_ore"
+        "gems", "gem", "ngọc" -> "gems"
+        "league medals", "huy chương giải đấu" -> "league_medals"
+        "raid medals", "huy chương đột kích" -> "raid_medals"
+        "ranked medals", "huy chương xếp hạng" -> "ranked_medals"
+        "clan event currency", "tiền sự kiện bang hội" -> "clan_event_currency"
+        "medal event soft currency", "huy chương sự kiện thường" -> "medal_event_soft_currency"
+        "medal event hard currency", "huy chương sự kiện cao cấp" -> "medal_event_hard_currency"
+        "sparky stones", "đá sparky" -> "sparky_stones"
         else -> null
     }
 
