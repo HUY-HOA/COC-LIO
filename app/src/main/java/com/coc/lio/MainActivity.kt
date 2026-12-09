@@ -732,6 +732,7 @@ private fun CocLioApp(
     val navigationItems = listOf(
         AppNavigationItem("history", "JSON", 2),
         AppNavigationItem("lookup", "Tra cứu", 5),
+        AppNavigationItem("archive", "Kho ID", 6),
         AppNavigationItem("settings", "Cài đặt", 4)
     )
     LaunchedEffect(navigationItems, selectedTab) {
@@ -1071,6 +1072,7 @@ private fun CocLioApp(
                         "buildings" -> Icons.Outlined.AccountBalanceWallet
                         "history" -> Icons.Outlined.Code
                         "lookup" -> Icons.Outlined.MilitaryTech
+                        "archive" -> Icons.Outlined.Category
                         else -> Icons.Outlined.Settings
                     }
                     NavigationBarItem(
@@ -1287,6 +1289,7 @@ private fun CocLioApp(
                         }
                     )
                     5 -> CocApiLookupScreen()
+                    6 -> CocIdArchiveScreen()
                     }
 
             }
