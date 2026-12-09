@@ -50,4 +50,11 @@ Nếu người dùng đổi repo sang private, URL raw công khai sẽ không c�
 
 ## Trạng thái kiểm thử
 
-Mã nguồn client, màn hình và điều hướng đã được commit. APK chưa được build và chưa có kiểm thử trên thiết bị. Chỉ build APK khi chủ dự án gửi chính xác lệnh BUILD APK.
+- Kotlin source-only compile của client/screen: **passed** (GitHub Actions run 48384745578).
+- Kiểm định Android tổng thể: **passed** (GitHub Actions run 48385051746). JSON/ID, nguồn artwork chính thức, fingerprint, OAuth client ID, lint, unit tests và biên dịch release đều qua.
+- Tệp fingerprint.json gốc được phục hồi từ APK 19.32.4 và khớp fingerprint artwork 19.32.2.
+- APK chưa được build và chưa có kiểm thử giao diện trên thiết bị. Chỉ build APK khi chủ dự án gửi chính xác lệnh BUILD APK.
+
+Runs:
+- https://github.com/HUY-HOA/COC-LIO/actions/runs/48384745578
+- https://github.com/HUY-HOA/COC-LIO/actions/runs/48385051746
