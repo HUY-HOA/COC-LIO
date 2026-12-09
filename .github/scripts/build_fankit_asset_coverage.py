@@ -44,26 +44,33 @@ def norm(value: str) -> str:
 
 
 def catalog_items() -> list[dict]:
-    items: dict[int, dict] = {}
-    for path in sorted(DATA_DIR.glob("part-*.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        def walk(node):
-            if isinstance(node, list):
-                for child in node:
-                    walk(child)
-            elif isinstance(node, dict):
-                if isinstance(node.get("dataId"), int) and isinstance(node.get("name"), str) and node.get("category"):
-                    items[node["dataId"]] = {
-                        "dataId": node["dataId"],
-                        "name": node["name"],
-                        "category": node.get("category", ""),
-                        "base": node.get("base", "home"),
-                    }
-                for child in node.values():
-                    if isinstance(child, (list, dict)):
-                        walk(child)
-        walk(payload)
-    return sorted(items.values(), key=lambda item: item["dataId"])
+    manifest_path = ROOT / "app/src/main/assets/coc_artwork.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    category_aliases = {
+        "skins": "skin",
+        "sceneries": "scenery",
+        "decorations": "decoration",
+        "obstacles": "obstacle",
+        "buildings": "building",
+        "building_variant": "building-variant",
+    }
+    items = []
+    for row in manifest.get("unmatched_items", []):
+        identifier_type = row.get("identifierType", "")
+        item_id = str(row.get("id", ""))
+        items.append({
+            "id": item_id,
+            "identifierType": identifier_type,
+            "dataId": int(item_id) if identifier_type == "dataId" and item_id.isdigit() else None,
+            "name": row.get("name", ""),
+            "category": category_aliases.get(row.get("category", ""), row.get("category", "")),
+            "source_category": row.get("category", ""),
+            "base": "builder" if row.get("village") == "builder" else "home",
+            "village": row.get("village"),
+            "villageExportStatus": row.get("villageExportStatus"),
+            "evidence": row.get("evidence"),
+        })
+    return sorted(items, key=lambda item: (item["identifierType"], item["id"]))
 
 
 def get_assets() -> tuple[list[dict], int]:
@@ -135,6 +142,12 @@ ALIASES = {
     "barchsquad": ["barch"],
     "pekkatitansquad": ["pekkatitan"],
     "dragonsquad": ["dragons"],
+    "alexaqueen": ["bliss"],
+    "undertakerwarden": ["undertaker", "americanbadassundertaker"],
+    "kaneduke": ["kane"],
+    "usoprince": ["jeyuso"],
+    "kingrhodes": ["kingcody", "codyrhodes"],
+
 }
 
 
@@ -232,7 +245,7 @@ def building_candidates(item: dict, assets: list[dict]) -> list[dict]:
             matches.append(asset)
 
     if not matches:
-        special_prefixes = SPECIAL_BUILDINGS.get(int(item["dataId"]), ())
+        special_prefixes = SPECIAL_BUILDINGS.get(int(item.get("dataId") or -1), ())
         for asset in assets:
             title = asset.get("title") or ""
             if is_clean_asset(title) and any(title.casefold().startswith(p.casefold()) for p in special_prefixes):
@@ -379,6 +392,44 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
         if matches:
             return matches, "official_fankit_squad_exact_name_or_verified_alias"
 
+
+    if category == "skin":
+        skin_prefixes = (
+            "Icon_HV_Hero_", "Icon_BB_Hero_", "Hero_Skin_",
+            "HeroSkin_", "Skin_", "Icon_Skin_",
+        )
+        matches = exact_suffix_candidates(item, assets, skin_prefixes)
+        if not matches:
+            matches = contains_name_candidates(item, assets, skin_prefixes)
+        if matches:
+            return matches, "official_fankit_hero_skin_exact_name_or_alias"
+
+    if category == "scenery":
+        scenery_prefixes = (
+            "Scenery_", "Scenery_HV_", "Scenery_Icon_", "Icon_Scenery_",
+        )
+        matches = exact_suffix_candidates(item, assets, scenery_prefixes)
+        if not matches:
+            matches = contains_name_candidates(item, assets, scenery_prefixes)
+        if matches:
+            return matches, "official_fankit_scenery_exact_name"
+
+    if category in {"decoration", "obstacle"}:
+        prefixes = (
+            "Deco_", "Decoration_", "Obstacle_", "Icon_Deco_",
+            "Icon_Obstacle_", "Building_Deco_",
+        )
+        matches = exact_suffix_candidates(item, assets, prefixes)
+        if not matches:
+            matches = contains_name_candidates(item, assets, prefixes)
+        if matches:
+            return matches, "official_fankit_decoration_or_obstacle_exact_name"
+
+    if category == "building-variant":
+        matches = exact_suffix_candidates(item, assets, ("Building_HV_", "Building_BB_", "Building_"))
+        if matches:
+            return matches, "official_fankit_building_variant_exact_name"
+
     if category == "other":
         if norm(item["name"]) == "craftingstation":
             matches = contains_name_candidates(
@@ -401,6 +452,7 @@ def candidates_for(item: dict, assets: list[dict]) -> tuple[list[dict], str]:
     allowed = (
         "icon_", "hero_", "troop_", "siege_", "guardian_", "pet_",
         "hero_equipment_", "hero_equipement_", "herogear_", "hg_",
+        "skin_", "scenery_", "deco_", "decoration_", "obstacle_",
     )
     matches = []
     for asset in assets:
@@ -439,17 +491,19 @@ def main() -> None:
     items = catalog_items()
     output_items = []
     total_matches = 0
-    total_level_images = 0
+    total_selected_images = 0
+
     for item in items:
         candidates, match_type = candidates_for(item, assets)
         selected = choose_best_per_level(candidates) if candidates else []
         if selected:
             total_matches += 1
-            total_level_images += len(selected)
+            total_selected_images += len(selected)
         output_items.append({
             **item,
             "match_type": match_type,
             "matched": bool(selected),
+            "candidate_count": len(candidates),
             "images": [
                 {
                     "level": level,
@@ -458,48 +512,51 @@ def main() -> None:
                     "width": asset.get("width"),
                     "height": asset.get("height"),
                     "url": asset.get("generic_url"),
+                    "source_type": "official_fankit_audit_only",
                 }
                 for level, asset in selected
             ],
-            "candidate_count": len(candidates),
         })
 
-    resources = resource_icon_matches(assets)
     result = {
         "source": "Supercell official Clash of Clans FanKit",
         "source_url": "https://fankit.supercell.com/d/vkEdmkUCngKw/game-assets",
+        "audit_only": True,
+        "runtime_use": False,
+        "note": "This report only checks whether an unresolved community-catalogue record has a matching official FanKit asset. It does not download, add, or activate official imagery in COC-LIO runtime.",
         "document_id": DOCUMENT_ID,
-        "project_id": 160,
         "total_reported_assets": total,
         "images_indexed": len(assets),
-        "catalog_item_count": len(items),
-        "catalog_items_matched": total_matches,
+        "community_unmatched_count": len(items),
+        "official_fankit_matched_count": total_matches,
         "coverage_percent": round(total_matches * 100 / max(1, len(items)), 2),
-        "selected_building_or_catalog_images": total_level_images,
-        "resources": {
-            key: {
-                "asset_id": asset.get("id"),
-                "title": asset.get("title"),
-                "width": asset.get("width"),
-                "height": asset.get("height"),
-                "url": asset.get("generic_url"),
-            }
-            for key, asset in resources.items()
-        },
+        "selected_official_image_references": total_selected_images,
         "items": output_items,
-        "unmatched": [
-            {"dataId": item["dataId"], "name": item["name"], "category": item["category"], "base": item["base"]}
+        "still_unmatched": [
+            {
+                "id": item["id"],
+                "identifierType": item["identifierType"],
+                "name": item["name"],
+                "category": item["source_category"],
+                "village": item["village"],
+                "villageExportStatus": item["villageExportStatus"],
+            }
             for item in output_items if not item["matched"]
         ],
+        "official_matches_do_not_imply_permission": True,
     }
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"FanKit total: {total}; indexed images: {len(assets)}")
-    print(f"Catalog: {len(items)}; matched: {total_matches}; coverage: {result['coverage_percent']}%")
-    print(f"Images selected for catalog: {total_level_images}")
-    print("Resource icons:", ", ".join(resources))
-    print("Unmatched:", ", ".join(f"{item['dataId']}:{item['name']}" for item in result["unmatched"]))
-    if total_matches == 0:
-        raise SystemExit("No exact official asset matches found; refusing an empty result.")
+    print(f"Official FanKit audit only: indexed {len(assets)} images from {total} records.")
+    print(f"Community unmatched records checked: {len(items)}.")
+    print(f"Official FanKit name matches: {total_matches} ({result['coverage_percent']}%).")
+    print("This script does not add official images to the runtime.")
+    for item in output_items:
+        if item["matched"]:
+            print("OFFICIAL_AUDIT_MATCH", item["id"], item["name"], item["match_type"])
+    for item in result["still_unmatched"]:
+        print("NO_OFFICIAL_AUDIT_MATCH", item["id"], item["name"], item["category"])
+    if not items:
+        raise SystemExit("Community gap list is empty; no official audit required.")
 
 
 if __name__ == "__main__":
