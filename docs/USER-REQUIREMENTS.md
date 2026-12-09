@@ -154,3 +154,16 @@ Quyết định bảo mật ngày 26/11/2026:
 - Không coi ID Worker, D1 Database ID, URL API hay OAuth Client ID là mật khẩu; vẫn phải bảo vệ API bằng xác thực, phân quyền, rate limit và kiểm tra input phía Worker.
 - Không bao giờ in giá trị secret hoặc nội dung private key trong log. Tránh dump environment, set -x, echo token hoặc thêm debug endpoint trả secret.
 - Không tự đổi/xóa Cloudflare hoặc GitHub secret đang vận hành trong một đợt hardening nếu chưa kiểm tra tác động và có kế hoạch rollback.
+
+
+## 11. Kho ID Clash of Clans — bổ sung theo yêu cầu ngày 10/12/2026
+
+- COC-LIO có tab riêng để tra cứu dữ liệu từ repository HUY-HOA/Clash-of-Clans-ID.
+- Hỗ trợ GlobalID, ShortID, UUID và đường dẫn asset; giữ riêng namespace và không tự ghép nhầm ID.
+- Kết quả cần thể hiện nguồn bảng/dòng, TID/tên nội bộ, export/container reference, asset key, trạng thái match, tình trạng file thật, storage path và SHA-256 khi có.
+- Client tự đọc data/latest.json; không hard-code fingerprint game-data. Sử dụng index theo chunk để không tải toàn bộ asset catalog cho mỗi truy vấn.
+- Kho ID không được đọc hoặc tải JSON làng của người dùng; không gửi tag/lịch sử JSON lên repository.
+- Metadata/asset path từ APK không tự động cấp quyền dùng artwork. COC-LIO vẫn chỉ được hiển thị ảnh từ nguồn Supercell chính thức có quyền sử dụng phù hợp; không nối trực tiếp binary APK vào UI artwork.
+- Không nhúng GitHub token, Cloudflare token hoặc API secret vào APK.
+- Không build APK cho thay đổi này cho đến khi chủ dự án gửi đúng lệnh viết hoa BUILD APK. Cần kiểm tra CI và thử trên thiết bị trước khi đánh dấu hoàn thành.
+- Tài liệu kỹ thuật: docs/ID_ARCHIVE_INTEGRATION.md.
