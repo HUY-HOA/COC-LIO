@@ -31,8 +31,8 @@
     "primaryGameObjectCategories": 1096,
     "primaryInventoryStaticIds": 64,
     "buildingVariants": 3,
-    "legacyOnlySupplementalIds": 130,
-    "auxiliaryParameterIds": 8,
+    "legacyOnlySupplementalIds": 119,
+    "auxiliaryParameterIds": 0,
     "primaryCounts": {
       "buildings": 79,
       "traps": 12,
@@ -87,7 +87,7 @@
       "game_static_data_reference_id": 148,
       "game_static_data_inventory_id": 64,
       "game_static_data_emote_set_group_id": 4,
-      "community_mapping_name_only_moved_to_modules": 0
+      "game_static_data_nested_group_id": 4
     },
     "consolidatedObjectAndVariantIds": 1221,
     "primaryGameObjectIds": 1096,
@@ -111,7 +111,11 @@
     "legacy_community_cosmetic_map": "Older community map retained only for cross-check; not trusted as current without verification.",
     "community_export_mapping_2026": "Recent community export mapping; use as supplement, not as official source.",
     "community_mapping_name_only": "Community name mapping only.",
-    "game_static_data_variant_id": "Nested building-variant ID, not an ordinary object dataId."
+    "game_static_data_variant_id": "Nested building-variant ID, not an ordinary object dataId.",
+    "game_static_data_nested_module_id": "Numeric ID of a seasonal-defense module nested under a building; not treated as an ordinary Village Export object dataId.",
+    "game_static_data_reference_id": "Numeric ID of static reference entities such as league tiers and player/clan labels; not assumed to be Village Export object dataIds.",
+    "game_static_data_nested_group_id": "Numeric group/set identifier nested in emote definitions; not an emote object dataId.",
+    "game_static_data_nested_id": "Numeric ID of a seasonal-defense object nested under a parent building."
   },
   "items": [
     {
