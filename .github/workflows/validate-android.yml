@@ -9,7 +9,9 @@ on:
       - "app/src/main/res/**/*.xml"
       - "app/src/main/assets/coc_upgrade/*.json"
       - "app/src/main/assets/coc_artwork.json"
+      - "docs/data/coc_id_catalog_2026-12-09.json"
       - "artwork/community_coc_artwork/**"
+      - ".github/scripts/build_community_coc_artwork.py"
       - "app/src/test/**/*.kt"
       - "app/build.gradle.kts"
       - "build.gradle.kts"
@@ -28,7 +30,9 @@ on:
       - "app/src/main/res/**/*.xml"
       - "app/src/main/assets/coc_upgrade/*.json"
       - "app/src/main/assets/coc_artwork.json"
+      - "docs/data/coc_id_catalog_2026-12-09.json"
       - "artwork/community_coc_artwork/**"
+      - ".github/scripts/build_community_coc_artwork.py"
       - "app/src/test/**/*.kt"
       - "app/build.gradle.kts"
       - "build.gradle.kts"
@@ -62,6 +66,9 @@ jobs:
 
       - name: Validate game data JSON and ID mappings
         run: python3 .github/scripts/validate_coc_catalog.py
+
+      - name: Rebuild/check deterministic community artwork manifest
+        run: python3 .github/scripts/build_community_coc_artwork.py --check
 
       - name: Verify community artwork mapping and Android image hygiene
         run: python3 .github/scripts/validate_coc_artwork.py
