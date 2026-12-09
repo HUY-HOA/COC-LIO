@@ -58,6 +58,14 @@
 - Hiệu ứng neon/ánh sáng chỉ tác động lên giao diện hoặc viền thẻ; không chỉnh màu, phủ hiệu ứng hoặc biến đổi ảnh artwork gốc.
 - Có tùy chọn Ánh sáng lan tỏa như tài liệu hiện tại.
 
+### Artwork Clash of Clans
+
+- Theo chỉ thị ngày 09/12/2026, COC-LIO ưu tiên ảnh từ kho cộng đồng đã chuẩn bị sẵn (hiện tại là ClashKingAssets), sau đó mới kiểm tra repository cộng đồng/wiki khác.
+- Nếu đối tượng chỉ có ảnh từ Supercell sau khi đã kiểm tra kho cộng đồng/wiki, không tự động sử dụng; báo chủ dự án ID/tên và nguồn đã kiểm tra.
+- Ánh xạ phải đúng dataId, Home/Builder Base, tên và cấp độ. Không gắn ảnh gần giống hoặc tạo ảnh game giả.
+- Không đóng gói hàng loạt ảnh game vào APK; dùng manifest có source path và provenance. Giữ icon ứng dụng và vector điều hướng vì chúng không phải artwork đối tượng trong game.
+- Khi ảnh không tải được hoặc chưa có, không để việc đó ảnh hưởng cấp độ/huy hiệu hoặc phân tích JSON.
+
 ### JSON, làng và tiến trình
 - Giữ khả năng nhập JSON qua màn hình hoặc cửa sổ nổi; cửa sổ nổi kéo được, thu nhỏ thành nút nổi và đổi kích thước.
 - Nút Mở game mở Clash of Clans cùng cửa sổ nhập JSON nổi; phải xử lý trường hợp game chưa cài đặt.

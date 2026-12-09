@@ -28,7 +28,7 @@ internal fun CocGameIcon(
 }
 
 /**
- * Loads all nine resource icons from the URL-only official Supercell artwork manifest.
+ * Loads all nine resource icons from the community artwork manifest.
  * Coil handles memory/disk caching; image files are not bundled in the app source or APK.
  */
 @Composable
@@ -52,7 +52,7 @@ internal fun CocResourceIcon(
 
     val context = LocalContext.current
     val artworkUrl = remember(resourceKey) {
-        resourceKey?.let { OfficialCocArtwork.resourceImageUrl(context, it) }
+        resourceKey?.let { CocArtwork.resourceImageUrl(context, it) }
     }
 
     if (artworkUrl != null) {

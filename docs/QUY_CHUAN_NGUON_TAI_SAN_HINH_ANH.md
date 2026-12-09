@@ -6,10 +6,10 @@
 
 ## 1. Nguyên tắc bắt buộc
 
-1. Hình ảnh, biểu tượng, logo, nhân vật, công trình, vật phẩm, ảnh chụp giao diện và tài sản nhận diện của bên thứ ba phải lấy từ website, bộ tài nguyên, API, tài liệu thương hiệu hoặc kênh phân phối chính thức do chính nhà phát triển/chủ sở hữu công bố.
+1. Mặc định, hình ảnh, biểu tượng, logo, nhân vật, công trình, vật phẩm, ảnh chụp giao diện và tài sản nhận diện của bên thứ ba phải lấy từ website, bộ tài nguyên, API, tài liệu thương hiệu hoặc kênh phân phối chính thức do chính nhà phát triển/chủ sở hữu công bố. Ngoại lệ chỉ áp dụng khi chủ dự án chỉ định rõ một nguồn cộng đồng/wiki cho một dự án cụ thể; ngoại lệ không tự động áp dụng cho các dự án AILIO khác.
 2. Nguồn chính thức không tự động đồng nghĩa với quyền sử dụng không giới hạn. Trước khi đưa tài sản vào ứng dụng, phải kiểm tra giấy phép, điều khoản sử dụng, Fan Content Policy, quy định ghi công và giới hạn thương mại hóa đang có hiệu lực.
-3. Chỉ sử dụng tài sản trong phạm vi quyền được cấp. Nếu quyền sử dụng không rõ ràng hoặc không đáp ứng mục đích của ứng dụng, không tải về, đóng gói, hiển thị hoặc phân phối tài sản đó.
-4. Không dùng hình ảnh từ nguồn không chính thức, trang tổng hợp, kho ảnh bên thứ ba không được chủ sở hữu xác nhận, wiki/fandom, Pinterest, kết quả tìm kiếm ảnh, bản re-upload hoặc mirror không rõ nguồn.
+3. Chỉ sử dụng tài sản trong phạm vi quyền được cấp. Nếu quyền sử dụng không rõ ràng hoặc không đáp ứng mục đích của ứng dụng, không tải về, đóng gói, hiển thị hoặc phân phối tài sản đó. Với ngoại lệ kho cộng đồng do chủ dự án chỉ định, phải ghi rõ giấy phép repository không chuyển quyền sở hữu artwork của trò chơi.
+4. Không dùng hình ảnh từ nguồn không chính thức, trang tổng hợp, wiki/fandom, Pinterest, kết quả tìm kiếm ảnh, bản re-upload hoặc mirror không rõ nguồn, trừ khi chủ dự án chỉ định rõ kho cộng đồng cụ thể và manifest ghi nguồn gốc, điều khoản, attribution. Việc kho cộng đồng cho phép truy cập không đồng nghĩa họ sở hữu quyền với artwork của trò chơi.
 5. Không dùng ảnh do AI tạo để giả làm, thay thế hoặc mô phỏng tài sản thương hiệu/game chính thức. Chỉ thay đổi quy tắc này khi chủ dự án yêu cầu rõ ràng và việc sử dụng không gây nhầm lẫn về nguồn gốc.
 6. Khi không tìm được tài sản chính thức có quyền sử dụng phù hợp, dùng biểu tượng trung tính do dự án tự tạo, khung giữ chỗ hoặc văn bản. Không lấy ảnh gần giống từ nguồn khác để lấp chỗ trống.
 7. Không được tuyên bố tài sản là chính thức chỉ vì nó trông giống hình ảnh trong sản phẩm. Phải xác minh đường dẫn và chủ thể công bố.
@@ -20,14 +20,15 @@
 
 Đối với tài sản Clash of Clans/Supercell:
 
-- Ưu tiên URL hình ảnh do Clash of Clans API chính thức trả về, chẳng hạn huy hiệu Clan, biểu tượng League hoặc tài sản gắn với đối tượng API.
-- Đối với artwork, nhân vật, quân đội, công trình, vật phẩm, logo và ảnh truyền thông, chỉ sử dụng bộ Fan Kit/kênh truyền thông chính thức của Supercell hoặc nguồn chính thức khác do Supercell công bố.
-- Đọc và tuân thủ Fan Content Policy hiện hành tại https://supercell.com/en/fan-content-policy/ trước khi phát hành hoặc thay đổi cách sử dụng.
-- Không lấy artwork từ wiki, fandom, ClashKing, Pinterest, trang chia sẻ ảnh hoặc kho tài sản cộng đồng không được Supercell xác nhận.
-- Không suy đoán ảnh theo ID/cấp độ. Chỉ gắn ảnh khi ánh xạ được xác minh bằng nguồn chính thức; nếu thiếu thì hiển thị tên/cấp độ và placeholder.
-- Giữ nguyên artwork gốc. Chỉ crop, đổi màu, tách nền, phủ hiệu ứng hoặc chỉnh sửa khi điều khoản nguồn cho phép rõ ràng.
+- URL do Clash of Clans API trả về tiếp tục được dùng cho huy hiệu Clan, biểu tượng League hoặc tài sản gắn với đối tượng API.
+- **Ngoại lệ do chủ dự án chỉ định cho COC-LIO ngày 09/12/2026:** ưu tiên kho cộng đồng có sẵn, bắt đầu với [ClashKingAssets](https://github.com/ClashKingInc/ClashKingAssets) và CDN [assets.clashk.ing](https://assets.clashk.ing/). Nếu thiếu ảnh, kiểm tra repository cộng đồng khác hoặc wiki; xác minh đúng đối tượng, ID, làng, cấp độ và ghi nguồn.
+- Nếu sau khi kiểm tra nguồn cộng đồng/wiki mà chỉ còn ảnh chính thức Supercell, **không tự động sử dụng**; dừng và báo chủ dự án ID/tên để quyết định.
+- Mỗi ảnh phải có manifest ghi ID, tên, category, base, level (nếu có), repository/path, URL CDN, revision và attribution.
+- Không gắn ảnh gần giống, không tạo ảnh game giả; giữ nguyên artwork gốc và chỉ biến đổi khi quyền cho phép.
+- Tiếp tục đọc và tuân thủ [Supercell Fan Content Policy](https://supercell.com/en/fan-content-policy/) trước khi phát hành. Giấy phép repository cộng đồng không chuyển quyền sở hữu artwork của Supercell.
+- Không làm người dùng hiểu nhầm ứng dụng là sản phẩm chính thức hoặc được Supercell chứng thực.
 
-Nguồn chính thức tham khảo:
+Nguồn chính thức để xác minh khi có khoảng trống:
 - Clash of Clans Developer Portal/API: https://developer.clashofclans.com/
 - Supercell Fan Kit: https://fankit.supercell.com/
 - Supercell Fan Content Policy: https://supercell.com/en/fan-content-policy/

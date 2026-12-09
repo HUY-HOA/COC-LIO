@@ -13,18 +13,12 @@ import com.coc.lio.data.VillageItem
 import org.json.JSONObject
 
 /**
- * Resolves game artwork only from a compact manifest of verified official Supercell URLs.
- * Image binaries are fetched at runtime from FanKit/Support and are not packaged in the APK.
+ * Loads mapped game artwork from the community asset manifest.
+ * Game image binaries are not bundled in the APK; app branding and UI vectors remain local.
  */
-internal object OfficialCocArtwork {
-    private const val MANIFEST_FILE = "coc_official_artwork.json"
-
-    private val allowedHosts = setOf(
-        "media.ffycdn.net",
-        "sc-clashofclans.zendesk.com",
-        "support.supercell.com",
-        "clashofclans.inbox.supercell.com"
-    )
+internal object CocArtwork {
+    private const val MANIFEST_FILE = "coc_artwork.json"
+    private const val ALLOWED_HOST = "assets.clashk.ing"
 
     @Volatile
     private var cachedManifest: JSONObject? = null
@@ -44,8 +38,9 @@ internal object OfficialCocArtwork {
         val url = value?.takeIf { it.isNotBlank() } ?: return null
         val uri = Uri.parse(url)
         val host = uri.host?.lowercase() ?: return null
-        if (!uri.scheme.equals("https", ignoreCase = true) || host !in allowedHosts) return null
-        if (host == "media.ffycdn.net" && !uri.path.orEmpty().startsWith("/eu/supercell/")) return null
+        val path = uri.path.orEmpty()
+        if (!uri.scheme.equals("https", ignoreCase = true) || host != ALLOWED_HOST) return null
+        if (!path.startsWith("/") || path.contains("..")) return null
         return url
     }
 
@@ -58,7 +53,6 @@ internal object OfficialCocArtwork {
 
         var levelOneOrBase: String? = null
         var firstAvailable: String? = null
-
         for (index in 0 until images.length()) {
             val image = images.optJSONObject(index) ?: continue
             val url = approvedUrl(image.optString("url").takeIf { it.isNotBlank() }) ?: continue
@@ -72,7 +66,6 @@ internal object OfficialCocArtwork {
                 if (level == 1) levelOneOrBase = url
             }
         }
-
         return levelOneOrBase ?: firstAvailable
     }
 
@@ -85,8 +78,8 @@ internal object OfficialCocArtwork {
 }
 
 /**
- * Shows the exact official Supercell artwork while preserving its aspect ratio.
- * Items without a verified official image remain blank rather than receiving a fabricated icon.
+ * Displays the matched original artwork without cropping or modifying it.
+ * Unknown or unmapped objects remain blank rather than receiving a fabricated icon.
  */
 @Composable
 internal fun CocCatalogArtwork(
@@ -95,7 +88,7 @@ internal fun CocCatalogArtwork(
 ) {
     val context = LocalContext.current
     val artworkUrl = remember(item.dataId, item.level) {
-        OfficialCocArtwork.imageUrl(context, item)
+        CocArtwork.imageUrl(context, item)
     }
 
     if (artworkUrl != null) {

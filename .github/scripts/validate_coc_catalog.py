@@ -376,31 +376,35 @@ missing_names = sorted(set(catalog) - name_ids)
 for data_id in missing_names:
     fail(f"ID {data_id} chưa có tên trong CocNames")
 
-# Game artwork is resolved through a URL-only manifest of verified Supercell sources.
-official_artwork_file = ROOT / "app/src/main/java/com/coc/lio/OfficialCocArtwork.kt"
-if not official_artwork_file.is_file():
-    fail("Thiếu bộ phân giải ảnh Supercell OfficialCocArtwork.kt")
+# Game artwork is resolved through the community-source URL manifest.
+community_artwork_file = ROOT / "app/src/main/java/com/coc/lio/CocArtwork.kt"
+if not community_artwork_file.is_file():
+    fail("Thiếu bộ phân giải ảnh cộng đồng CocArtwork.kt")
 else:
-    artwork_source = official_artwork_file.read_text(encoding="utf-8")
-    for required in ("coc_official_artwork.json", "OfficialCocArtwork.imageUrl", "AsyncImage(", "media.ffycdn.net"):
+    artwork_source = community_artwork_file.read_text(encoding="utf-8")
+    for required in ("coc_artwork.json", "CocArtwork.imageUrl", "AsyncImage(", "assets.clashk.ing"):
         if required not in artwork_source:
-            fail(f"OfficialCocArtwork.kt thiếu cơ chế ảnh Supercell từ xa: {required}")
+            fail(f"CocArtwork.kt thiếu cơ chế ảnh cộng đồng: {required}")
     for forbidden in ("AnimatedCocVillageIcon(", "fallbackIconRes", "getIdentifier(", "painterResource("):
         if forbidden in artwork_source:
             fail(f"Ảnh game không được dùng ảnh nhúng hoặc vector thay thế: {forbidden}")
 
-runtime_artwork_manifest = ROOT / "app/src/main/assets/coc_official_artwork.json"
+runtime_artwork_manifest = ROOT / "app/src/main/assets/coc_artwork.json"
 if not runtime_artwork_manifest.is_file():
-    fail("Thiếu runtime manifest URL ảnh chính thức coc_official_artwork.json")
+    fail("Thiếu runtime community artwork manifest coc_artwork.json")
 else:
     try:
         runtime_artwork = json.loads(runtime_artwork_manifest.read_text(encoding="utf-8"))
-        if runtime_artwork.get("schema_version") != 1:
-            fail("Runtime artwork manifest có schema_version không hợp lệ")
+        if runtime_artwork.get("schema_version") != 2:
+            fail("Community artwork manifest có schema_version không hợp lệ")
+        if len(runtime_artwork.get("items", {})) != 246:
+            fail("Community artwork manifest phải ánh xạ đủ 246 ID catalogue")
         if len(runtime_artwork.get("resources", {})) != 9:
-            fail("Runtime artwork manifest phải có đủ 9 biểu tượng tài nguyên")
+            fail("Community artwork manifest phải có đủ 9 biểu tượng tài nguyên")
+        if runtime_artwork.get("coverage", {}).get("community_matched_items") != 246:
+            fail("Community artwork manifest chưa đạt độ phủ 246/246")
     except (OSError, json.JSONDecodeError) as error:
-        fail(f"Không đọc được runtime artwork manifest: {error}")
+        fail(f"Không đọc được community artwork manifest: {error}")
 
 drawable_dir = ROOT / "app/src/main/res/drawable-nodpi"
 for pattern in ("coc_official_*", "coc_resource_*.webp"):
@@ -432,7 +436,7 @@ if integrity.get("superchargeItemCount") != supercharge_item_count:
 
 print(f"Danh mục nội bộ: {len(catalog)} ID; {normal_level_count} cấp thường; {supercharge_count} bậc Siêu cường hóa ở {supercharge_item_count} công trình.")
 print(f"Ánh xạ tên: {len(set(catalog) & name_ids)}/{len(catalog)}; vector ảnh game thay thế: đã loại bỏ.")
-print("Artwork Supercell: dùng ảnh FanKit/Support đã xác minh; mục không có ảnh chính thức không hiển thị ảnh giả.")
+print("Artwork game: dùng manifest ClashKingAssets, ánh xạ 246/246 ID; không đóng gói ảnh game vào APK.")
 for warning in warnings:
     print(f"WARNING: {warning}")
 for error in errors:
