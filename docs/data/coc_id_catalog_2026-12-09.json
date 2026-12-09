@@ -31,7 +31,7 @@
     "primaryGameObjectCategories": 1096,
     "primaryInventoryStaticIds": 64,
     "buildingVariants": 3,
-    "legacyOnlySupplementalIds": 119,
+    "legacyOnlySupplementalIds": 116,
     "auxiliaryParameterIds": 0,
     "primaryCounts": {
       "buildings": 79,
@@ -57,7 +57,7 @@
       "resources": 22
     },
     "categoriesAfterMerge": {
-      "buildings": 83,
+      "buildings": 80,
       "troops": 112,
       "obstacles": 55,
       "traps": 12,
@@ -70,7 +70,7 @@
       "capital_house_parts": 163,
       "equipment": 43,
       "helpers": 4,
-      "seasonal_defense": 3,
+      "crafted_defense": 6,
       "guardians": 3,
       "building_variant": 3,
       "emotes": 20
@@ -80,29 +80,32 @@
       "game_static_data_id": 809,
       "derived_or_curated_id_map": 63,
       "legacy_community_cosmetic_map": 115,
-      "community_export_mapping_2026": 4,
+      "community_export_mapping_2026": 1,
+      "third_party_dataId_mapping_objects": 6,
       "game_static_data_variant_id": 3,
-      "game_static_data_nested_id": 3,
-      "game_static_data_nested_module_id": 9,
+      "game_static_data_nested_id": 0,
+      "third_party_dataId_mapping_modules": 18,
       "game_static_data_reference_id": 148,
       "game_static_data_inventory_id": 64,
-      "game_static_data_emote_set_group_id": 4,
-      "game_static_data_nested_group_id": 4
+      "game_static_data_emote_set_group_id": 4
     },
     "consolidatedObjectAndVariantIds": 1221,
     "primaryGameObjectIds": 1096,
-    "totalKnownNumericIdentifiersAcrossSeparateKinds": 1446,
+    "totalKnownNumericIdentifiersAcrossSeparateKinds": 1455,
     "unresolvedCategoryCount": 0,
     "communitySupplementCandidateIds": 122,
-    "communityOnlySupplementIds": 119,
+    "communityOnlySupplementIds": 116,
     "staticReferenceIdRecords": 160,
     "staticReferenceUniqueIds": 148,
     "seasonalDefenseObjectsNested": 3,
-    "seasonalDefenseModuleIds": 9,
+    "seasonalDefenseModuleIds": 0,
     "emoteSetGroupIds": 4,
     "localizationStringIds": 1639,
     "directNumericIdsInStaticDataSnapshot": 1327,
-    "uniqueNumericIdentifiersAcrossCatalog": 1446
+    "uniqueNumericIdentifiersAcrossCatalog": 1455,
+    "craftedDefenseObjects": 6,
+    "craftedDefenseModuleIds": 18,
+    "crossConfirmedCraftedDefenseModuleIds": 9
   },
   "evidenceLegend": {
     "game_csv_globalid": "Direct GlobalID read from a game logic CSV by the third-party pipeline.",
@@ -115,7 +118,8 @@
     "game_static_data_nested_module_id": "Numeric ID of a seasonal-defense module nested under a building; not treated as an ordinary Village Export object dataId.",
     "game_static_data_reference_id": "Numeric ID of static reference entities such as league tiers and player/clan labels; not assumed to be Village Export object dataIds.",
     "game_static_data_nested_group_id": "Numeric group/set identifier nested in emote definitions; not an emote object dataId.",
-    "game_static_data_nested_id": "Numeric ID of a seasonal-defense object nested under a parent building."
+    "game_static_data_nested_id": "Numeric ID of a seasonal-defense object nested under a parent building.",
+    "third_party_dataId_mapping": "A third-party Clash of Clans data package explicitly assigns a numeric dataId to an entity or crafted-defense module; the package uses these IDs in its Village Export parser, but the mapping is not published by Supercell."
   },
   "items": [
     {
@@ -20206,104 +20210,110 @@
     {
       "id": "103000008",
       "name": "Roaster",
-      "category": "buildings",
+      "category": "crafted_defense",
       "village": "home",
-      "identifierType": "dataId",
+      "identifierType": "craftedDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unknown",
-      "evidence": "community_export_mapping_2026",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
       "sources": [
-        "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
+        "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
+        "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/roaster.json"
       ],
       "aliases": [],
-      "notes": "Supplementary community map; verify against current game export."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
     },
     {
       "id": "103000009",
       "name": "Air Bombs",
-      "category": "buildings",
+      "category": "crafted_defense",
       "village": "home",
-      "identifierType": "dataId",
+      "identifierType": "craftedDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unknown",
-      "evidence": "community_export_mapping_2026",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
       "sources": [
-        "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
+        "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
+        "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/air-bombs.json"
       ],
       "aliases": [],
-      "notes": "Supplementary community map; verify against current game export."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
     },
     {
       "id": "103000010",
       "name": "Lava Launcher",
-      "category": "buildings",
+      "category": "crafted_defense",
       "village": "home",
-      "identifierType": "dataId",
+      "identifierType": "craftedDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unknown",
-      "evidence": "community_export_mapping_2026",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
       "sources": [
-        "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)"
+        "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
+        "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/lava-launcher.json"
       ],
       "aliases": [],
-      "notes": "Supplementary community map; verify against current game export."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
     },
     {
       "id": "103000011",
       "name": "Hot Candle",
-      "category": "seasonal_defense",
+      "category": "crafted_defense",
       "village": "home",
-      "identifierType": "seasonalDefenseId",
+      "identifierType": "craftedDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "game_static_data_nested_id",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
       "sources": [
         "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
         "NightOwlEyes/COC_Timer Dictionary/Mapping.txt",
-        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+        "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hot-candle.json"
       ],
       "aliases": [
         "Cây nến rực lửa"
       ],
-      "notes": "Nested under Crafting Station. Static data confirms this seasonal-defense ID; village-export role remains unconfirmed."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
     },
     {
       "id": "103000012",
       "name": "Hero Hunter",
-      "category": "seasonal_defense",
+      "category": "crafted_defense",
       "village": "home",
-      "identifierType": "seasonalDefenseId",
+      "identifierType": "craftedDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "game_static_data_nested_id",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
       "sources": [
         "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
         "NightOwlEyes/COC_Timer Dictionary/Mapping.txt",
-        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+        "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hero-hunter.json"
       ],
       "aliases": [
         "Tháp săn tướng"
       ],
-      "notes": "Nested under Crafting Station. Static data confirms this seasonal-defense ID; village-export role remains unconfirmed."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
     },
     {
       "id": "103000013",
       "name": "Cake-A-Pult",
-      "category": "seasonal_defense",
+      "category": "crafted_defense",
       "village": "home",
-      "identifierType": "seasonalDefenseId",
+      "identifierType": "craftedDefenseId",
       "villageExportGroup": null,
-      "villageExportStatus": "unconfirmed",
-      "evidence": "game_static_data_nested_id",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
       "sources": [
         "rahulkhatri137/coc-tracker mapping.json (last active 2026-11-18)",
         "NightOwlEyes/COC_Timer Dictionary/Mapping.txt",
-        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea"
+        "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+        "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/cake-a-pult.json"
       ],
       "aliases": [
         "Máy ném bánh"
       ],
-      "notes": "Nested under Crafting Station. Static data confirms this seasonal-defense ID; village-export role remains unconfirmed."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
     },
     {
       "id": "103000033",
@@ -21341,123 +21351,11 @@
       "name": "Clashy static data model documentation",
       "url": "https://clashy.clashk.ing/en/latest/models/static.html",
       "role": "Documents the static-data collections used by the parser."
-    }
-  ],
-  "seasonalDefenseModuleIds": [
-    {
-      "id": "102000033",
-      "name": "Hot Candle Hitpoints",
-      "owner": "Hot Candle",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": []
     },
     {
-      "id": "102000034",
-      "name": "Hot Candle Damage",
-      "owner": "Hot Candle",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Cây nến rực lửa - DPS"
-      ]
-    },
-    {
-      "id": "102000035",
-      "name": "Hot Candle Duration",
-      "owner": "Hot Candle",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Cây nến rực lửa - TSA"
-      ]
-    },
-    {
-      "id": "102000036",
-      "name": "Hero Hunter Hitpoints",
-      "owner": "Hero Hunter",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Tháp săn tướng - HP"
-      ]
-    },
-    {
-      "id": "102000037",
-      "name": "Hero Hunter Damage",
-      "owner": "Hero Hunter",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Tháp săn tướng - DPS"
-      ]
-    },
-    {
-      "id": "102000038",
-      "name": "Hero Hunter Poison Effect",
-      "owner": "Hero Hunter",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Tháp săn tướng - PSL"
-      ]
-    },
-    {
-      "id": "102000039",
-      "name": "Cake-A-Pult Hitpoints",
-      "owner": "Cake-A-Pult",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Máy ném bánh - HP"
-      ]
-    },
-    {
-      "id": "102000040",
-      "name": "Cake-A-Pult Damage",
-      "owner": "Cake-A-Pult",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Máy ném bánh - DPH"
-      ]
-    },
-    {
-      "id": "102000041",
-      "name": "Cake-A-Pult Splash Damage",
-      "owner": "Cake-A-Pult",
-      "category": "seasonal_defense_module",
-      "identifierType": "moduleId",
-      "villageExportStatus": "not_confirmed_as_village_export_object",
-      "evidence": "game_static_data_nested_module_id",
-      "source": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
-      "aliases": [
-        "Máy ném bánh - ED"
-      ]
+      "name": "chiefpansancolt clash-of-clans-data",
+      "url": "https://github.com/chiefpansancolt/clash-of-clans-data",
+      "role": "Independent game-data package with explicit dataId fields for Home and Builder entities. Its lookup implementation scans every JSON data file and nested crafted-defense modules; useful for Village Export mapping cross-check, not an official Supercell registry."
     }
   ],
   "staticReferenceIds": [
@@ -24831,6 +24729,294 @@
     "staticReferenceUniqueCount": 148,
     "labelIdOverlapBetweenPlayerAndClan": 12,
     "localizationKeyCount": 1639,
-    "note": "IDs nested in unlocks/merge requirements that point to an already-listed object are references, not additional unique IDs."
+    "note": "IDs nested in unlocks/merge requirements that point to an already-listed object are references, not additional unique IDs. Crafted defense module IDs from dataId fields are included separately; nine phase-4 modules cross-match Clashy static data.",
+    "craftedDefenseModuleCount": 18,
+    "craftedDefenseObjectCount": 6,
+    "crossConfirmedCraftedDefenseModuleCount": 9
+  },
+  "craftedDefenseModuleIds": [
+    {
+      "id": "102000024",
+      "name": "Hitpoints",
+      "owner": "Roaster",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/roaster.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000025",
+      "name": "Damage",
+      "owner": "Roaster",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/roaster.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000026",
+      "name": "Burst Fire",
+      "owner": "Roaster",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/roaster.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000027",
+      "name": "Hitpoints",
+      "owner": "Air Bombs",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/air-bombs.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000028",
+      "name": "Damage",
+      "owner": "Air Bombs",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/air-bombs.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000029",
+      "name": "Attack Cooldown",
+      "owner": "Air Bombs",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/air-bombs.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000030",
+      "name": "Hitpoints",
+      "owner": "Lava Launcher",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/lava-launcher.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000031",
+      "name": "Damage",
+      "owner": "Lava Launcher",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/lava-launcher.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000032",
+      "name": "Range",
+      "owner": "Lava Launcher",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/lava-launcher.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId."
+    },
+    {
+      "id": "102000033",
+      "name": "Hitpoints",
+      "owner": "Hot Candle",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hot-candle.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": []
+    },
+    {
+      "id": "102000034",
+      "name": "Damage",
+      "owner": "Hot Candle",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hot-candle.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Cây nến rực lửa - DPS"
+      ]
+    },
+    {
+      "id": "102000035",
+      "name": "Seconds Active",
+      "owner": "Hot Candle",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hot-candle.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Cây nến rực lửa - TSA"
+      ]
+    },
+    {
+      "id": "102000036",
+      "name": "Hitpoints",
+      "owner": "Hero Hunter",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hero-hunter.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Tháp săn tướng - HP"
+      ]
+    },
+    {
+      "id": "102000037",
+      "name": "Damage",
+      "owner": "Hero Hunter",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hero-hunter.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Tháp săn tướng - DPS"
+      ]
+    },
+    {
+      "id": "102000038",
+      "name": "Poison Level",
+      "owner": "Hero Hunter",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/hero-hunter.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Tháp săn tướng - PSL"
+      ]
+    },
+    {
+      "id": "102000039",
+      "name": "Hitpoints",
+      "owner": "Cake-A-Pult",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/cake-a-pult.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Máy ném bánh - HP"
+      ]
+    },
+    {
+      "id": "102000040",
+      "name": "Damage",
+      "owner": "Cake-A-Pult",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/cake-a-pult.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Máy ném bánh - DPH"
+      ]
+    },
+    {
+      "id": "102000041",
+      "name": "Explosion Damage",
+      "owner": "Cake-A-Pult",
+      "category": "crafted_defense_module",
+      "identifierType": "craftedDefenseModuleId",
+      "villageExportStatus": "third_party_parser_lookup",
+      "evidence": "third_party_dataId_mapping",
+      "source": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/data/home/crafted-defenses/cake-a-pult.json",
+      "notes": "The package lookup builder scans modules[].dataId as well as top-level dataId.",
+      "crossConfirmedByClashyStaticData": true,
+      "crossConfirmationSource": "ClashKingInc/clashy.py coc/static/static_data.json @ 71ed75d6d186171c79a9d9061dbd32fdc4635bea",
+      "aliases": [
+        "Máy ném bánh - ED"
+      ]
+    }
+  ],
+  "dataIdCrosscheck": {
+    "repository": "https://github.com/chiefpansancolt/clash-of-clans-data",
+    "packageVersion": "0.19.1",
+    "changelogDate": "2026-10-29",
+    "parserLookupUrl": "https://github.com/chiefpansancolt/clash-of-clans-data/blob/main/src/parser/lookup.ts",
+    "craftedDefenseFiles": [
+      {
+        "name": "Roaster",
+        "dataId": "103000008",
+        "path": "data/home/crafted-defenses/roaster.json"
+      },
+      {
+        "name": "Air Bombs",
+        "dataId": "103000009",
+        "path": "data/home/crafted-defenses/air-bombs.json"
+      },
+      {
+        "name": "Lava Launcher",
+        "dataId": "103000010",
+        "path": "data/home/crafted-defenses/lava-launcher.json"
+      },
+      {
+        "name": "Hot Candle",
+        "dataId": "103000011",
+        "path": "data/home/crafted-defenses/hot-candle.json"
+      },
+      {
+        "name": "Hero Hunter",
+        "dataId": "103000012",
+        "path": "data/home/crafted-defenses/hero-hunter.json"
+      },
+      {
+        "name": "Cake-A-Pult",
+        "dataId": "103000013",
+        "path": "data/home/crafted-defenses/cake-a-pult.json"
+      }
+    ],
+    "mappedCraftedDefenseObjects": 6,
+    "mappedCraftedDefenseModules": 18,
+    "crossConfirmedModuleIds": 9,
+    "note": "The package explicitly uses dataId on each entity and scans modules[].dataId. This confirms the mapping role used by its own Village Export parser, but remains a third-party dataset."
   }
 }
