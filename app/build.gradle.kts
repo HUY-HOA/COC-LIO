@@ -26,20 +26,6 @@ android {
             "COC_ID_ARCHIVE_BASE_URL",
             "\"" + cocIdArchiveBaseUrl.replace("\"", "") + "\""
         )
-        val cocIdArchiveBaseUrl = System.getenv("COC_ID_ARCHIVE_BASE_URL")
-            ?: "https://raw.githubusercontent.com/HUY-HOA/Clash-of-Clans-ID/main"
-        buildConfigField(
-            "String",
-            "COC_ID_ARCHIVE_BASE_URL",
-            "\"" + cocIdArchiveBaseUrl.replace("\"", "") + "\""
-        )
-        val cocIdArchiveBaseUrl = System.getenv("COC_ID_ARCHIVE_BASE_URL")
-            ?: "https://raw.githubusercontent.com/HUY-HOA/Clash-of-Clans-ID/main"
-        buildConfigField(
-            "String",
-            "COC_ID_ARCHIVE_BASE_URL",
-            "\"" + cocIdArchiveBaseUrl.replace("\"", "") + "\""
-        )
     }
 
     signingConfigs {
