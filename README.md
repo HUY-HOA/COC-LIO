@@ -54,6 +54,12 @@ COC-LIO có tab **Tra cứu** riêng trong Android, sử dụng API công khai �
 - Worker COC-LIO giữ khóa API riêng bằng secret máy chủ; khóa không nằm trong APK.
 - BOT-COC-LIO là dự án Discord độc lập, không phải dịch vụ trung gian của ứng dụng. Hai dự án không gọi Worker, backend hoặc secret của nhau; chỉ có thể cùng dùng nguồn dữ liệu Clash of Clans.
 
+## Kho ID Clash of Clans
+
+COC-LIO có tab **Kho ID** riêng để tra cứu GlobalID, ShortID, UUID và đường dẫn asset từ repository [Clash-of-Clans-ID](https://github.com/HUY-HOA/Clash-of-Clans-ID). Tab hiển thị tên nội bộ, TID, bảng/dòng nguồn, export/container reference và trạng thái file thực trong kho. Client đọc catalog versioned qua HTTPS, không cần API key.
+
+Tab Kho ID chỉ tra cứu metadata và đường dẫn lưu trữ; không tải hoặc hiển thị artwork trích từ APK. Artwork trong giao diện vẫn phải đi qua bộ phân giải nguồn Supercell chính thức OfficialCocArtwork.kt và tuân thủ Fan Content Policy. Xem [hướng dẫn tích hợp kho ID](docs/ID_ARCHIVE_INTEGRATION.md).
+
 ## Build APK
 
 GitHub Actions tạo APK Release có chữ ký khi quy trình build được kích hoạt theo yêu cầu. APK được lưu dưới dạng artifact của lần chạy trong 1 ngày. Dùng cùng khóa ký Release cho các bản cập nhật để có thể cài đè phiên bản cũ.
