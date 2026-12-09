@@ -31,7 +31,7 @@
     "primaryGameObjectCategories": 1096,
     "primaryInventoryStaticIds": 64,
     "buildingVariants": 3,
-    "legacyOnlySupplementalIds": 116,
+    "legacyOnlySupplementalIds": 115,
     "auxiliaryParameterIds": 0,
     "primaryCounts": {
       "buildings": 79,
@@ -87,7 +87,8 @@
       "third_party_dataId_mapping_modules": 18,
       "game_static_data_reference_id": 148,
       "game_static_data_inventory_id": 64,
-      "game_static_data_emote_set_group_id": 4
+      "game_static_data_emote_set_group_id": 4,
+      "crafted_defense_objects_cross_confirmed_by_clashy": 3
     },
     "consolidatedObjectAndVariantIds": 1221,
     "primaryGameObjectIds": 1096,
@@ -105,7 +106,9 @@
     "uniqueNumericIdentifiersAcrossCatalog": 1455,
     "craftedDefenseObjects": 6,
     "craftedDefenseModuleIds": 18,
-    "crossConfirmedCraftedDefenseModuleIds": 9
+    "crossConfirmedCraftedDefenseModuleIds": 9,
+    "unverifiedCommunityMappingIds": 1,
+    "thirdPartyDataIdSupplementalObjects": 6
   },
   "evidenceLegend": {
     "game_csv_globalid": "Direct GlobalID read from a game logic CSV by the third-party pipeline.",
@@ -20273,7 +20276,8 @@
       "aliases": [
         "Cây nến rực lửa"
       ],
-      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry.",
+      "crossConfirmedByClashyStaticData": true
     },
     {
       "id": "103000012",
@@ -20293,7 +20297,8 @@
       "aliases": [
         "Tháp săn tướng"
       ],
-      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry.",
+      "crossConfirmedByClashyStaticData": true
     },
     {
       "id": "103000013",
@@ -20313,7 +20318,8 @@
       "aliases": [
         "Máy ném bánh"
       ],
-      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry."
+      "notes": "Explicit dataId in crafted-defense JSON; parser lookup scans top-level dataId and modules[].dataId. Third-party mapping, not Supercell-published registry.",
+      "crossConfirmedByClashyStaticData": true
     },
     {
       "id": "103000033",
@@ -24732,7 +24738,8 @@
     "note": "IDs nested in unlocks/merge requirements that point to an already-listed object are references, not additional unique IDs. Crafted defense module IDs from dataId fields are included separately; nine phase-4 modules cross-match Clashy static data.",
     "craftedDefenseModuleCount": 18,
     "craftedDefenseObjectCount": 6,
-    "crossConfirmedCraftedDefenseModuleCount": 9
+    "crossConfirmedCraftedDefenseModuleCount": 9,
+    "crossConfirmedSeasonalCraftedDefenseObjects": 3
   },
   "craftedDefenseModuleIds": [
     {
