@@ -148,7 +148,7 @@ internal fun CocIdArchiveScreen(
                     modifier = Modifier.height(18.dp),
                     strokeWidth = 2.dp
                 )
-                Spacer(Modifier.padding(start = 8.dp))
+                Spacer(Modifier.width(8.dp))
                 Text("ĐANG TRA CỨU...")
             } else {
                 Text("TRA CỨU KHO ID")
@@ -162,7 +162,7 @@ internal fun CocIdArchiveScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Catalog APK 19.32.4 · dữ liệu 19.32.2", fontWeight = FontWeight.SemiBold)
+                Text("Nguồn: catalog APK mới nhất của kho COC-LIO", fontWeight = FontWeight.SemiBold)
                 Text(
                     "Tab này trả về ID, tên nội bộ, bảng/dòng nguồn, export name, trạng thái ánh xạ và vị trí lưu tệp. Nó không tải hoặc hiển thị artwork APK.",
                     style = MaterialTheme.typography.bodySmall,
