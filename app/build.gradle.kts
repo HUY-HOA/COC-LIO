@@ -19,6 +19,13 @@ android {
         val cocApiBaseUrl = System.getenv("COC_API_BASE_URL")
             ?: "https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev"
         buildConfigField("String", "COC_API_BASE_URL", "\"" + cocApiBaseUrl.replace("\"", "") + "\"")
+        val cocIdArchiveBaseUrl = System.getenv("COC_ID_ARCHIVE_BASE_URL")
+            ?: "https://raw.githubusercontent.com/HUY-HOA/Clash-of-Clans-ID/main"
+        buildConfigField(
+            "String",
+            "COC_ID_ARCHIVE_BASE_URL",
+            "\"" + cocIdArchiveBaseUrl.replace("\"", "") + "\""
+        )
     }
 
     signingConfigs {
