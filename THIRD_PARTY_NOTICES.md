@@ -8,7 +8,7 @@ The identifier-to-name mappings used by COC-LIO are informed by:
 - Repository: https://github.com/chiefpansancolt/clash-of-clans-data
 - License: MIT
 
-The dataset is used only as a reference for game entity names and data identifiers. COC-LIO does not bundle or load PNG artwork from this repository. All runtime downloads of third-party game artwork and the related Android image cache/prefetch workers have been removed. The MIT notice remains because the name/identifier mapping data is still referenced.
+The dataset is used only as a reference for game entity names and data identifiers. COC-LIO does not load PNG artwork from that repository. The MIT notice remains because the name/identifier mapping data is still referenced.
 
 MIT License
 
@@ -34,7 +34,33 @@ SOFTWARE.
 
 ## Legacy third-party data removal note
 
-The earlier mixed-source supplemental catalogue has been removed from the Android package. The remaining primary catalogue still has historical source attributions recorded in `app/src/main/assets/coc_upgrade/source.json`; entries attributed there to the retired source must be independently re-sourced and validated before redistribution. No runtime API or CDN connection to that retired source remains.
+The old FanKit-only runtime artwork manifest and automatic image-sync workflow are being replaced by the community artwork mapping documented below. The `clash-of-clans-data` package remains cited only for historical game name/identifier data; its bundled PNG artwork is not loaded by COC-LIO.
+
+## Clash of Clans artwork — current community source
+
+COC-LIO uses the community image repository below as its pinned source for matched game artwork:
+
+- Repository: https://github.com/ClashKingInc/ClashKingAssets
+- CDN: https://assets.clashk.ing/
+- Pinned image-tree revision: `996a639ec887560bead815f76bc3942d1c931930`.
+- Attribution requested by the source maintainer: **ClashKing Assets / clashk.ing**.
+- Asset index: `artwork/community_coc_artwork/asset_index.json`.
+- Runtime mapping: `app/src/main/assets/coc_artwork.json`.
+
+The repository is distributed under GPL-3.0. That repository licence does not transfer ownership of the underlying Clash of Clans artwork, which remains with its respective rights holders, including Supercell. The application does not bundle thousands of game-image binaries in Android resources; it resolves approved mappings at runtime. The COC-LIO launcher artwork and navigation vectors remain local app assets.
+
+The source ID snapshot is `docs/data/coc_id_catalog_2026-12-09.json`. It is a consolidated community-researched snapshot, **not an official Supercell ID registry**. Identifier namespaces remain separate: Village Export `dataId`, `craftedDefenseId`, `variantId`, account-inventory static IDs, static-reference IDs, emote-set IDs and crafted-defense module IDs are not interchangeable.
+
+Pinned mapping coverage:
+- Primary catalogue: 1,221 records; 1,089 have exact community image paths (1,083 of 1,212 `dataId` records and 6 of 6 crafted-defense IDs).
+- Unmatched records: 132 remain explicit; this includes 114 legacy records requiring current verification, 14 candidates, 1 unknown Hot Candle module record and 3 nested building variants.
+- Mapped item image references: 2,130.
+- Account-inventory static IDs: 64/64 mapped.
+- Static references: 148/148 unique IDs mapped (160 category assignments).
+- Resource art keys: 17.
+
+These are path-level matches against the pinned asset tree, not a claim that every image pixel has been visually reviewed. An unmatched item is left without a fabricated substitute. Community or wiki availability does not itself grant image reuse rights; a separate permission/licence review is required before adding a secondary source to runtime.
+
 
 ## Clash of Clans marks and game assets
 
@@ -52,18 +78,8 @@ COC-LIO's optional in-app lookup requests public game data through the RoyaleAPI
 - API response availability and fields are controlled by the upstream public API and may change independently of COC-LIO.
 
 
-## Kiểm tra theo quy chuẩn nguồn tài sản chính thức (2026-12-01)
+## Quyết định của chủ dự án về nguồn artwork COC-LIO — 09/12/2026
 
-Quy chuẩn chung mới của AILIO được lưu tại [docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md](docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md).
+Chủ dự án yêu cầu ưu tiên kho ảnh cộng đồng/wiki đã được chuẩn bị sẵn thay vì bắt buộc lấy ảnh từ FanKit Supercell. COC-LIO dùng ClashKingAssets trước; nếu thiếu thì kiểm tra repository cộng đồng/wiki khác. Nếu chỉ tìm được ảnh từ Supercell, phải dừng và báo ID/tên cho chủ dự án, không tự động sử dụng.
 
-**Lưu ý về tình trạng hiện tại:** phần ghi chú ở trên xác nhận ứng dụng từng tải PNG artwork từ thư mục ảnh công khai của repository `chiefpansancolt/clash-of-clans-data`. Đây là nguồn dữ liệu cộng đồng, không phải nguồn artwork chính thức của Supercell. Giấy phép MIT của repository đó không thay thế quyền đối với nhãn hiệu hoặc artwork Clash of Clans. Vì vậy, các hình ảnh này được xem là tài sản cũ chưa đạt quy chuẩn chính thức mới.
-
-Yêu cầu xử lý:
-- Không thêm mới hoặc tiếp tục coi các ảnh community repository này là ảnh chính thức.
-- Kiểm kê mọi URL/asset đang sử dụng từ nguồn đó.
-- Chỉ thay bằng tài sản được Supercell công bố chính thức và được phép dùng cho mục đích cụ thể theo Fan Content Policy.
-- Nếu không có ảnh chính thức phù hợp hoặc quyền chưa rõ, hiển thị tên/ID và placeholder trung tính.
-- Giữ lại attribution/license của nguồn cộng đồng đối với phần dữ liệu tên/ID nếu tiếp tục dùng các mapping đó; không dùng giấy phép dữ liệu để suy ra quyền sử dụng artwork.
-- Chỉ đánh dấu hoàn tất sau khi asset manifest và bản phát hành đã được rà soát.
-
-Tại thời điểm cập nhật tài liệu này, việc thay thế toàn bộ artwork cũ **chưa được xác nhận hoàn thành**.
+Trong lần đối chiếu này, toàn bộ 246 mục catalogue và 9 biểu tượng tài nguyên có đường dẫn ảnh trong ClashKingAssets; chưa có mục nào phải dùng nguồn Supercell làm nguồn duy nhất. Giấy phép của repository không chuyển quyền sở hữu artwork trong game. Ghi công ClashKing Assets và tiếp tục tuân thủ chính sách Fan Content của Supercell.
