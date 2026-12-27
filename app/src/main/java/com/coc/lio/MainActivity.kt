@@ -127,6 +127,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -146,6 +147,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.coc.lio.data.DeletedVillageRecord
 import com.coc.lio.data.VillageItem
@@ -4950,15 +4953,98 @@ private fun ExtraEntriesCard(entries: List<VillageExtraItem>) {
         .values
         .map { group -> group.first().sectionLabel to group.sumOf { it.count } }
         .joinToString(" • ") { (label, count) -> "$label ×$count" }
+    val cosmeticEntries = entries.filter {
+        it.dataId != null && it.sectionKey in setOf("skins", "skins2", "sceneries", "sceneries2")
+    }
+    val context = LocalContext.current
 
     NeonPanel(modifier = Modifier.fillMaxWidth(), glow = CocViolet, innerPadding = 7.dp) {
-        Text(
-            summary.ifBlank { "Chưa có dữ liệu phụ" },
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 10.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                summary.ifBlank { "Chưa có dữ liệu phụ" },
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (cosmeticEntries.isNotEmpty()) {
+                Text(
+                    "TRANG PHỤC & PHONG CẢNH",
+                    color = CocViolet,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    cosmeticEntries.distinctBy { it.sectionKey to it.dataId }.forEach { extra ->
+                        val category = if (extra.sectionKey.startsWith("skins")) "skins" else "sceneries"
+                        val dataId = extra.dataId ?: return@forEach
+                        val iconState by produceState<Pair<Boolean, CocArtworkLibraryAsset?>>(
+                            initialValue = false to null,
+                            category,
+                            dataId
+                        ) {
+                            val resolved = withContext(Dispatchers.IO) {
+                                CocArtworkLibrary.iconAssetForId(context, category, dataId)
+                            }
+                            value = true to resolved
+                        }
+                        val icon = iconState.second
+                        Column(
+                            modifier = Modifier.width(72.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(CocSurfaceAlt)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(9.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (icon != null) {
+                                    CocArtworkLibraryImage(
+                                        asset = icon,
+                                        modifier = Modifier.fillMaxSize().padding(3.dp),
+                                        contentDescription = extra.name
+                                    )
+                                } else if (iconState.first) {
+                                    Text(
+                                        "THIẾU\nICON",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 7.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                } else {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(13.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                            Text(
+                                extra.name,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 8.sp,
+                                lineHeight = 10.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            if (extra.count > 1) {
+                                Text("×" + extra.count, color = CocGold, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

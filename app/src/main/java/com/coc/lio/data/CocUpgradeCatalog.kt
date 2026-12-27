@@ -89,7 +89,9 @@ data class CocUpgradeEntry(
     val properties: JSONObject,
     val levels: List<CocUpgradeLevel>,
     val aliases: List<String> = emptyList(),
-    val superchargeLevels: List<CocUpgradeLevel> = emptyList()
+    val superchargeLevels: List<CocUpgradeLevel> = emptyList(),
+    val currentMaxLevelOverride: Int? = null,
+    val currentMaxUnlockHall: Int? = null
 ) {
     val sectionKey: String
         get() = when (category) {
@@ -122,38 +124,8 @@ data class CocUpgradeRequirement(
 )
 
 object CocUpgradeCatalog {
-    private val currentMaxLevelOverrides = mapOf(
-        4000000 to 14, 4000001 to 15, 4000002 to 11, 4000003 to 15,
-        4000004 to 15, 4000005 to 14, 4000006 to 15, 4000007 to 12,
-        4000008 to 14, 4000009 to 14, 4000010 to 15, 4000011 to 16,
-        4000012 to 13, 4000013 to 16, 4000015 to 9, 4000017 to 9,
-        4000022 to 11, 4000023 to 13, 4000024 to 13, 4000053 to 9,
-        4000059 to 10, 4000065 to 7, 4000082 to 5, 4000091 to 6,
-        4000095 to 6, 4000109 to 5, 4000110 to 5, 4000123 to 7,
-        4000132 to 5, 4000177 to 4,
-        26000000 to 14, 26000001 to 13, 26000009 to 13,
-        26000011 to 8, 26000028 to 9, 26000120 to 5,
-        28000000 to 115, 28000001 to 115, 28000002 to 90,
-        28000004 to 60, 28000006 to 100, 28000007 to 30,
-        73000011 to 15, 107000001 to 10,
-        1000012 to 17, 1000019 to 18, 1000021 to 14,
-        1000084 to 5, 1000079 to 4, 1000085 to 5,
-        1000015 to 9, 1000071 to 13, 1000007 to 17,
-        1000014 to 15, 1000005 to 20, 1000003 to 20,
-        1000024 to 14, 1000002 to 18, 1000004 to 18,
-        1000023 to 12, 12000005 to 14, 12000008 to 6,
-        12000001 to 14, 1000010 to 20,
-        1000001 to 19, 1000105 to 1, 1000106 to 12,
-        1000107 to 2, 1000108 to 2,
-        26000006 to 13, 26000073 to 13
-    )
-    private val currentMaxUnlockHallOverrides = mapOf(
-        73000011 to 18,
-        1000002 to 18, 1000004 to 18, 1000023 to 18
-    )
-
     fun currentMaxLevel(entry: CocUpgradeEntry): Int =
-        if (entry.base == "home") currentMaxLevelOverrides[entry.dataId] ?: entry.maxLevel
+        if (entry.base == "home") entry.currentMaxLevelOverride ?: entry.maxLevel
         else entry.maxLevel
 
     private val facilityIds = mapOf(
@@ -194,6 +166,14 @@ object CocUpgradeCatalog {
     private fun load(context: Context): Map<Int, CocUpgradeEntry> {
         val result = linkedMapOf<Int, CocUpgradeEntry>()
         val warnings = mutableListOf<String>()
+        val sourceMetadata = runCatching {
+            context.assets.open("coc_upgrade/source.json").bufferedReader(Charsets.UTF_8).use {
+                JSONObject(it.readText())
+            }
+        }.getOrNull()
+        val currentMaxLevelOverrides = sourceMetadata?.optJSONObject("currentMaxLevelOverrides")
+        val currentMaxUnlockHallOverrides = sourceMetadata?.optJSONObject("currentMaxUnlockHallOverrides")
+        if (sourceMetadata == null) warnings += "Thiếu source.json; không có metadata current max-level overrides"
         val names = context.assets.list("coc_upgrade").orEmpty()
             .filter { it.matches(Regex("part-\\d{2}\\.json")) }
             .sorted()
@@ -238,7 +218,11 @@ object CocUpgradeCatalog {
                                 aliases.optString(aliasIndex).takeIf { it.isNotBlank() }
                             }
                         }.orEmpty(),
-                        superchargeLevels = superchargeLevels
+                        superchargeLevels = superchargeLevels,
+                        currentMaxLevelOverride = currentMaxLevelOverrides
+                            ?.optInt(id.toString(), -1)?.takeIf { it > 0 },
+                        currentMaxUnlockHall = currentMaxUnlockHallOverrides
+                            ?.optInt(id.toString(), -1)?.takeIf { it > 0 }
                     )
                 }
             }.onFailure { error ->
@@ -330,8 +314,8 @@ object CocUpgradeCatalog {
         val highest = entry.levels.filter { level ->
             hallRequirement(entry, level, entries)?.let { required -> required <= hallLevel } == true
         }.maxOfOrNull { it.level }
-        val updatedMaximum = currentMaxLevelOverrides[entry.dataId]?.takeIf {
-            hallLevel >= (currentMaxUnlockHallOverrides[entry.dataId] ?: 19)
+        val updatedMaximum = entry.currentMaxLevelOverride?.takeIf {
+            hallLevel >= (entry.currentMaxUnlockHall ?: 19)
         }
         return listOfNotNull(highest, updatedMaximum).maxOrNull()?.coerceAtMost(currentMaxLevel(entry))
     }

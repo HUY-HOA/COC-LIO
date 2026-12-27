@@ -244,7 +244,8 @@ class CocUpgradeCatalogTest {
             properties = JSONObject(),
             levels = (1..110).map { level ->
                 CocUpgradeLevel(level, JSONObject().put("level", level).put("townHallRequired", 18))
-            }
+            },
+            currentMaxLevelOverride = 115
         )
 
         assertEquals(115, CocUpgradeCatalog.currentMaxLevel(king))
@@ -268,7 +269,9 @@ class CocUpgradeCatalogTest {
             properties = JSONObject(),
             levels = (1..10).map { level ->
                 CocUpgradeLevel(level, JSONObject().put("level", level).put("townHallRequired", 17))
-            }
+            },
+            currentMaxLevelOverride = 15,
+            currentMaxUnlockHall = 18
         )
 
         assertEquals(15, CocUpgradeCatalog.currentMaxLevel(pet))
@@ -291,7 +294,8 @@ class CocUpgradeCatalogTest {
             properties = JSONObject(),
             levels = (1..16).map { level ->
                 CocUpgradeLevel(level, JSONObject().put("level", level).put("townHallRequired", 18))
-            }
+            },
+            currentMaxLevelOverride = 17
         )
 
         assertEquals(17, CocUpgradeCatalog.currentMaxLevel(airDefense))
@@ -315,7 +319,9 @@ class CocUpgradeCatalogTest {
             properties = JSONObject(),
             levels = (1..17).map { level ->
                 CocUpgradeLevel(level, JSONObject().put("level", level).put("townHallRequired", 17))
-            }
+            },
+            currentMaxLevelOverride = 18,
+            currentMaxUnlockHall = 18
         )
 
         assertEquals(18, CocUpgradeCatalog.currentMaxLevel(collector))

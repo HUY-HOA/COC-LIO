@@ -8,7 +8,7 @@ The identifier-to-name mappings used by COC-LIO are informed by:
 - Repository: https://github.com/chiefpansancolt/clash-of-clans-data
 - License: MIT
 
-The dataset is used only as a reference for game entity names and data identifiers. COC-LIO does not bundle or load PNG artwork from this repository. All runtime downloads of third-party game artwork and the related Android image cache/prefetch workers have been removed. The MIT notice remains because the name/identifier mapping data is still referenced.
+The dataset is used as a reference for game entity names, data identifiers, and (only where a higher-priority exact match is unavailable) legacy artwork paths. Legacy image files are converted to optimized WebP and included in the generated offline artwork archive only when their item ID, village/Base, category, and level match the COC-LIO catalogue. The original MIT license covers the repository's code/data as stated by that project; it does not grant rights to Supercell's game artwork.
 
 MIT License
 
@@ -32,9 +32,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Legacy third-party data removal note
+## Offline artwork bundle and source attribution
 
-The earlier mixed-source supplemental catalogue has been removed from the Android package. The remaining primary catalogue still has historical source attributions recorded in `app/src/main/assets/coc_upgrade/source.json`; entries attributed there to the retired source must be independently re-sourced and validated before redistribution. No runtime API or CDN connection to that retired source remains.
+The generated Android artwork archive combines carefully matched assets from the following pinned or identifiable sources:
+
+- **Supercell FanKit**: official assets are preferred when the audit manifest marks the mapping as verified and the asset matches the game's item ID, village/Base, category, visual role, and exact level. Source: https://fankit.supercell.com/
+- **ClashKing Assets**: additional images for buildings, troops, decorations, obstacles, sceneries, hero skins, equipment, pets, spells, flags, labels, and other catalogue categories. Repository: https://github.com/ClashKingInc/ClashKingAssets. Static asset paths are pinned to commit `996a639ec887560bead815f76bc3942d1c931930`. The project requests attribution when its hosted assets are used; COC-LIO records the provider and original asset path in its generated bundle manifest.
+- **Legacy clash-of-clans-data images**: the original COC-LIO source may be used as a final fallback only when the exact object/Base/category/level path is present and no higher-priority exact image exists. Repository: https://github.com/chiefpansancolt/clash-of-clans-data; image snapshot pinned to commit `7afaa0375e5865c04021836a3a4192ffcfea092d`.
+
+Images are normalized to WebP while preserving transparency and supported animation, bounded to category-appropriate dimensions, and included in `app/src/main/assets/coc_artwork_bundle.zip`. The generated `coc_artwork_bundle.json` stores source attribution, item/Base/category/level mappings, SHA-256 hashes, image dimensions, and random-access offsets. The APK embeds the archive; the app extracts only the requested image to app-private storage and verifies its hash before display. It does not need a remote image CDN at runtime.
+
+The source repositories are community projects except for Supercell FanKit. Their presence in the bundle does not make every underlying Clash of Clans image an independently licensed work. Supercell and other respective rights holders retain ownership of their game marks and game artwork. The GPL-3.0 or MIT license of a repository must not be interpreted as a license to Supercell's artwork.
+
+Unknown, ambiguous, wrong-Base, or wrong-level mappings are not substituted with a neighbouring image. They are reported as missing and shown with the app's neutral placeholder until an exact asset is found. The generated QA report and contact sheets are produced by CI so source files, decoded images, dimensions, hashes, and mappings can be reviewed.
 
 ## Clash of Clans marks and game assets
 
@@ -52,18 +62,8 @@ COC-LIO's optional in-app lookup requests public game data through the RoyaleAPI
 - API response availability and fields are controlled by the upstream public API and may change independently of COC-LIO.
 
 
-## Kiểm tra theo quy chuẩn nguồn tài sản chính thức (2026-12-01)
+## Quy tắc chọn và phân phối artwork
 
-Quy chuẩn chung mới của AILIO được lưu tại [docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md](docs/QUY_CHUAN_NGUON_TAI_SAN_HINH_ANH.md).
+COC-LIO does not require every image to originate from an official website. It prefers the official Supercell FanKit when the artwork is available and correctly matched. When FanKit does not provide the correct image, a community asset may be used only after exact item/Base/category/level matching and binary validation. Every selected record retains its provider and original path.
 
-**Lưu ý về tình trạng hiện tại:** phần ghi chú ở trên xác nhận ứng dụng từng tải PNG artwork từ thư mục ảnh công khai của repository `chiefpansancolt/clash-of-clans-data`. Đây là nguồn dữ liệu cộng đồng, không phải nguồn artwork chính thức của Supercell. Giấy phép MIT của repository đó không thay thế quyền đối với nhãn hiệu hoặc artwork Clash of Clans. Vì vậy, các hình ảnh này được xem là tài sản cũ chưa đạt quy chuẩn chính thức mới.
-
-Yêu cầu xử lý:
-- Không thêm mới hoặc tiếp tục coi các ảnh community repository này là ảnh chính thức.
-- Kiểm kê mọi URL/asset đang sử dụng từ nguồn đó.
-- Chỉ thay bằng tài sản được Supercell công bố chính thức và được phép dùng cho mục đích cụ thể theo Fan Content Policy.
-- Nếu không có ảnh chính thức phù hợp hoặc quyền chưa rõ, hiển thị tên/ID và placeholder trung tính.
-- Giữ lại attribution/license của nguồn cộng đồng đối với phần dữ liệu tên/ID nếu tiếp tục dùng các mapping đó; không dùng giấy phép dữ liệu để suy ra quyền sử dụng artwork.
-- Chỉ đánh dấu hoàn tất sau khi asset manifest và bản phát hành đã được rà soát.
-
-Tại thời điểm cập nhật tài liệu này, việc thay thế toàn bộ artwork cũ **chưa được xác nhận hoàn thành**.
+This quality rule does not replace the rights-holder's usage policy. Before distributing a build, review the current Supercell Fan Content Policy: https://supercell.com/en/fan-content-policy/. COC-LIO is an unofficial fan project and must display a clear disclaimer that it is not affiliated with, endorsed, sponsored, or approved by Supercell. Repository attribution is not a substitute for permission to use the underlying game art.

@@ -101,3 +101,9 @@ Google Sign-In, hồ sơ tài khoản, quyền OWNER/CUSTOMER, trạng thái tru
 ## Yêu cầu chủ dự án
 
 Các yêu cầu đã thống nhất, nguyên tắc phát triển và tiêu chí nghiệm thu được theo dõi tại [docs/USER-REQUIREMENTS.md](docs/USER-REQUIREMENTS.md). Đọc tài liệu này trước khi sửa mã nguồn hoặc phát hành.
+
+## Catalog, artwork và nguồn tài nguyên game
+
+Trên nhánh kiểm toán artwork `fix/coc-data-artwork-audit` (PR #54), catalog có 246 ID và audit giữ 921 candidate artwork: 783 mapping `VERIFIED`, 135 `NEEDS_REVIEW`, 2 `UNRESOLVED`, 1 `REJECTED`; 156/246 ID có ít nhất một mapping đủ điều kiện hiển thị. Có 751 URL ảnh duy nhất thuộc các mapping `VERIFIED` và 9 URL icon tài nguyên (760 URL runtime duy nhất). CI của PR đã được bổ sung bước tải từng URL và kiểm tra HTTP, MIME so với định dạng giải mã, kích thước byte, Content-Length, kích thước ảnh và SHA-256; kèm contact sheet để review. Kết quả sẽ nằm trong artifact `official-coc-artwork-binary-qa` của lần chạy CI. `VERIFIED` vẫn là trạng thái mapping, không phải chứng nhận rằng thiết bị đã kiểm tra cache/offline. Candidate thiếu bằng chứng Base, title cấp mơ hồ và dạng biến hình không được render. Fingerprint artwork là 19.32.2; inventory 3.759 GLB và 1.602 SCTX chưa được coi là đã giải mã/render hoàn chỉnh. Xem [manifest và báo cáo kiểm toán](docs/COC-LIO-ASSET-MANIFEST.md).
+
+PR #53 về trích xuất mechanics từ fingerprint Supercell là nhánh riêng, chưa merge; snapshot mechanics 19.32.5 của PR không được đánh đồng với fingerprint artwork 19.32.2 đang có trong `main`.

@@ -1,24 +1,32 @@
-name: Verify COC-LIO updater PR without release secrets
+name: Build signed COC-LIO APK for owner PR
 
+# Owner PR #54 builds a signed preview APK after the build workflow's own artwork and Android checks pass.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: coc-lio-pr-verify-${{ github.event.pull_request.number }}
+  group: coc-lio-pr-apk-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  verify:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  build:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/coc-data-artwork-audit') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/coc-data-artwork-audit' && github.event.pull_request.head.repo.full_name == 'HUY-HOA/COC-LIO')
     runs-on: ubuntu-22.04
-    timeout-minutes: 35
+    timeout-minutes: 45
+    env:
+      # Build-apk workflow's most recent successful run was #520 (versionCode 520).
+      # Use 521 for this owner-requested preview APK.
+      VERSION_CODE: "521"
+      VERSION_NAME: "1.0.2-pr54"
+      COC_API_BASE_URL: https://coc-lio-auth-api.coc-lio-huyhoahaikba.workers.dev
     steps:
-      - name: Checkout PR source without persisted credentials
+      - name: Checkout exact PR commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -40,5 +48,92 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Run source, unit-test and resource checks without packaging an APK
-        run: gradle --no-daemon --build-cache --parallel --console=plain lintDebug testDebugUnitTest compileReleaseKotlin processReleaseResources
+      - name: Generate and validate offline artwork bundle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m pip install --disable-pip-version-check Pillow==11.1.0 CairoSVG==2.7.1 zstandard==0.23.0 texture2ddecoder==1.0.6
+          python3 .github/scripts/build_coc_artwork_bundle.py \
+            --workers 12 \
+            --quality 88 \
+            --max-total-mib 120
+          python3 .github/scripts/validate_coc_artwork_bundle.py \
+            --output "$RUNNER_TEMP/coc-offline-artwork-qa.json" \
+            --contact-sheet-dir "$RUNNER_TEMP/coc-offline-artwork-contact-sheets"
+
+      - name: Verify Android and Worker use the same Google Web OAuth Client ID
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          android = ET.parse("app/src/main/res/values/strings.xml").getroot()
+          android_id = next((item.text or "").strip() for item in android.findall("string") if item.attrib.get("name") == "default_web_client_id")
+          worker = json.loads(Path("backend/wrangler.jsonc").read_text(encoding="utf-8"))
+          worker_id = worker.get("vars", {}).get("GOOGLE_CLIENT_ID", "").strip()
+          if not android_id or android_id != worker_id:
+              raise SystemExit("Android default_web_client_id does not match backend vars.GOOGLE_CLIENT_ID")
+          print("Google Web OAuth Client ID matches in Android and Cloudflare Worker configuration.")
+
+      - name: Prepare Android release signing key
+        id: signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.AILIO_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.AILIO_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.AILIO_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.AILIO_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "::error::Thiếu một hoặc nhiều GitHub signing secrets AILIO_*; không thể tạo APK Release đã ký."
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/coclio-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify release signing certificate
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.AILIO_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.AILIO_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" |
+            awk '/SHA1:|SHA256:/ { print }'
+
+      - name: Run checks and build signed Release APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.AILIO_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.AILIO_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.AILIO_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --build-cache --parallel --console=plain lintDebug testDebugUnitTest assembleRelease
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p artifacts
+          cp "$APK" "artifacts/COC-LIO-v${VERSION_NAME}.apk"
+          sha256sum "artifacts/COC-LIO-v${VERSION_NAME}.apk" | tee "artifacts/SHA256SUMS.txt"
+          stat -c 'APK size: %s bytes' "artifacts/COC-LIO-v${VERSION_NAME}.apk"
+
+      - name: Upload signed Release APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: COC-LIO-v${{ env.VERSION_NAME }}-signed
+          path: |
+            artifacts/COC-LIO-v*.apk
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+# For owner PR #54, run only on the exact project branch and upload a preview artifact.
+# This workflow never publishes a GitHub Release.
