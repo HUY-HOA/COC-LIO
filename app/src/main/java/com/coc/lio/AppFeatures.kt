@@ -399,22 +399,8 @@ data class AdminGoogleAccount(
     val totalForegroundSeconds: Long = 0L,
     val deviceManufacturer: String = "",
     val deviceModel: String = "",
-    val deviceBrand: String = "",
-    val deviceProduct: String = "",
-    val deviceCodeName: String = "",
-    val supportedAbis: String = "",
-    val localeTag: String = "",
-    val timeZoneId: String = "",
-    val screenWidthPx: Long = 0L,
-    val screenHeightPx: Long = 0L,
-    val densityDpi: Long = 0L,
-    val networkType: String = "",
-    val networkStatus: String = "",
-    val networkValidated: Boolean = false,
     val androidVersion: String = "",
-    val sdkInt: Long = 0L,
     val appVersionName: String = "",
-    val appVersionCode: Long = 0L,
     val activityDataConsentVersion: Long = 0L,
     val dataSharingConsent: Boolean = false,
     val analyticsConsent: Boolean = false,
@@ -1423,12 +1409,8 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             ProfileDataRow("Lần mở ứng dụng gần nhất", formatAdminAccountTime(account.lastOpenedAt))
                             ProfileDataRow("Tổng số lần mở ứng dụng", account.appOpenCount.toString())
                             ProfileDataRow("Thiết bị", listOf(account.deviceManufacturer, account.deviceModel).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Chưa có dữ liệu" })
-                            ProfileDataRow("Thương hiệu / sản phẩm", listOf(account.deviceBrand, account.deviceProduct).filter { it.isNotBlank() }.joinToString(" / "))
-                            ProfileDataRow("Mã thiết bị và CPU", listOf(account.deviceCodeName, account.supportedAbis).filter { it.isNotBlank() }.joinToString(" · "))
-                            ProfileDataRow("Android / API", listOf(account.androidVersion, account.sdkInt.takeIf { it > 0 }?.toString()).filterNotNull().filter { it.isNotBlank() }.joinToString(" / "))
-                            ProfileDataRow("Phiên bản COC-LIO", account.appVersionName + account.appVersionCode.takeIf { it > 0 }?.let { " (" + it + ")" }.orEmpty())
-                            ProfileDataRow("Ngôn ngữ / múi giờ", listOf(account.localeTag, account.timeZoneId).filter { it.isNotBlank() }.joinToString(" · "))
-                            ProfileDataRow("Màn hình", if (account.screenWidthPx > 0 && account.screenHeightPx > 0) account.screenWidthPx.toString() + " × " + account.screenHeightPx + " px · " + account.densityDpi + " dpi" else "")
+                            ProfileDataRow("Phiên bản Android", account.androidVersion.ifBlank { "Chưa có dữ liệu" })
+                            ProfileDataRow("Phiên bản COC-LIO", account.appVersionName.ifBlank { "Chưa có dữ liệu" })
                             ProfileDataRow("Mã tài khoản", account.uid)
                         }
                     }
