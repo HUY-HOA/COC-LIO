@@ -483,7 +483,12 @@ object AccountActivityTracker {
     @Volatile private var presenceJob: Job? = null
 
     fun start(context: Context) {
-        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        if (CocCloudSessionStore.accessToken(context).isNullOrBlank() ||
+            !CocCloudSessionStore.hasRequiredAccountDataConsent(
+                context,
+                AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION
+            )
+        ) return
         synchronized(lock) {
             if (presenceJob?.isActive == true) return
             val appContext = context.applicationContext
