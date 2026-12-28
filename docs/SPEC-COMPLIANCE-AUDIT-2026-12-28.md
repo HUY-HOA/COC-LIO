@@ -61,3 +61,23 @@ GitHub CI có thể kiểm tra catalog, nguồn artwork, lint, unit tests và bi
 ## 5. Kết luận hiện tại
 
 **Chưa đủ điều kiện tuyên bố toàn bộ đặc tả đã hoàn thành.** Nhánh này xử lý một số lỗi bảo mật/quyền riêng tư và thiếu sót vận hành có thể xác minh, nhưng cộng đồng/JSON chia sẻ đang có xung đột chính sách dữ liệu; dịch ảnh AI/giọng đọc miền Nam chưa có tiêu chí; 22 mapping artwork còn thiếu; kiểm thử thiết bị thật chưa thực hiện. Không dùng một bản BUILD thành công làm bằng chứng thay thế cho các điều kiện nghiệm thu này.
+
+## 6. Kết quả kiểm thử PR #56 (28/12/2026)
+
+Trên head commit `3a7beca600fc47e785eab35cbf3e5d2760d9a4c4`, GitHub Actions hoàn tất **PASS**:
+
+- [Validate Android sources](https://github.com/HUY-HOA/COC-LIO/actions/runs/52207866538): catalog/ID validator, official-only artwork validator, OAuth consistency, `lintDebug`, `testDebugUnitTest`, `compileReleaseKotlin`, `processReleaseResources`.
+- [Backend checks](https://github.com/HUY-HOA/COC-LIO/actions/runs/52207866497): `npm run check`, D1 migration checks, Worker tests và Wrangler dry-run.
+- [ID archive Kotlin compile](https://github.com/HUY-HOA/COC-LIO/actions/runs/52207866496): PASS.
+- [PR verification without release secrets](https://github.com/HUY-HOA/COC-LIO/actions/runs/52207866478): source, unit tests và release resources PASS; không đóng gói APK.
+- [Secret scanning](https://github.com/HUY-HOA/COC-LIO/actions/runs/52207866479): PASS.
+- [Release build on PR](https://github.com/HUY-HOA/COC-LIO/actions/runs/52207866489): **skipped** theo baseline bảo mật; PR không được dùng signing secrets.
+
+Kết quả trên xác nhận source/CI ở PR đạt các bước tự động, không xác nhận thử nghiệm trên điện thoại thật và không xác nhận deployment Worker/D1.
+
+## 7. Phân biệt APK đã phát hành với nhánh đang sửa
+
+- GitHub Release `v1.0.2` đã được tạo từ commit main `9ed80eca2cc24803de14831eba706253c7f6f6ad`, trước các thay đổi trong PR #56. Đây là APK Release ký AILIO của mã cũ, không chứa các sửa đổi consent/device-metadata/manual-update trong PR #56.
+- PR #56 vẫn mở, chưa merge; không có APK mới nào được tạo từ head của PR.
+- Không triển khai migration 0010 hoặc Worker consent gate ra production cho đến khi có kế hoạch rollout đồng bộ với Android Release tương ứng.
+- Bản phát hành tiếp theo theo workflow hiện có dự kiến là `v1.0.3`, sau khi PR được chấp thuận/merge, deployment được xác minh và chủ dự án ra lệnh BUILD APK trên main.
