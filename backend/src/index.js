@@ -174,19 +174,8 @@ export function sanitizeDeviceInfo(value) {
   return {
     deviceManufacturer: textField(value.deviceManufacturer, 80),
     deviceModel: textField(value.deviceModel, 100),
-    deviceBrand: textField(value.deviceBrand, 80),
-    deviceProduct: textField(value.deviceProduct, 100),
-    deviceCodeName: textField(value.deviceCodeName, 100),
-    supportedAbis: textField(value.supportedAbis, 300),
     androidVersion: textField(value.androidVersion, 40),
-    sdkInt: integerField(value.sdkInt, 1000),
-    appVersionName: textField(value.appVersionName, 40),
-    appVersionCode: integerField(value.appVersionCode, 2147483647),
-    localeTag: textField(value.localeTag, 40),
-    timeZoneId: textField(value.timeZoneId, 80),
-    screenWidthPx: integerField(value.screenWidthPx, 20000),
-    screenHeightPx: integerField(value.screenHeightPx, 20000),
-    densityDpi: integerField(value.densityDpi, 2000)
+    appVersionName: textField(value.appVersionName, 40)
   };
 }
 
@@ -301,6 +290,21 @@ async function requireSession(request, env) {
   }
   await env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ?")
     .bind(now, session.session_id).run();
+
+  const consentExemptPaths = new Set([
+    "/api/auth/me",
+    "/api/account/consent",
+    "/api/auth/logout"
+  ]);
+  const requestPath = new URL(request.url).pathname;
+  if (session.required_consent_version !== REQUIRED_CONSENT_VERSION &&
+      !consentExemptPaths.has(requestPath)) {
+    throw new HttpError(
+      403,
+      "account_data_consent_required",
+      "Vui lòng hoàn tất xác nhận Điều khoản và Quyền riêng tư trước khi sử dụng chức năng trực tuyến."
+    );
+  }
   return session;
 }
 
@@ -707,9 +711,11 @@ async function googleLogin(request, env) {
 
 async function getMe(request, env, session) {
   const now = Math.floor(Date.now() / 1000);
-  await env.DB.prepare(
-    "UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1 WHERE id = ?"
-  ).bind(now, session.user_id).run();
+  if (session.required_consent_version === REQUIRED_CONSENT_VERSION) {
+    await env.DB.prepare(
+      "UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1 WHERE id = ?"
+    ).bind(now, session.user_id).run();
+  }
   const user = await env.DB.prepare(
     "SELECT id, email, display_name, preferred_name, role, email_verified, required_consent_version " +
     "FROM users WHERE id = ?"
@@ -767,19 +773,8 @@ function mapAdminAccount(row) {
     appOpenCount: Number(row.app_open_count || 0),
     deviceManufacturer: device.deviceManufacturer || "",
     deviceModel: device.deviceModel || "",
-    deviceBrand: device.deviceBrand || "",
-    deviceProduct: device.deviceProduct || "",
-    deviceCodeName: device.deviceCodeName || "",
-    supportedAbis: device.supportedAbis || "",
     androidVersion: device.androidVersion || "",
-    sdkInt: Number(device.sdkInt || 0),
     appVersionName: device.appVersionName || "",
-    appVersionCode: Number(device.appVersionCode || 0),
-    localeTag: device.localeTag || "",
-    timeZoneId: device.timeZoneId || "",
-    screenWidthPx: Number(device.screenWidthPx || 0),
-    screenHeightPx: Number(device.screenHeightPx || 0),
-    densityDpi: Number(device.densityDpi || 0),
     accountDisabled: row.status !== "ACTIVE",
     signedInAt: Number(signIn.signedInAt || 0) * 1000,
     deviceLabel: signIn.deviceLabel || ""
