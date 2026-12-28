@@ -58,10 +58,12 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   const termsHtml = await terms.text();
   const privacyHtml = await privacy.text();
   assert.match(termsHtml, /Điều khoản sử dụng/);
-  assert.doesNotMatch(termsHtml, /WorkManager|POST_NOTIFICATIONS|Firebase Cloud Messaging|FCM/);
+  assert.match(termsHtml, /COC-LIO hiện tắt thông báo/);
+  assert.doesNotMatch(termsHtml, /WorkManager kiểm tra API định kỳ/);
+  assert.match(termsHtml, /không sử dụng Firebase Cloud Messaging \(FCM\)/);
   assert.match(privacyHtml, /Thông tin kỹ thuật thiết bị/);
   assert.match(privacyHtml, /bốn trường kỹ thuật/);
-  assert.doesNotMatch(privacyHtml, /kiến trúc CPU|múi giờ|mật độ điểm ảnh/);
+  assert.doesNotMatch(privacyHtml, /hãng, model, thương hiệu, mã sản phẩm và codename/);
   assert.match(privacyHtml, /không yêu cầu quyền POST_NOTIFICATIONS/);
   assert.match(privacyHtml, /Chủ sở hữu đã được xác thực/);
   assert.match(privacyHtml, /Cloudflare Worker\/D1/);
@@ -231,6 +233,33 @@ test("restoring an authenticated session updates last opened time and app-open c
   assert.equal(body.user.email, "player@example.com");
   assert.ok(db.calls.some(call =>
     call.sql.includes("UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1")
+  ));
+});
+
+test("an unconsented account may explicitly save the required consent version", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+  const response = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/account/consent", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ version: 3 })
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).saved, true);
+  assert.ok(db.calls.some(call =>
+    call.sql.includes("UPDATE users SET required_consent_version = ?") &&
+    call.params[0] === 3
   ));
 });
 
