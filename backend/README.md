@@ -1,6 +1,6 @@
 # COC-LIO Cloudflare Auth API
 
-COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền và phiên đăng nhập. Không sử dụng Firebase SDK hoặc dịch vụ Firebase. Ứng dụng không còn tích hợp cơ chế tự kiểm tra, tải hay cài đặt APK; người dùng tải APK Release đầy đủ từ GitHub Releases và tự cài đặt. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
+COC-LIO dùng Cloudflare Worker + D1 cho xác thực Google, hồ sơ tài khoản, phân quyền và phiên đăng nhập. Không sử dụng Firebase SDK hoặc dịch vụ Firebase. Ứng dụng cho phép người dùng chủ động kiểm tra phiên bản mới nhất từ GitHub Releases; nếu có bản mới, ứng dụng mở trang Release để người dùng tự tải và cài đặt. Không tự tải hoặc cài APK nền. JSON làng và lịch sử JSON tiếp tục được lưu cục bộ trên điện thoại, không tải lên máy chủ.
 
 ## Tài nguyên Cloudflare
 
@@ -87,7 +87,7 @@ Không build APK trong workflow này. APK chỉ được build khi có yêu cầ
 - Legacy API routes remain available: GET /api/notifications, POST /api/notifications/:id/read and OWNER-only POST /api/admin/notifications.
 - OWNER release publication may still write legacy notification records to D1 as part of the existing backend workflow.
 - Current COC-LIO Android builds do not poll the notification API, do not display local event/update notifications, and do not request POST_NOTIFICATIONS.
-- Upgrade reminder notifications and the floating notification-bubble service have been removed from the Android app. DownloadManager hiện thông báo hệ thống trong lúc tải do Android không cho APK thông thường ẩn hoàn toàn kiểu này; sau khi tải xong không hiện thông báo hoàn tất.
+- Upgrade reminder notifications and the floating notification-bubble service have been removed from the Android app. COC-LIO does not request POST_NOTIFICATIONS or poll the legacy notification inbox. The only allowed Android foreground-service notification is shown while the user explicitly runs the floating JSON import window. APK download and installation are user initiated from GitHub Releases.
 - Previously stored D1 notification records are not fetched or displayed by the Android app. This does not disable unrelated foreground-service status notifications required while the user explicitly runs the JSON overlay.
 
 ## Tra cứu Clash of Clans độc lập trong COC-LIO
