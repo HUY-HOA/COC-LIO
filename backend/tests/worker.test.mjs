@@ -58,9 +58,11 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   const termsHtml = await terms.text();
   const privacyHtml = await privacy.text();
   assert.match(termsHtml, /Điều khoản sử dụng/);
+  assert.doesNotMatch(termsHtml, /WorkManager|POST_NOTIFICATIONS|Firebase Cloud Messaging|FCM/);
   assert.match(privacyHtml, /Thông tin kỹ thuật thiết bị/);
   assert.match(privacyHtml, /bốn trường kỹ thuật/);
   assert.doesNotMatch(privacyHtml, /kiến trúc CPU|múi giờ|mật độ điểm ảnh/);
+  assert.match(privacyHtml, /không yêu cầu quyền POST_NOTIFICATIONS/);
   assert.match(privacyHtml, /Chủ sở hữu đã được xác thực/);
   assert.match(privacyHtml, /Cloudflare Worker\/D1/);
 });
