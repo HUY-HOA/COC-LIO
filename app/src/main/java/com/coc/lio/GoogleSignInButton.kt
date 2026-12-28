@@ -31,7 +31,9 @@ internal fun GoogleSignInButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    loading: Boolean = false
+    loading: Boolean = false,
+    label: String = "Đăng nhập bằng Google",
+    showGoogleIcon: Boolean = true
 ) {
     Surface(
         modifier = modifier
@@ -51,7 +53,7 @@ internal fun GoogleSignInButton(
                     color = GoogleButtonText,
                     strokeWidth = 2.dp
                 )
-            } else {
+            } else if (showGoogleIcon) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_google_g),
                     contentDescription = null,
