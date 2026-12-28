@@ -62,7 +62,7 @@ Tab Kho ID chỉ tra cứu metadata và đường dẫn lưu trữ; không tải
 
 ## Build APK
 
-GitHub Actions tạo APK Release có chữ ký khi quy trình build được kích hoạt theo yêu cầu. APK được lưu dưới dạng artifact của lần chạy trong 1 ngày. Dùng cùng khóa ký Release cho các bản cập nhật để có thể cài đè phiên bản cũ.
+GitHub Actions tạo APK Release có chữ ký bằng keystore AILIO khi chủ dự án yêu cầu BUILD APK trên nhánh main. APK được lưu dưới dạng artifact của lần chạy trong 14 ngày và được xuất thành GitHub Release để tải thủ công. Dùng cùng khóa ký Release cho các bản cập nhật để có thể cài đè phiên bản cũ.
 
 ## Nguồn dữ liệu và giới hạn
 
@@ -77,9 +77,9 @@ COC-LIO là ứng dụng không chính thức, không liên kết hoặc đượ
 
 ## Cài đặt, nhắc nâng cấp và tiện ích
 
-- Có tab **Cài đặt** để chọn hồ sơ Google, quyền thông báo và kiểu nhắc tin nhắn hoặc báo thức.
-- Đăng nhập Google được xác thực bằng Cloudflare Worker; hồ sơ tài khoản và phiên được lưu trên Cloudflare D1. Chủ sở hữu có thể xem, khóa/mở khóa hoặc xóa hồ sơ tài khoản. Người dùng phải chấp thuận thông báo dữ liệu trước khi sử dụng chức năng trực tuyến. JSON làng, tên làng và lịch sử JSON chỉ lưu trên thiết bị; tag/từ khóa dùng trong tab Tra cứu chỉ được gửi khi người dùng chủ động bấm tra cứu và không lưu thành lịch sử.
-- Nhắc nâng cấp được lập lịch từ timer trong JSON. Android có thể trì hoãn tác vụ do chế độ tiết kiệm pin hoặc chính sách hệ thống.
+- Có tab **Cài đặt** để quản lý hồ sơ Google, giao diện sáng/tối, kích thước chữ, kích thước hiển thị và hiệu ứng LED.
+- Đăng nhập Google được xác thực bằng Cloudflare Worker; hồ sơ tài khoản và phiên được lưu trên Cloudflare D1. Chủ sở hữu có thể xem, khóa/mở khóa hoặc xóa hồ sơ tài khoản. Người dùng phải tích xác nhận Điều khoản sử dụng và Chính sách quyền riêng tư trước khi đăng nhập hoặc sử dụng chức năng trực tuyến. Hồ sơ kỹ thuật chỉ gồm hãng sản xuất, model, phiên bản Android và phiên bản COC-LIO.
+- COC-LIO hiện tắt thông báo sự kiện, cộng đồng, cập nhật, nhắc nâng cấp và bong bóng trên Android. Không có công tắc bật thông báo hệ thống hoặc tác vụ polling hộp thư nền. Widget vẫn tự làm mới tiến trình từ dữ liệu JSON cục bộ; thông báo foreground-service bắt buộc chỉ xuất hiện khi người dùng chủ động mở cửa sổ nhập JSON nổi.
 - Có tiện ích màn hình chính theo từng hồ sơ và từng làng; bố cục dọc mặc định 2 × 4 ô, danh sách tất cả công trình đang nâng cấp có thể cuộn, mỗi mục có đồng hồ đếm ngược và thanh tiến trình riêng.
 - Trong app, các thẻ công trình có dải LED neon chuyển động quanh viền, có tùy chọn **Ánh sáng lan tỏa**; ảnh công trình giữ nguyên, không phủ hiệu ứng lên artwork. Các thẻ đang nâng có thanh tiến trình cập nhật theo đồng hồ.
 - Thông báo nâng cấp được đặt thời hạn tự đóng 25 giây; thời gian banner nổi và âm thanh thực tế vẫn do Android, kênh thông báo và thiết bị quyết định.
