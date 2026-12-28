@@ -10,11 +10,10 @@
 - Hộp nhập JSON có thể cuộn theo chiều dọc để tránh bị cắt trên màn hình thấp hoặc chế độ ngang.
 - Activity cho phép thay đổi kích thước và nhận các thay đổi cấu hình về hướng, kích thước và bố cục màn hình.
 
-## Thông báo
-- Android 8.0 trở lên dùng Notification Channels; người dùng có thể chỉnh âm thanh, rung và mức ưu tiên trong cài đặt hệ thống.
-- Android 7.0–7.1 dùng cấu hình âm thanh và rung trực tiếp trên thông báo.
-- Android 13 trở lên cần quyền thông báo runtime.
-- Bong bóng nổi nhắc nâng cấp có công tắc riêng trong Cài đặt; khi bật cần quyền Hiển thị trên ứng dụng khác và quyền thông báo trên Android 13 trở lên. Bong bóng có thể kéo, chạm để xem nội dung nhắc và tự thu gọn sau 25 giây; dịch vụ nền sẽ duy trì đến khi tắt công tắc.
+## Thông báo và cửa sổ nhập JSON nổi
+- COC-LIO không gửi thông báo sự kiện, cộng đồng, cập nhật, nhắc nâng cấp hoặc bong bóng Android; không khai báo/yêu cầu quyền `POST_NOTIFICATIONS` và không dùng FCM.
+- Khi người dùng chủ động mở cửa sổ nhập JSON nổi, Android có thể hiển thị thông báo foreground-service bắt buộc trong lúc dịch vụ hoạt động. Thông báo này chỉ thể hiện trạng thái cửa sổ nổi.
+- Cửa sổ nổi cần quyền Hiển thị trên ứng dụng khác. Nếu chưa cấp quyền, ứng dụng hiển thị hướng dẫn mở trang cài đặt quyền; người dùng có thể tiếp tục sử dụng giao diện nhập JSON trong ứng dụng.
 - Nhà sản xuất hoặc chế độ tiết kiệm pin có thể trì hoãn tác vụ nền; không thể bảo đảm thời điểm thông báo tuyệt đối trên mọi thiết bị.
 
 ## Thành phần phụ thuộc
