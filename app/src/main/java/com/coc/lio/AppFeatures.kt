@@ -360,33 +360,14 @@ object AppPreferences {
     }
 }
 
-@Suppress("DEPRECATION")
 internal fun collectAccountTechnicalInfo(context: Context): Map<String, Any> {
     val appContext = context.applicationContext
     val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-    val metrics = appContext.resources.displayMetrics
-    @Suppress("DEPRECATION")
-    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.longVersionCode
-    } else {
-        packageInfo.versionCode.toLong()
-    }
     return mapOf(
         "deviceManufacturer" to Build.MANUFACTURER.orEmpty().take(80),
         "deviceModel" to Build.MODEL.orEmpty().take(100),
-        "deviceBrand" to Build.BRAND.orEmpty().take(80),
-        "deviceProduct" to Build.PRODUCT.orEmpty().take(100),
-        "deviceCodeName" to Build.DEVICE.orEmpty().take(100),
-        "supportedAbis" to Build.SUPPORTED_ABIS.joinToString(",").take(300),
         "androidVersion" to Build.VERSION.RELEASE.orEmpty().take(40),
-        "sdkInt" to Build.VERSION.SDK_INT,
-        "appVersionName" to (packageInfo.versionName ?: "").take(40),
-        "appVersionCode" to versionCode,
-        "localeTag" to java.util.Locale.getDefault().toLanguageTag().take(40),
-        "timeZoneId" to java.util.TimeZone.getDefault().id.take(80),
-        "screenWidthPx" to metrics.widthPixels,
-        "screenHeightPx" to metrics.heightPixels,
-        "densityDpi" to metrics.densityDpi
+        "appVersionName" to (packageInfo.versionName ?: "").take(40)
     )
 }
 
@@ -418,22 +399,8 @@ data class AdminGoogleAccount(
     val totalForegroundSeconds: Long = 0L,
     val deviceManufacturer: String = "",
     val deviceModel: String = "",
-    val deviceBrand: String = "",
-    val deviceProduct: String = "",
-    val deviceCodeName: String = "",
-    val supportedAbis: String = "",
-    val localeTag: String = "",
-    val timeZoneId: String = "",
-    val screenWidthPx: Long = 0L,
-    val screenHeightPx: Long = 0L,
-    val densityDpi: Long = 0L,
-    val networkType: String = "",
-    val networkStatus: String = "",
-    val networkValidated: Boolean = false,
     val androidVersion: String = "",
-    val sdkInt: Long = 0L,
     val appVersionName: String = "",
-    val appVersionCode: Long = 0L,
     val activityDataConsentVersion: Long = 0L,
     val dataSharingConsent: Boolean = false,
     val analyticsConsent: Boolean = false,
@@ -516,7 +483,12 @@ object AccountActivityTracker {
     @Volatile private var presenceJob: Job? = null
 
     fun start(context: Context) {
-        if (CocCloudSessionStore.accessToken(context).isNullOrBlank()) return
+        if (CocCloudSessionStore.accessToken(context).isNullOrBlank() ||
+            !CocCloudSessionStore.hasRequiredAccountDataConsent(
+                context,
+                AccountPrivacyConsent.REQUIRED_ACCOUNT_DATA_VERSION
+            )
+        ) return
         synchronized(lock) {
             if (presenceJob?.isActive == true) return
             val appContext = context.applicationContext
@@ -1442,12 +1414,8 @@ private fun AdminAccountsPanel(onClose: () -> Unit) {
                             ProfileDataRow("Lần mở ứng dụng gần nhất", formatAdminAccountTime(account.lastOpenedAt))
                             ProfileDataRow("Tổng số lần mở ứng dụng", account.appOpenCount.toString())
                             ProfileDataRow("Thiết bị", listOf(account.deviceManufacturer, account.deviceModel).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Chưa có dữ liệu" })
-                            ProfileDataRow("Thương hiệu / sản phẩm", listOf(account.deviceBrand, account.deviceProduct).filter { it.isNotBlank() }.joinToString(" / "))
-                            ProfileDataRow("Mã thiết bị và CPU", listOf(account.deviceCodeName, account.supportedAbis).filter { it.isNotBlank() }.joinToString(" · "))
-                            ProfileDataRow("Android / API", listOf(account.androidVersion, account.sdkInt.takeIf { it > 0 }?.toString()).filterNotNull().filter { it.isNotBlank() }.joinToString(" / "))
-                            ProfileDataRow("Phiên bản COC-LIO", account.appVersionName + account.appVersionCode.takeIf { it > 0 }?.let { " (" + it + ")" }.orEmpty())
-                            ProfileDataRow("Ngôn ngữ / múi giờ", listOf(account.localeTag, account.timeZoneId).filter { it.isNotBlank() }.joinToString(" · "))
-                            ProfileDataRow("Màn hình", if (account.screenWidthPx > 0 && account.screenHeightPx > 0) account.screenWidthPx.toString() + " × " + account.screenHeightPx + " px · " + account.densityDpi + " dpi" else "")
+                            ProfileDataRow("Phiên bản Android", account.androidVersion.ifBlank { "Chưa có dữ liệu" })
+                            ProfileDataRow("Phiên bản COC-LIO", account.appVersionName.ifBlank { "Chưa có dữ liệu" })
                             ProfileDataRow("Mã tài khoản", account.uid)
                         }
                     }
@@ -1487,6 +1455,8 @@ fun SettingsScreen(
     onTextScaleChanged: (Float) -> Unit
 ) {
     val context = LocalContext.current
+    val updateScope = rememberCoroutineScope()
+    var checkingRelease by remember { mutableStateOf(false) }
     var showAdminAccounts by remember(accountEmail, isAdmin) { mutableStateOf(false) }
     var showSettingsMenu by remember { mutableStateOf(false) }
     var selectedSizeSetting by remember { mutableStateOf(0) }
@@ -1521,15 +1491,29 @@ fun SettingsScreen(
                     onDismissRequest = { showSettingsMenu = false }
                 ) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Tải APK cập nhật thủ công") },
+                        text = { Text(if (checkingRelease) "Đang kiểm tra phiên bản…" else "Kiểm tra bản cập nhật") },
+                        enabled = !checkingRelease,
                         onClick = {
                             showSettingsMenu = false
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/HUY-HOA/COC-LIO/releases/latest")
-                                )
-                            )
+                            if (!checkingRelease) {
+                                checkingRelease = true
+                                updateScope.launch {
+                                    val result = CocLioReleaseChecker.check(BuildConfig.VERSION_NAME)
+                                    checkingRelease = false
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        result.message,
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                    if (result.updateAvailable && !result.releaseUrl.isNullOrBlank()) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(result.releaseUrl))
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     )
                     if (isAdmin) {

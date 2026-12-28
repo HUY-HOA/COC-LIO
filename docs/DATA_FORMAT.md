@@ -65,13 +65,12 @@ These are independent community references, not official Supercell API documenta
 - Unknown fields on known item objects and unknown top-level JSON fields are retained and shown as extra metadata. The full raw JSON remains stored as before.
 - If a cosmetic or scenery ID has no verified localized name or image mapping, the app shows its category and numeric ID instead of inventing a name or icon.
 
-## Upgrade notifications and widgets
+## Timer, progress and widgets
 
-- Upgrade completion notifications and the floating bubble show the village name, base, section, localized item name and expected level transition. Numeric `dataId` values remain internal for matching and scheduling; they are not displayed. Unknown item names use a generic label without exposing the numeric ID. A large icon is attached only when a matching asset can be downloaded.
-- The notification offers a direct game-launch action only when Android resolves the Clash of Clans launch activity. Opening the notification itself opens COC-LIO.
-- Upgrade reminder notifications are configured to expire after 25 seconds. Alarm-style notifications use an approximately 10-second vibration pattern. Android controls the heads-up banner duration, and actual alarm sound playback still depends on the selected system alarm sound, notification-channel settings, Do Not Disturb and device software.
-- An expired JSON countdown is an estimated finish time, not proof that the game upgrade has completed. Import a fresh JSON to confirm the actual level.
-- The upgrade progress view starts at 0% at the JSON timestamp, advances with elapsed time, and transitions from red through yellow to green. The widget keeps its existing static RGB gradient border; Android RemoteViews widgets do not provide the same continuously animated Compose LED effect used inside the app.
+- COC-LIO does not post Android upgrade, community, event, update or bubble notifications. It does not request `POST_NOTIFICATIONS` and does not poll the legacy notification inbox.
+- When an upgrade timer expires, the app and widget show that the estimated time has elapsed; this is not proof that the game upgrade has completed. Import a fresh JSON to confirm the actual level.
+- The upgrade progress view starts at 0% at the JSON timestamp, advances with elapsed time, and transitions from red through yellow to green. WorkManager may refresh widgets at expected timer boundaries, but it does not post a system notification. The widget keeps its existing static RGB gradient border; Android RemoteViews widgets do not provide the same continuously animated Compose LED effect used inside the app.
+- The foreground-service notification required by Android is shown only while the user explicitly runs the floating JSON import window. It reports service status and is not an event or push notification.
 
 
 ## Catalog ID lookup and integrity

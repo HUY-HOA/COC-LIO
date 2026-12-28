@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import sqlite3
 
 root = Path(__file__).resolve().parents[1]
@@ -19,6 +20,23 @@ connection.execute(
 connection.execute(
     "INSERT INTO users (id, google_sub, legacy_firebase_uid, email, role, status, created_at, updated_at) "
     "VALUES ('customer-sub', 'customer-sub', 'legacy-customer', 'customer@example.com', 'CUSTOMER', 'ACTIVE', 1, 1)"
+)
+connection.execute(
+    "UPDATE users SET device_info_json = ? WHERE id = 'customer-sub'",
+    (json.dumps({
+        "deviceManufacturer": "Google",
+        "deviceModel": "Pixel",
+        "androidVersion": "16",
+        "appVersionName": "1.0.0",
+        "deviceBrand": "Google",
+        "deviceCodeName": "oriole",
+        "supportedAbis": "arm64-v8a",
+        "localeTag": "vi-VN",
+        "timeZoneId": "Asia/Ho_Chi_Minh",
+        "screenWidthPx": 1080,
+        "screenHeightPx": 2400,
+        "densityDpi": 420
+    }),)
 )
 connection.execute(
     "INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at) "
@@ -63,6 +81,18 @@ if connection.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0] != 1:
 if connection.execute("PRAGMA foreign_key_check").fetchall():
     raise SystemExit("D1 migration left broken foreign-key references.")
 
+stored_device_info = json.loads(
+    connection.execute("SELECT device_info_json FROM users WHERE id='customer-sub'").fetchone()[0]
+)
+expected_device_info = {
+    "deviceManufacturer": "Google",
+    "deviceModel": "Pixel",
+    "androidVersion": "16",
+    "appVersionName": "1.0.0",
+}
+if stored_device_info != expected_device_info:
+    raise SystemExit("Device metadata migration did not remove fields outside the privacy policy.")
+
 try:
     connection.execute(
         "INSERT INTO users (id, google_sub, email, role, status, created_at, updated_at) "
@@ -73,4 +103,4 @@ except sqlite3.IntegrityError:
 else:
     raise SystemExit("The database must enforce a single OWNER account.")
 
-print("D1 migrations validated: legacy identity removed; profiles, sessions and audit history preserved; single OWNER enforced.")
+print("D1 migrations validated: legacy identity removed; device metadata minimized; profiles, sessions and audit history preserved; single OWNER enforced.")
