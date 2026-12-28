@@ -7,7 +7,7 @@ test("normalizeEmail trims and lowercases addresses", () => {
   assert.equal(normalizeEmail("  Owner@Example.COM "), "owner@example.com");
 });
 
-test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
+test("sanitizeDeviceInfo stores only the four disclosed account-support fields", () => {
   const result = sanitizeDeviceInfo({
     deviceManufacturer: " Google ",
     deviceModel: "Pixel",
@@ -30,22 +30,12 @@ test("sanitizeDeviceInfo keeps only the minimal account-support fields", () => {
     unexpectedIpAddress: "192.0.2.1",
     imei: "not-allowed"
   });
-  assert.equal(result.deviceManufacturer, "Google");
-  assert.equal(result.deviceModel, "Pixel");
-  assert.equal(result.androidVersion, "16");
-  assert.equal(result.appVersionName, "1.0.0");
-  assert.equal(result.deviceBrand, "Google");
-  assert.equal(result.deviceCodeName, "oriole");
-  assert.equal(result.supportedAbis, "arm64-v8a");
-  assert.equal(result.sdkInt, 36);
-  assert.equal(result.appVersionCode, 365);
-  assert.equal(result.localeTag, "vi-VN");
-  assert.equal(result.screenWidthPx, 1080);
-  assert.equal(result.screenHeightPx, 2400);
-  assert.equal(result.densityDpi, 420);
-  assert.equal("networkType" in result, false);
-  assert.equal("unexpectedIpAddress" in result, false);
-  assert.equal("imei" in result, false);
+  assert.deepEqual(result, {
+    deviceManufacturer: "Google",
+    deviceModel: "Pixel",
+    androidVersion: "16",
+    appVersionName: "1.0.0"
+  });
 });
 
 test("sanitizeDeviceInfo bounds untrusted values", () => {
@@ -69,6 +59,8 @@ test("Worker hosts updated legal pages on Cloudflare", async () => {
   const privacyHtml = await privacy.text();
   assert.match(termsHtml, /Điều khoản sử dụng/);
   assert.match(privacyHtml, /Thông tin kỹ thuật thiết bị/);
+  assert.match(privacyHtml, /bốn trường kỹ thuật/);
+  assert.doesNotMatch(privacyHtml, /kiến trúc CPU|múi giờ|mật độ điểm ảnh/);
   assert.match(privacyHtml, /Chủ sở hữu đã được xác thực/);
   assert.match(privacyHtml, /Cloudflare Worker\/D1/);
 });
@@ -147,7 +139,7 @@ test("notification inbox is scoped to the authenticated COC-LIO account", async 
     role: "CUSTOMER",
     email_verified: 1,
     required_consent_version: 0
-  });
+  }, 3);
   const response = await worker.fetch(
     new Request("https://coc-lio-auth-api.example.workers.dev/api/notifications", {
       headers: { Authorization: `Bearer ${token}` }
@@ -173,7 +165,7 @@ test("only OWNER can publish COC-LIO notifications", async () => {
     role: "CUSTOMER",
     email_verified: 1,
     required_consent_version: 0
-  });
+  }, 3);
   const response = await worker.fetch(
     new Request("https://coc-lio-auth-api.example.workers.dev/api/admin/notifications", {
       method: "POST",
@@ -199,7 +191,7 @@ test("authenticated presence ping refreshes session activity without requesting 
     role: "CUSTOMER",
     email_verified: 1,
     required_consent_version: 0
-  });
+  }, 3);
   const response = await worker.fetch(
     new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/ping", {
       method: "POST",
@@ -224,7 +216,7 @@ test("restoring an authenticated session updates last opened time and app-open c
     role: "CUSTOMER",
     email_verified: 1,
     required_consent_version: 0
-  });
+  }, 3);
   const response = await worker.fetch(
     new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/me", {
       method: "GET",
@@ -238,6 +230,42 @@ test("restoring an authenticated session updates last opened time and app-open c
   assert.ok(db.calls.some(call =>
     call.sql.includes("UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1")
   ));
+});
+
+test("unconsented sessions may restore and accept policy but cannot use online APIs", async () => {
+  const { token } = await bearerToken();
+  const db = authenticatedDb({
+    id: "user-1",
+    email: "player@example.com",
+    display_name: "Player",
+    preferred_name: "Player",
+    role: "CUSTOMER",
+    email_verified: 1,
+    required_consent_version: 0
+  });
+
+  const ping = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/ping", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: "{}"
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(ping.status, 403);
+  assert.equal((await ping.json()).error, "account_data_consent_required");
+
+  const me = await worker.fetch(
+    new Request("https://coc-lio-auth-api.example.workers.dev/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+    { DB: db, ALLOWED_ORIGINS: "" }
+  );
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).user.email, "player@example.com");
+  assert.equal(db.calls.some(call =>
+    call.sql.includes("UPDATE users SET last_opened_at = ?, app_open_count = app_open_count + 1")
+  ), false);
 });
 
 test("OAuth challenge is rate limited before writing to D1", async () => {
