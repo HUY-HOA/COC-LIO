@@ -29,7 +29,7 @@
     <ul>
       <li><strong>Hồ sơ tài khoản Google:</strong> UID, email, tên hiển thị, họ tên và ảnh hồ sơ theo thông tin Google, tên hiển thị bạn đặt, trạng thái xác minh email và nhà cung cấp đăng nhập.</li>
       <li><strong>Thông tin duy trì tài khoản:</strong> số lần đăng nhập, số lần mở ứng dụng được ghi nhận khi đồng bộ hồ sơ, cùng các mốc tạo, cập nhật, mở ứng dụng và đăng nhập gần nhất.</li>
-      <li><strong>Thông tin kỹ thuật thiết bị:</strong> hãng sản xuất, model, phiên bản Android và phiên bản COC-LIO. Ứng dụng chỉ đọc bốn trường này từ thông tin hệ thống thông thường khi đăng nhập; không lấy mã thiết bị, kiến trúc CPU, ngôn ngữ, múi giờ hoặc thông số màn hình.</li>
+      <li><strong>Thông tin kỹ thuật thiết bị:</strong> hãng sản xuất, model, phiên bản Android và phiên bản COC-LIO. Hồ sơ tài khoản chỉ lưu bốn trường kỹ thuật này, được đọc từ thông tin hệ thống thông thường khi đăng nhập; ứng dụng không lưu mã thiết bị, kiến trúc CPU, ngôn ngữ, múi giờ hoặc thông số màn hình.</li>
       <li><strong>Dữ liệu làng:</strong> JSON, Player Tag, tên làng, công trình và tiến trình do bạn tự nhập; được phân tích và lưu cục bộ trên điện thoại.</li>
     </ul>
     <p>Đăng nhập Google được xác thực tại Cloudflare Worker; hồ sơ tài khoản, vai trò, trạng thái truy cập và phiên được lưu trong Cloudflare D1. Phiên bản hiện tại không tải JSON làng lên máy chủ và không cung cấp đồng bộ JSON đám mây.</p>
