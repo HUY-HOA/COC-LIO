@@ -60,7 +60,7 @@ internal fun GoogleSignInButton(
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                text = if (loading) "Đang mở Google…" else "Đăng nhập bằng Google",
+                text = if (loading) "Đang xử lý…" else label,
                 color = GoogleButtonText,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
