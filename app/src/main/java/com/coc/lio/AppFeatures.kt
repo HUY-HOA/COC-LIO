@@ -1455,6 +1455,8 @@ fun SettingsScreen(
     onTextScaleChanged: (Float) -> Unit
 ) {
     val context = LocalContext.current
+    val updateScope = rememberCoroutineScope()
+    var checkingRelease by remember { mutableStateOf(false) }
     var showAdminAccounts by remember(accountEmail, isAdmin) { mutableStateOf(false) }
     var showSettingsMenu by remember { mutableStateOf(false) }
     var selectedSizeSetting by remember { mutableStateOf(0) }
@@ -1489,15 +1491,29 @@ fun SettingsScreen(
                     onDismissRequest = { showSettingsMenu = false }
                 ) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Tải APK cập nhật thủ công") },
+                        text = { Text(if (checkingRelease) "Đang kiểm tra phiên bản…" else "Kiểm tra bản cập nhật") },
+                        enabled = !checkingRelease,
                         onClick = {
                             showSettingsMenu = false
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/HUY-HOA/COC-LIO/releases/latest")
-                                )
-                            )
+                            if (!checkingRelease) {
+                                checkingRelease = true
+                                updateScope.launch {
+                                    val result = CocLioReleaseChecker.check(BuildConfig.VERSION_NAME)
+                                    checkingRelease = false
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        result.message,
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                    if (result.updateAvailable && !result.releaseUrl.isNullOrBlank()) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(result.releaseUrl))
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     )
                     if (isAdmin) {
