@@ -38,7 +38,7 @@ internal object CocLioReleaseChecker {
                 )
             }
 
-            val declaredLength = connection.getHeaderFieldLong("Content-Length", -1L)
+            val declaredLength = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
             if (declaredLength > MAX_RESPONSE_BYTES) {
                 return@withContext CocLioReleaseCheck(
                     latestVersion = null,
