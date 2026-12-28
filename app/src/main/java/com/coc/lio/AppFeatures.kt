@@ -360,33 +360,14 @@ object AppPreferences {
     }
 }
 
-@Suppress("DEPRECATION")
 internal fun collectAccountTechnicalInfo(context: Context): Map<String, Any> {
     val appContext = context.applicationContext
     val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-    val metrics = appContext.resources.displayMetrics
-    @Suppress("DEPRECATION")
-    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.longVersionCode
-    } else {
-        packageInfo.versionCode.toLong()
-    }
     return mapOf(
         "deviceManufacturer" to Build.MANUFACTURER.orEmpty().take(80),
         "deviceModel" to Build.MODEL.orEmpty().take(100),
-        "deviceBrand" to Build.BRAND.orEmpty().take(80),
-        "deviceProduct" to Build.PRODUCT.orEmpty().take(100),
-        "deviceCodeName" to Build.DEVICE.orEmpty().take(100),
-        "supportedAbis" to Build.SUPPORTED_ABIS.joinToString(",").take(300),
         "androidVersion" to Build.VERSION.RELEASE.orEmpty().take(40),
-        "sdkInt" to Build.VERSION.SDK_INT,
-        "appVersionName" to (packageInfo.versionName ?: "").take(40),
-        "appVersionCode" to versionCode,
-        "localeTag" to java.util.Locale.getDefault().toLanguageTag().take(40),
-        "timeZoneId" to java.util.TimeZone.getDefault().id.take(80),
-        "screenWidthPx" to metrics.widthPixels,
-        "screenHeightPx" to metrics.heightPixels,
-        "densityDpi" to metrics.densityDpi
+        "appVersionName" to (packageInfo.versionName ?: "").take(40)
     )
 }
 
