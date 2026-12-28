@@ -364,22 +364,8 @@ internal object CocCloudApi {
                         appOpenCount = item.optLong("appOpenCount"),
                         deviceManufacturer = item.optString("deviceManufacturer"),
                         deviceModel = item.optString("deviceModel"),
-                        deviceBrand = item.optString("deviceBrand"),
-                        deviceProduct = item.optString("deviceProduct"),
-                        deviceCodeName = item.optString("deviceCodeName"),
-                        supportedAbis = item.optString("supportedAbis"),
-                        localeTag = item.optString("localeTag"),
-                        timeZoneId = item.optString("timeZoneId"),
-                        screenWidthPx = item.optLong("screenWidthPx"),
-                        screenHeightPx = item.optLong("screenHeightPx"),
-                        densityDpi = item.optLong("densityDpi"),
-                        networkType = item.optString("networkType"),
-                        networkStatus = item.optString("networkStatus"),
-                        networkValidated = item.optBoolean("networkValidated"),
                         androidVersion = item.optString("androidVersion"),
-                        sdkInt = item.optLong("sdkInt"),
                         appVersionName = item.optString("appVersionName"),
-                        appVersionCode = item.optLong("appVersionCode"),
                         accountDisabled = item.optBoolean("accountDisabled")
                     )
                 )
